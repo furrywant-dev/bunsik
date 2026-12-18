@@ -32,6 +32,15 @@ export const MOOD_SHEETS = {
   cross: 'characters_cross',
 };
 
+// And the same three faces again, sitting down. A customer spends almost all
+// of their visit in a chair, so without these a face froze the moment somebody
+// sat and only the patience bar moved.
+export const SEATED_MOOD_SHEETS = {
+  happy: 'people_seated_happy',
+  meh: 'people_seated_meh',
+  cross: 'people_seated_cross',
+};
+
 export const MOOD_ART = {
   // Each face is scaled to the height that person is already drawn at, so
   // changing mood never changes anyone's size.
@@ -122,6 +131,9 @@ export const SHEET_FILES = {
   [PROPS_SHEET]: 'sheet-props.webp',
   [BINS_SHEET]: 'sheet-bins.webp',
   [SEATED_SHEET]: 'sheet-people-seated.webp',
+  [SEATED_MOOD_SHEETS.happy]: 'sheet-people-seated-happy.webp',
+  [SEATED_MOOD_SHEETS.meh]: 'sheet-people-seated-meh.webp',
+  [SEATED_MOOD_SHEETS.cross]: 'sheet-people-seated-cross.webp',
   [STATION_SHEET]: 'sheet-stations.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
@@ -193,6 +205,88 @@ export const PEOPLE_SEATED = {
   pregnant: { sheet: SEATED_SHEET, frame: [537, 954, 161, 291], scale: SEATED_SCALE },
   grandfather: { sheet: SEATED_SHEET, frame: [796, 960, 139, 283], scale: SEATED_SCALE },
   monk: { sheet: SEATED_SHEET, frame: [1048, 960, 145, 285], scale: SEATED_SCALE },
+};
+
+// The seated cast redrawn with each of the three faces. Same sheet layout as
+// PEOPLE_SEATED and the same scale: the drawings were measured against it, and
+// the line the thighs rest on lands within a pixel of the plain sheet's, so a
+// customer changing mood does not shift in their chair.
+export const MOOD_SEATED = {
+  happy: {
+    sheet: SEATED_MOOD_SHEETS.happy,
+    people: {
+      owner: { frame: [52, 18, 147, 278], scale: SEATED_SCALE },
+      soldier: { frame: [304, 17, 143, 281], scale: SEATED_SCALE },
+      benefactor: { frame: [556, 21, 140, 276], scale: SEATED_SCALE },
+      grandma: { frame: [795, 31, 152, 258], scale: SEATED_SCALE },
+      uncle: { frame: [1047, 18, 159, 279], scale: SEATED_SCALE },
+      student: { frame: [36, 330, 182, 278], scale: SEATED_SCALE },
+      office: { frame: [286, 336, 182, 282], scale: SEATED_SCALE },
+      teen: { frame: [528, 327, 197, 284], scale: SEATED_SCALE },
+      date_woman: { frame: [785, 333, 177, 275], scale: SEATED_SCALE },
+      date_man: { frame: [1055, 330, 148, 280], scale: SEATED_SCALE },
+      rider: { frame: [38, 645, 179, 276], scale: SEATED_SCALE },
+      tourist: { frame: [282, 643, 183, 280], scale: SEATED_SCALE },
+      grump: { frame: [548, 648, 155, 271], scale: SEATED_SCALE },
+      caller: { frame: [782, 647, 188, 275], scale: SEATED_SCALE },
+      freeloader: { frame: [1038, 652, 182, 271], scale: SEATED_SCALE },
+      parttimer: { frame: [24, 961, 206, 276], scale: SEATED_SCALE },
+      child: { frame: [302, 962, 155, 270], scale: SEATED_SCALE },
+      pregnant: { frame: [550, 959, 158, 278], scale: SEATED_SCALE },
+      grandfather: { frame: [801, 963, 145, 273], scale: SEATED_SCALE },
+      monk: { frame: [1053, 964, 148, 272], scale: SEATED_SCALE },
+    },
+  },
+  meh: {
+    sheet: SEATED_MOOD_SHEETS.meh,
+    people: {
+      owner: { frame: [51, 19, 149, 275], scale: SEATED_SCALE },
+      soldier: { frame: [307, 20, 136, 276], scale: SEATED_SCALE },
+      benefactor: { frame: [558, 21, 138, 274], scale: SEATED_SCALE },
+      grandma: { frame: [801, 32, 151, 256], scale: SEATED_SCALE },
+      uncle: { frame: [1054, 19, 155, 277], scale: SEATED_SCALE },
+      student: { frame: [37, 332, 178, 276], scale: SEATED_SCALE },
+      office: { frame: [290, 339, 175, 281], scale: SEATED_SCALE },
+      teen: { frame: [533, 327, 186, 284], scale: SEATED_SCALE },
+      date_woman: { frame: [796, 335, 169, 273], scale: SEATED_SCALE },
+      date_man: { frame: [1060, 334, 141, 277], scale: SEATED_SCALE },
+      rider: { frame: [38, 646, 176, 276], scale: SEATED_SCALE },
+      tourist: { frame: [289, 650, 177, 273], scale: SEATED_SCALE },
+      grump: { frame: [554, 652, 147, 267], scale: SEATED_SCALE },
+      caller: { frame: [788, 651, 185, 271], scale: SEATED_SCALE },
+      freeloader: { frame: [1045, 654, 175, 268], scale: SEATED_SCALE },
+      parttimer: { frame: [45, 961, 179, 275], scale: SEATED_SCALE },
+      child: { frame: [303, 965, 151, 266], scale: SEATED_SCALE },
+      pregnant: { frame: [553, 960, 154, 275], scale: SEATED_SCALE },
+      grandfather: { frame: [811, 964, 138, 268], scale: SEATED_SCALE },
+      monk: { frame: [1060, 966, 143, 268], scale: SEATED_SCALE },
+    },
+  },
+  cross: {
+    sheet: SEATED_MOOD_SHEETS.cross,
+    people: {
+      owner: { frame: [49, 19, 156, 287], scale: SEATED_SCALE },
+      soldier: { frame: [305, 18, 144, 289], scale: SEATED_SCALE },
+      benefactor: { frame: [557, 22, 143, 284], scale: SEATED_SCALE },
+      grandma: { frame: [804, 33, 158, 267], scale: SEATED_SCALE },
+      uncle: { frame: [1053, 19, 160, 287], scale: SEATED_SCALE },
+      student: { frame: [31, 333, 199, 284], scale: SEATED_SCALE },
+      office: { frame: [282, 339, 184, 282], scale: SEATED_SCALE },
+      teen: { frame: [527, 331, 197, 286], scale: SEATED_SCALE },
+      date_woman: { frame: [788, 335, 184, 281], scale: SEATED_SCALE },
+      date_man: { frame: [1057, 335, 152, 282], scale: SEATED_SCALE },
+      rider: { frame: [34, 642, 196, 284], scale: SEATED_SCALE },
+      tourist: { frame: [283, 644, 196, 286], scale: SEATED_SCALE },
+      grump: { frame: [547, 650, 160, 276], scale: SEATED_SCALE },
+      caller: { frame: [779, 646, 199, 282], scale: SEATED_SCALE },
+      freeloader: { frame: [1040, 656, 189, 270], scale: SEATED_SCALE },
+      parttimer: { frame: [42, 955, 188, 283], scale: SEATED_SCALE },
+      child: { frame: [302, 960, 155, 273], scale: SEATED_SCALE },
+      pregnant: { frame: [540, 956, 175, 281], scale: SEATED_SCALE },
+      grandfather: { frame: [801, 958, 150, 278], scale: SEATED_SCALE },
+      monk: { frame: [1054, 967, 153, 270], scale: SEATED_SCALE },
+    },
+  },
 };
 
 export const PEOPLE = {

@@ -9,7 +9,7 @@
 import { circle, fillRound, groundShadow, hash01, pick } from './draw.js';
 import { ready, drawSprite } from './atlas.js';
 import {
-  PEOPLE, PEOPLE_SEATED, FOOD, PROPS, CHARACTER_HEIGHT, MOOD_ART,
+  PEOPLE, PEOPLE_SEATED, FOOD, PROPS, CHARACTER_HEIGHT, MOOD_ART, MOOD_SEATED,
 } from '../data/sprites.js';
 
 const SKIN   = ['#f6cda6', '#edb584', '#d49a68', '#b07545', '#8d5a33'];
@@ -229,10 +229,18 @@ const SEATED_LINE = 0.78;
 // are painted into the shop and sit lower.
 const SEAT_TOP = { bar: 7, table: 15 };
 
-// The drawing of this person sitting down, if there is one. Moods are not
-// redrawn seated, so somebody at a table keeps the face they came in with and
-// their patience bar carries the rest.
+// The drawing of this person sitting down, if there is one, wearing the face
+// their patience has earned them. A mood sheet that has not loaded, or does not
+// have this person on it, falls back to the plain seated face rather than
+// standing them up again.
 function seatedArtFor(c) {
+  if (c.mood) {
+    const mood = MOOD_SEATED[c.mood];
+    const face = mood && mood.people[c.look.sprite];
+    if (face && ready(mood.sheet)) {
+      return { sheet: mood.sheet, frame: face.frame, scale: face.scale };
+    }
+  }
   const art = PEOPLE_SEATED[c.look.sprite];
   return art && ready(art.sheet) ? art : null;
 }
