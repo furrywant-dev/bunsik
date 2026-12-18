@@ -642,3 +642,85 @@ Row 3
 받으시면 `sheet-bins.png` 로 `assets/` 에 넣어주세요. 배경이 **투명**이어야 합니다 — 흰 배경이면 통마다 흰 네모가 따라붙습니다.
 
 넣은 뒤 제가 하는 일: `python tools/slice-sheet.py assets/sheet-bins.webp 4` 로 통 11개의 위치를 재서 `src/data/sprites.js` 의 `BIN_ART` 에 연결합니다. 좌표는 눈대중으로 찍지 않습니다.
+
+---
+
+## 프롬프트 14 — 앉은 손님 시트 (무표정 1장)
+
+지금 앉은 손님은 서 있는 그림의 다리를 짧게 눌러서 만든 것입니다. 허리가
+의자에 닿고 다리가 앞으로 내려오니 예전처럼 상반신만 바닥에 박힌 모양은
+아니지만, 무릎이 앞으로 꺾인 진짜 앉은 자세는 아닙니다.
+
+**첨부**: `assets/sheet-characters.webp` 와 `assets/sheet-characters-2.webp`
+두 장을 **모두** 첨부해야 그림체와 인물이 맞습니다.
+
+```
+The two attached sheets are the exact reference: the same cast, the same
+chibi proportions, the same thick dark outline, the same cel shading,
+the same front three-quarter view from slightly above, the same neutral
+expressions. Match them exactly.
+
+A single 1254x1254 sprite sheet on a fully transparent background.
+
+Redraw twenty of these characters seated: hips down, thighs coming
+towards the viewer and foreshortened, knees bent, lower legs dropping
+straight to the floor, hands resting on the lap. No chair, no stool, no
+table, no food — the character alone. Each character centred in its own
+cell, the whole figure inside its cell, all twenty at one consistent
+size, with equal margins.
+
+Five columns and four rows, in this exact order.
+
+Row 1
+1. The shopkeeper in the red shirt and white apron.
+2. The soldier in camouflage and a green beret.
+3. The middle-aged man in the grey zip jacket.
+4. The old woman in the pink flowered blouse.
+5. The heavy-set man in the blue short-sleeved shirt.
+
+Row 2
+6.  The schoolboy with round glasses and a book-filled backpack.
+7.  The office worker in a white shirt with a lanyard and a shoulder bag.
+8.  The schoolboy in the navy blazer with one arm raised.
+9.  The young woman with long brown hair in a pink cardigan.
+10. The young man in the light blue shirt.
+
+Row 3
+11. The delivery rider in a black helmet with a red delivery box.
+12. The blonde tourist in a straw hat with a camera.
+13. The scowling man in the dark red shirt with folded arms.
+14. The woman in the purple jacket on her phone.
+15. The bald heavy-set man in the black t-shirt.
+
+Row 4
+16. The part-timer in the white apron with a ponytail.
+17. The small boy in the blue t-shirt.
+18. The pregnant woman in the pink dress.
+19. The old man with the walking stick.
+20. The monk in grey robes with a yellow sash.
+
+Absolutely no text, no letters, no numbers, no labels, no logos,
+no background, no shadows on the ground.
+```
+
+받으시면 `sheet-people-seated.png` 로 `assets/` 에 넣어주세요. 배경이
+**투명**이어야 합니다 — 흰 배경이면 사람마다 흰 네모가 따라붙습니다.
+
+넣은 뒤 제가 하는 일: `python tools/slice-sheet.py assets/sheet-people-seated.webp 5`
+로 20명의 위치를 재서 `src/data/sprites.js` 에 앉은 그림표를 만들고,
+`src/render/character.js` 가 앉은 사람에게는 그 그림을 쓰게 바꿉니다. 지금의
+다리 눌러 그리기는 그림이 아직 없을 때의 대비책으로 남겨둡니다.
+
+### 표정 문제 — 먼저 1장만 받으면 되는 이유
+
+앉은 손님의 표정은 **지금 이 게임에서 가장 많이 쓰이는 표정**입니다. 기다리는
+동안 인내심이 닳으면서 웃음 → 심드렁 → 화남으로 바뀌는데, 그게 바로 앉아
+있을 때입니다. 그런데 표정은 `sheet-characters-happy / meh / cross` 세 장에
+**전신 그림으로** 따로 그려져 있습니다. 앉은 그림이 무표정 1장뿐이면 앉은
+손님은 표정이 멈춥니다.
+
+● 먼저 무표정 1장만 받습니다.
+● 제가 앉은 몸 위에 기존 표정 시트의 **얼굴만 얹는** 방법을 시험합니다.
+● 머리 크기·위치가 맞아 자연스러우면 1장으로 끝납니다.
+● 어색하면 같은 프롬프트에 `happy / meh / cross` 표정을 지정해 3장을 더
+  받습니다(총 4장, 용량 약 1.6MB 추가 — 현재 4.3MB / 한도 20MB라 여유 있음).
