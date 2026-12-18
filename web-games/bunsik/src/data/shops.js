@@ -33,7 +33,7 @@ export const SHOP_SIZES = {
     blurb: 'Room for groups, rent you have to earn.',
     blurbKo: '단체도 받지만, 월세를 벌어야 한다.',
     startingMoney: 24000,
-    dailyRent: 13000,
+    dailyRent: 12000,
     tables: 3,
     maxTables: 4,
     barSeats: 3,
@@ -47,8 +47,10 @@ export const SHOP_SIZES = {
     labelKo: '큰 가게',
     blurb: 'Every seat you could want. Almost no cash left.',
     blurbKo: '자리는 넉넉하다. 대신 수중에 돈이 없다.',
-    startingMoney: 9000,
-    dailyRent: 26000,
+    // 26,000 a day against three more seats than the mid-size shop was never a
+    // trade anybody would take, once the rent was actually charged.
+    startingMoney: 15000,
+    dailyRent: 15000,
     tables: 4,
     maxTables: 4,
     barSeats: 3,

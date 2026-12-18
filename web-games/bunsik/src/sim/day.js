@@ -31,9 +31,25 @@ export function noteArrival(day, typeId) {
   day.met[typeId] = (day.met[typeId] || 0) + 1;
 }
 
-// Spawn interval for the current day: busier as the days go on.
-export function spawnIntervalFor(day) {
-  return Math.max(2.4, 4.4 - (day.number - 1) * 0.28);
+// Spawn interval for the current day: busier as the days go on, and busier in
+// a bigger room.
+//
+// The room used to count for nothing. Everyone arrived at the same rate in a
+// 10-pyeong hole and on a 30-pyeong corner, and the only thing the big shop
+// did was turn fewer of them away at the door — which is worth a few seats a
+// day and nothing like the rent. Measured over two days the small shop cleared
+// more than twice what the large one did, so the opening choice had one right
+// answer. A bigger place draws a bigger crowd; that is what the rent buys.
+export function spawnIntervalFor(day, d = null) {
+  const base = Math.max(2.4, 4.4 - (day.number - 1) * 0.28);
+  if (!d) return base;
+  const seats = (d.tableCount || 0) * 3 + (d.barCount || 0);
+  // 12 seats is the mid shop, which is the pace the game was tuned at. The
+  // spread is deliberately narrow: measured at a full quarter faster, the
+  // large shop went backwards — one person cannot serve a crowd, and the extra
+  // arrivals only filled the seats with people who left angry and soured the
+  // room on the way out. Footfall is worth having; it is not worth drowning in.
+  return base * Math.max(0.92, Math.min(1.18, Math.sqrt(12 / Math.max(1, seats))));
 }
 
 export function updateDay(day, dt, world) {
@@ -75,7 +91,7 @@ function closeDay(day, world) {
   const s = day.snapshot;
   const revenue = world.wallet.money - s.money;
   // Wages and upkeep are due whether or not anybody came in.
-  const wages = payWages(world.wallet, world.derived || { staff: 0, robots: 0 });
+  const wages = payWages(world.wallet, world.derived || { rent: 0, staff: 0, robots: 0 });
 
   day.record = {
     number: day.number,

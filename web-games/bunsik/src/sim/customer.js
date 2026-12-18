@@ -311,6 +311,17 @@ export function tryServe(p, dishId, byRobot = false) {
   return true;
 }
 
+// Is there anybody in the shop this plate is still for? A plate nobody is
+// waiting on is dead weight; a plate somebody is waiting on must stay in the
+// carrier's hands, however far from them they happen to be standing.
+export function anyoneWants(parties, dishId) {
+  for (const p of parties) {
+    if (p.gone || p.state !== 'waiting') continue;
+    if (p.ordered[p.servedCount] === dishId) return true;
+  }
+  return false;
+}
+
 export function orderSummary(p) {
   return p.ordered.slice(p.servedCount).map((id) => MENU[id]);
 }

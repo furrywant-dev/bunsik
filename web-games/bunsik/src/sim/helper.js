@@ -105,7 +105,7 @@ function moveTo(h, tx, ty, dt, keen = 1) {
   h.y += (dy / dist) * step;
   if (dx < -0.5) h.facing = -1;
   if (dx > 0.5) h.facing = 1;
-  h.facingVis += (h.facing - h.facingVis) * Math.min(1, dt * 14);
+  h.facingVis += (h.facing - h.facingVis) * Math.min(1, dt * 24);
   h.moving = true;
   return false;
 }
@@ -128,13 +128,23 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
   const paceOf = (h) => (h.kind === 'staff' ? keen : 1);
   const waitOf = (h) => (h.kind === 'staff' ? dawdle : 1);
 
-  for (const h of helpers) h.walkT += dt;
+  // Ground covered, not time passed, so a dispirited part-timer's slower walk
+  // reads as a slower walk and not as the same walk at a lower speed.
+  for (const h of helpers) h.walkT += dt * (h.moving ? h.speed * paceOf(h) / 285 : 1);
   for (const h of helpers) {
     h.cooldown = Math.max(0, h.cooldown - dt);
 
     if (h.task && !stillValid(h.task)) {
+      // The plate goes back on the pass. It used to say so and then drop the
+      // plate out of the world: a party that left, or that somebody else got
+      // to first, took a cooked dish with it, and the stove that cooked it had
+      // already been paid for in the one thing the shop cannot make more of,
+      // which is the time somebody spent standing at it.
+      if (h.carry && h.carry.kind === 'dish' && h.task.station) {
+        h.task.station.output.push({ dish: h.carry.dishId });
+      }
       h.task = null;
-      h.carry = null;                 // the plate goes back on the pass
+      h.carry = null;
     }
     if (!h.task) {
       h.task = pickTask(h, world, kitchen, helpers, d);

@@ -78,14 +78,7 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew, adState = n
   drawFaces(ctx, record);
   drawUpgrades(ctx, offers, wallet);
 
-  const pulse = 1 + Math.sin(t * 4) * 0.02;
-  ctx.save();
-  ctx.translate(NEXT_BUTTON.x + NEXT_BUTTON.w / 2, NEXT_BUTTON.y + NEXT_BUTTON.h / 2);
-  ctx.scale(pulse, pulse);
-  fillRound(ctx, -NEXT_BUTTON.w / 2, -NEXT_BUTTON.h / 2, NEXT_BUTTON.w, NEXT_BUTTON.h, 13, '#2dbd8a');
-  text(ctx, say('settle.openTomorrow'), 0, 7, { size: 20, color: '#fff', align: 'center', weight: 800 });
-  ctx.restore();
-
+  drawButton(ctx, NEXT_BUTTON, say('settle.openTomorrow'), 0);
   if (rewardOffered(record, adState)) drawRewardButton(ctx, record);
   // What came of the last offer, said where the offer was, so the answer lands
   // where the player was looking.
@@ -99,11 +92,24 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew, adState = n
   ctx.restore();
 }
 
+// One button, drawn one way. Both buttons on this screen go through here, so
+// there is nowhere left for them to drift apart: the next-day button used to be
+// set in 20 and to breathe in and out, and the one that declines the advert was
+// set in 17 and sat still, which is exactly the difference the portal's rules
+// are written to stop. The label can be nudged sideways to leave room for the
+// play triangle; nothing else about the two is allowed to differ.
+const BTN_TEXT = { size: 17, color: '#fff', align: 'center', weight: 800 };
+
+function drawButton(ctx, r, label, shift) {
+  fillRound(ctx, r.x, r.y, r.w, r.h, 13, '#2dbd8a');
+  text(ctx, label, r.x + r.w / 2 + shift, r.y + 30, BTN_TEXT);
+}
+
 // The offer. A play triangle says plainly that this is a video, which the
 // portal asks for: nobody should press it and be surprised by an advert.
 function drawRewardButton(ctx, record) {
   const r = REWARD_BUTTON;
-  fillRound(ctx, r.x, r.y, r.w, r.h, 13, '#2dbd8a');
+  drawButton(ctx, r, say('settle.adBonus'), 16);
   const cx = r.x + 26;
   const cy = r.y + r.h / 2;
   ctx.fillStyle = 'rgba(255,255,255,.22)';
@@ -117,9 +123,6 @@ function drawRewardButton(ctx, record) {
   ctx.lineTo(cx - 4, cy + 6);
   ctx.closePath();
   ctx.fill();
-  text(ctx, say('settle.adBonus'), r.x + r.w / 2 + 16, r.y + 30, {
-    size: 17, color: '#fff', align: 'center', weight: 800,
-  });
 }
 
 // Takings, then what it cost to be open, then what is actually left.

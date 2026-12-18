@@ -92,8 +92,16 @@ export function roomPressureFor(party, parties) {
 export const WAITING_STATES = new Set(['waiting', 'awaiting_order', 'at_kiosk']);
 
 // What tomorrow costs before a single customer walks in.
+//
+// The rent belongs here. It was left out, and for every day the shop has ever
+// been open the screen has said one number and the till has taken another: the
+// opening screen offers three rooms at three rents, the books call this line
+// "rent, wages and upkeep", and none of it was ever charged. A bigger room was
+// free, which is the one trade the whole shop is built on.
 export function dailyCostOf(d) {
-  return (d.staff || 0) * STAFF.dailyWage + (d.robots || 0) * ROBOT.dailyUpkeep;
+  return (d.rent || 0)
+    + (d.staff || 0) * STAFF.dailyWage
+    + (d.robots || 0) * ROBOT.dailyUpkeep;
 }
 
 export function payWages(wallet, d) {

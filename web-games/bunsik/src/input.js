@@ -73,7 +73,22 @@ export function initInput(canvas, toWorld, onFirstInput = null) {
     }
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
-  window.addEventListener('blur', () => keys.clear());
+  // Leaving the window drops everything that is being held. The keys were let
+  // go of here already; the pointer was not, so a finger or a button still
+  // down when an advert, a tab switch or an alt-tab took the window came back
+  // as a finger still held on the floor, and the cook walked off on their own
+  // towards wherever it had last been. Nothing is being pressed in a window
+  // that is not in front of anybody.
+  const letGo = () => {
+    keys.clear();
+    input.pointer.active = false;
+    input.press = null;
+  };
+  // Only on blur. A hidden page is not animating either — the frame loop stops
+  // on its own — so hanging this on visibilitychange as well added nothing a
+  // player would feel, and took the pointer away from anything driving the
+  // game from a page that is not the frontmost one.
+  window.addEventListener('blur', letGo);
 }
 
 // Called once per fixed step. Returns a normalised movement vector.

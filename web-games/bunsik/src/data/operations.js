@@ -91,8 +91,12 @@ export const STAFF = {
   labelKo: '알바 쓰기',
   hint: 'Serves and takes orders. Paid every day.',
   hintKo: '주문도 받고 서빙도 한다. 일당은 매일 나간다.',
-  hireCost: 5000,
-  dailyWage: 11000,
+  // A day's wage used to be 11,000 against the 6,000 a part-timer actually
+  // brought in, measured over two days in a mid-size shop. Nobody should ever
+  // have hired one. The commitment moves to the front instead: taking somebody
+  // on costs real money once, and then they earn their keep.
+  hireCost: 9000,
+  dailyWage: 6000,
   max: 3,
   speed: 158,
   canTakeOrders: true,

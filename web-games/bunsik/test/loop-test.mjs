@@ -6,7 +6,7 @@
 // actually plays and what it costs.
 
 import { TOTAL_SEATS, BAR } from '../src/sim/layout.js';
-import { createKitchen, updateKitchen, tryDeposit, tryPickup, FULL_SHOP } from '../src/sim/kitchen.js';
+import { createKitchen, updateKitchen, tryDeposit, tryPickup, tryPutBack, tryDiscard, FULL_SHOP } from '../src/sim/kitchen.js';
 import { createWallet, satisfactionOf, dailyCostOf } from '../src/sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, tryTakeOrder, tryCollect,
@@ -332,14 +332,19 @@ function fullService(w, p) {
   const pr = createProgress();
   const wallet = createWallet();
   wallet.money = 300000;
+  // The rent is due before anybody is paid, so every figure here is rent plus
+  // whatever has been taken on. The shop charged no rent at all until now, and
+  // these checks were written around that: they are the reason it went unseen.
+  const rent = derive(pr).rent;
+  check('an empty payroll still owes the rent', dailyCostOf(derive(pr)) === rent);
   check('hiring deducts the one-off cost',
     buy(pr, 'staff', wallet) && wallet.money === 300000 - STAFF.hireCost);
-  check('a part-timer adds a daily wage', dailyCostOf(derive(pr)) === STAFF.dailyWage);
+  check('a part-timer adds a daily wage', dailyCostOf(derive(pr)) === rent + STAFF.dailyWage);
   buy(pr, 'robot', wallet);
   check('a robot adds upkeep, not a wage',
-    dailyCostOf(derive(pr)) === STAFF.dailyWage + ROBOT.dailyUpkeep);
+    dailyCostOf(derive(pr)) === rent + STAFF.dailyWage + ROBOT.dailyUpkeep);
   check('letting someone go costs nothing', buy(pr, 'staff_fire', wallet));
-  check('the wage stops tomorrow', dailyCostOf(derive(pr)) === ROBOT.dailyUpkeep);
+  check('the wage stops tomorrow', dailyCostOf(derive(pr)) === rent + ROBOT.dailyUpkeep);
   check('cannot let go of nobody', buy(pr, 'staff_fire', wallet) === false);
 
   // An empty day still has to pay for itself.
@@ -349,7 +354,7 @@ function fullService(w, p) {
   for (let i = 0; i < Math.round((DAY_LENGTH + CLOSING_GRACE + 2) / STEP); i++) {
     updateDay(day, STEP, w.world);
   }
-  check('a quiet day still costs money', day.record.wages === ROBOT.dailyUpkeep,
+  check('a quiet day still costs money', day.record.wages === rent + ROBOT.dailyUpkeep,
     String(day.record.wages));
   check('and shows up as a loss', day.record.net < 0, String(day.record.net));
 }
@@ -556,7 +561,9 @@ function fullService(w, p) {
   check('the menu is restored', derive(back.progress).dishes.has('kimbap'));
   check('the kiosk is restored', derive(back.progress).orderMode.id === 'kiosk');
   check('the payroll is restored', derive(back.progress).staff === expected.staff);
-  check('tomorrow still costs money', dailyCostOf(derive(back.progress)) === STAFF.dailyWage);
+  check('tomorrow still costs money',
+    dailyCostOf(derive(back.progress))
+      === derive(back.progress).rent + STAFF.dailyWage);
 
   clearSave(store);
   check('clearing really clears', loadGame(store) === null);
@@ -574,6 +581,19 @@ function fullService(w, p) {
   };
 
   check('a clean save round-trips', deserialize(JSON.stringify(good)) !== null);
+
+  // A refresh at the books must not replay the day the books are for.
+  {
+    const mid = createDay();
+    const settled = createDay();
+    settled.phase = 'settlement';
+    const base = { wallet: createWallet(), progress: createProgress() };
+    check('a day in service saves its own number',
+      serialize({ ...base, day: mid }).day === mid.number);
+    check('a day that is settled saves tomorrow',
+      serialize({ ...base, day: settled }).day === settled.number + 1);
+  }
+
   check('junk is rejected', deserialize('not json at all') === null);
   check('an empty string is rejected', deserialize('') === null);
   check('null is rejected', deserialize('null') === null);
@@ -1215,6 +1235,62 @@ function fullService(w, p) {
         .every((k) => say(k) !== k));
   }
   setLang('en');
+}
+
+// --- nothing picked up can strand the hands that picked it up --------------
+{
+  const pr = createProgress();
+  const d = derive(pr);
+  const w = makeWorld(d);
+  const bin = w.kitchen.bins.find((b) => b.dish === 'tteokbokki');
+  const st = w.kitchen.stations.find((s) => s.id === MENU.tteokbokki.station);
+
+  const got = tryPickup(w.kitchen, bin.x, bin.y, w.d);
+  check('an ingredient comes off the bin', got && got.kind === 'ingredient');
+
+  // Fill the pass, so the one station that would take it cannot.
+  while (st.queue.length + st.output.length < w.d.outputCap) st.output.push({ dish: 'tteokbokki' });
+  check('a full station refuses it', !tryDeposit(w.kitchen, got, st.x, st.y, w.d));
+  check('but the bin takes it back', tryDiscard(w.kitchen, got, bin.x, bin.y, w.d));
+  check('and only at the bin', !tryDiscard(w.kitchen, got, bin.x, bin.y - 400, w.d));
+
+  // A cooked plate nobody can take goes back on the pass rather than nowhere.
+  st.output.length = 0;
+  st.queue.length = 0;
+  const plate = { kind: 'dish', dishId: 'tteokbokki' };
+  check('a plate goes back at the bins', tryPutBack(w.kitchen, plate, bin.x, bin.y, w.d, true));
+  check('and it is on the pass again', st.output.length === 1);
+  check('a plate does not go back mid-floor',
+    !tryPutBack(w.kitchen, plate, bin.x, bin.y - 400, w.d, true));
+  // The bins stand on the same counter as the stoves, so this is the guard
+  // that stops a plate being set down the step after it is picked up.
+  st.output.length = 0;
+  check('a plate somebody is waiting for stays in your hands',
+    !tryPutBack(w.kitchen, plate, bin.x, bin.y, w.d, false));
+  check('and the pass is left alone', st.output.length === 0);
+
+  // An ingredient is only dead when there is nowhere to cook it.
+  const held = tryPickup(w.kitchen, bin.x, bin.y, w.d);
+  check('an ingredient with a free stove is kept',
+    !tryDiscard(w.kitchen, held, bin.x, bin.y, w.d));
+  while (st.queue.length + st.output.length < w.d.outputCap) st.output.push({ dish: 'tteokbokki' });
+  check('an ingredient with nowhere to go is put back',
+    tryDiscard(w.kitchen, held, bin.x, bin.y, w.d));
+}
+
+// --- a bigger room draws a bigger crowd ------------------------------------
+{
+  const day = { number: 1 };
+  const room = (seats) => ({ tableCount: (seats - 3) / 3, barCount: 3 });
+  const small = spawnIntervalFor(day, room(6));
+  const mid = spawnIntervalFor(day, room(12));
+  const large = spawnIntervalFor(day, room(15));
+  check('a small shop sees fewer people', small > mid, `${small} vs ${mid}`);
+  check('a large shop sees more', large < mid, `${large} vs ${mid}`);
+  check('the rent of the big room buys custom, not only seats',
+    large / mid < 0.95);
+  check('and the room never changes the pace by more than a fifth',
+    small / mid <= 1.18 + 1e-9 && large / mid >= 0.92 - 1e-9);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

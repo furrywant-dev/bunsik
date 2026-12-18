@@ -54,7 +54,7 @@ const STRINGS = {
     'settle.covered': 'covered',
     'settle.whoCame': 'WHO CAME IN',
     'settle.runShop': 'RUN THE SHOP',
-    'settle.openTomorrow': 'OPEN TOMORROW',
+    'settle.openTomorrow': 'Open tomorrow',
     'settle.nobody': 'Nobody came in today.',
     'settle.allDone': 'The shop has everything it needs.',
     'settle.perDay': '/day',

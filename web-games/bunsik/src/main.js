@@ -7,11 +7,11 @@
 import {
   WORLD_W, WORLD_H, openTables, useLook, KIOSK, PAY_POINT, TAKEAWAY,
 } from './sim/layout.js';
-import { createKitchen, updateKitchen, tryPickup, tryDeposit } from './sim/kitchen.js';
+import { createKitchen, updateKitchen, tryPickup, tryDeposit, tryPutBack, tryDiscard } from './sim/kitchen.js';
 import { coaching, nextStep } from './sim/coach.js';
 import { createWallet } from './sim/economy.js';
 import {
-  spawnInto, updateParty, tryServe,
+  spawnInto, updateParty, tryServe, anyoneWants,
   needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect,
 } from './sim/customer.js';
 import { createHelpers, updateHelpers } from './sim/helper.js';
@@ -19,7 +19,7 @@ import { CUSTOMER_TYPES } from './data/customers.js';
 import { MENU } from './data/menu.js';
 import { makeLook, drawCharacter, drawRobot } from './render/character.js';
 import {
-  drawFloor, drawMenuSigns, drawKitchen, drawStation, drawTakeaway, drawStools,
+  drawFloor, drawMenuSigns, drawKitchen, drawStation, drawStationHeat, drawTakeaway, drawStools,
   drawTableTop, drawKiosk,
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
@@ -207,9 +207,16 @@ function updatePlayer(dt) {
   const pl = game.player;
   const dir = readMove(pl.x, pl.y);
   pl.moving = dir.x !== 0 || dir.y !== 0;
-  pl.walkT += dt;
+  // The legs are driven by ground covered, not by the clock. Running them off
+  // the clock meant the stride stayed the same whatever the speed, so the two
+  // pairs of shoes that are bought with the day's takings changed how fast the
+  // cook crossed the room and not how they looked crossing it: the feet slid.
+  // 285 is the pace the walk cycle was drawn at.
+  pl.walkT += dt * (pl.moving ? game.derived.playerSpeed / 285 : 1);
   pl.pop = Math.max(0, pl.pop - dt * 3.4);
-  pl.facingVis += (pl.facing - pl.facingVis) * Math.min(1, dt * 14);
+  // The turn used to take a quarter of a second, which at a full run is most
+  // of a table's width spent facing the way you are no longer going.
+  pl.facingVis += (pl.facing - pl.facingVis) * Math.min(1, dt * 24);
   if (pl.moving) {
     pl.x += dir.x * game.derived.playerSpeed * dt;
     pl.y += dir.y * game.derived.playerSpeed * dt;
@@ -240,6 +247,14 @@ function updatePlayer(dt) {
   }
 
   if (!pl.carry) {
+    // Everything here happens by standing still, so the step that set a thing
+    // down at the bins would pick it straight back up next time the cooldown
+    // ran out, and the player would stand there juggling it. Putting a thing
+    // down means stepping away from where it was put down.
+    if (pl.dropAt) {
+      if (Math.hypot(pl.dropAt.x - pl.x, pl.dropAt.y - pl.y) > 44) pl.dropAt = null;
+      else return;
+    }
     const got = tryPickup(game.kitchen, pl.x, pl.y, game.derived);
     if (got) {
       pl.carry = got.kind === 'dish'
@@ -258,6 +273,15 @@ function updatePlayer(dt) {
       pl.carry = null;
       pl.pop = 0.6;
       game.actionCooldown = 0.28;
+      return;
+    }
+    // The stove will not take it: the bin it came from will.
+    if (tryDiscard(game.kitchen, pl.carry, pl.x, pl.y, game.derived)) {
+      cue('place');
+      pl.carry = null;
+      pl.dropAt = { x: pl.x, y: pl.y };
+      pl.pop = 0.6;
+      game.actionCooldown = 0.28;
     }
     return;
   }
@@ -269,13 +293,24 @@ function updatePlayer(dt) {
       pl.carry = null;
       pl.pop = 1;
       game.actionCooldown = 0.28;
+      return;
+    }
+    // Nobody in the shop is waiting for it: the counter behind the stoves
+    // will take it back.
+    const stranded = !anyoneWants(game.parties, pl.carry.dishId);
+    if (tryPutBack(game.kitchen, pl.carry, pl.x, pl.y, game.derived, stranded)) {
+      cue('place');
+      pl.carry = null;
+      pl.dropAt = { x: pl.x, y: pl.y };
+      pl.pop = 0.6;
+      game.actionCooldown = 0.28;
     }
   }
 }
 
 function updateSpawns(dt) {
   if (game.day.phase !== 'service') return;
-  const every = spawnIntervalFor(game.day);
+  const every = spawnIntervalFor(game.day, game.derived);
   game.spawnTimer -= dt;
 
   if (game.pending.length && game.spawnTimer < every - 1.1) {
@@ -348,6 +383,17 @@ function nextDay() {
   game.ad.rewardedUsed = false;
   game.ad.note = null;
   game.player.carry = null;
+  game.player.dropAt = null;
+  // Yesterday's kitchen does not carry over. Whatever was still in a pot at
+  // closing, and whatever was sitting cooked on the pass, was there again in
+  // the morning: a plate cooked on day one could be sold on day four, and a
+  // run that ended with every station loaded started the next day with free
+  // stock. A shop opens with the stoves empty.
+  for (const st of game.kitchen.stations) {
+    st.queue.length = 0;
+    st.output.length = 0;
+    st.progress = 0;
+  }
   game.spawnTimer = 1.4;
   game.pending.length = 0;
   cue('dayStart');
@@ -492,9 +538,16 @@ function update(dt) {
   }
 
   updatePlayer(dt);
-  // Who is actually standing at a stove. A serving robot carries plates; it
-  // does not cook, so it is not on this list.
-  const cooks = [game.player, ...game.helpers.filter((h) => h.kind === 'staff')];
+  // Who is actually working a stove. A serving robot carries plates; it does
+  // not cook, so it is not on this list.
+  //
+  // A part-timer counts only while they have gone to a stove of their own
+  // accord, not merely while they are near one. Where they wait between jobs
+  // is 58px from the griddle and a stove counts anyone within 84px, so a
+  // part-timer too dispirited to work was keeping the griddle at full speed by
+  // standing in the corner — which left the morale they are paid to keep with
+  // no effect at all on the one stove that needs a person most.
+  const cooks = [game.player, ...game.helpers.filter((h) => h.kind === 'staff' && h.tending)];
   if (updateKitchen(game.kitchen, dt, game.derived, cooks)) cue('ready');
   updateSpawns(dt);
   updateHelpers(game.helpers, dt, world, game.kitchen, game.derived);
@@ -742,6 +795,8 @@ function render() {
       drawMember(ctx, d.p, d.member);
     }
   }
+  // Steam rises past whoever is tending the stove, not behind them.
+  for (const st of game.kitchen.stations) drawStationHeat(ctx, st, game.derived);
   // Bubbles and floating money always sit above the furniture.
   for (const p of game.parties) drawPartyOverlay(ctx, p);
 
@@ -788,6 +843,13 @@ game.world = {
   cues: [],
 };
 loadSheets();
+// The portal joins in when it is ready, or never. Nothing waits for it.
+//
+// This has to come before anything that talks to it. Walking straight back
+// into a saved shop reports the start of play, and that was happening before
+// the portal had been told the game existed at all, so the first session of
+// every returning player went unreported.
+initSdk((settings) => setForcedMute(!!settings.muteAudio));
 game.store = pickStore();
 if (applySave(game, loadGame(game.store))) {
   // There is a shop already. Walk straight back into it.
@@ -805,9 +867,6 @@ if (applySave(game, loadGame(game.store))) {
   snapshotWallet(game.day, game.wallet);
 }
 resize();
-// The portal joins in when it is ready, or never. Nothing waits for it.
-initSdk((settings) => setForcedMute(!!settings.muteAudio));
-
 initInput(canvas, toWorld, unlockAudio);
 // So a browser check can see whether the sound ever started and whether
 // anything is silencing it, without the game keeping a handle on anything it

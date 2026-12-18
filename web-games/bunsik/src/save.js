@@ -66,7 +66,14 @@ export function serialize(game) {
   const p = game.progress;
   return {
     version: SAVE_VERSION,
-    day: game.day.number,
+    // A day whose books are up is a day that is over, so what gets written is
+    // tomorrow. It used to write the day just finished: closing the tab on the
+    // settlement screen and opening it again banked the takings, kept whatever
+    // they had been spent on, and then sent the same day's customers back
+    // through the door to be served and charged a second time. Every action on
+    // that screen writes again, so nothing bought at the books is lost by
+    // moving the mark forward.
+    day: game.day.phase === 'settlement' ? game.day.number + 1 : game.day.number,
     wallet: {
       money: w.money, served: w.served, walkouts: w.walkouts,
       covered: w.covered, unpaid: w.unpaid, wages: w.wages,

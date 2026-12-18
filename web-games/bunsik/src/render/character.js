@@ -271,10 +271,15 @@ function drawDrawnCharacter(ctx, c, baseArt) {
 
   // Sitting people have no feet on show, so no shadow under them either —
   // unless they are drawn sitting, which puts their feet back on the floor.
+  // The shadow is the only thing saying where the floor is. At the default
+  // weight it was a grey smudge that the wood grain swallowed, and a room full
+  // of people read as a room of stickers laid over a drawing of a floor. A
+  // sitting person casts the wider, darker one: the stool is under them, and
+  // their feet are planted rather than mid-stride.
   if (!c.seated) {
-    groundShadow(ctx, c.x, c.y + 2, 17 - pose.lift * 0.9, 6.5 - pose.lift * 0.3);
+    groundShadow(ctx, c.x, c.y + 2, 17 - pose.lift * 0.9, 6.5 - pose.lift * 0.3, 0.28);
   } else if (seat) {
-    groundShadow(ctx, c.x, seatedFeet(c, seat), 15, 5.5);
+    groundShadow(ctx, c.x, seatedFeet(c, seat), 19, 7, 0.34);
   }
 
   const sit = c.seated ? (SEAT_SINK[c.seatKind] || SEAT_SINK.table) : 0;

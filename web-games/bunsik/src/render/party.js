@@ -83,19 +83,35 @@ function wantsBubble(ctx, p, hx, hy, alpha) {
   // read well enough for tteokbokki, but not for telling three fried things
   // apart across the shop, and it said nothing at all to a player who had not
   // met the dish yet. The cell is as wide as the longest name it has to hold.
-  const names = left.map((id) => nameOf(MENU[id]));
-  const cell = Math.max(34, ...names.map((n) => textWidth(ctx, n, ORDER_NAME, 700) + 10));
-  const w = 20 + left.length * cell;
-  const h = 62;
+  //
+  // Four people ordering the same thing used to draw that thing four times.
+  // A party of four wanting tteokbokki came to a bubble three hundred pixels
+  // across — a quarter of the shop — and with the room full there was more
+  // bubble on screen than shop, each one sitting over the face of whoever was
+  // behind. The same dish is now counted instead of repeated, and the cell it
+  // sits in is tighter: the player has to read these at a glance while
+  // running, so what matters is which dish and how many, not how much room the
+  // reading takes.
+  const stack = [];
+  for (const id of left) {
+    const seen = stack.find((s) => s.id === id);
+    if (seen) seen.n += 1;
+    else stack.push({ id, n: 1 });
+  }
+
+  const labels = stack.map((s) => (s.n > 1 ? `${nameOf(MENU[s.id])} ×${s.n}` : nameOf(MENU[s.id])));
+  const cell = Math.max(30, ...labels.map((n) => textWidth(ctx, n, ORDER_NAME, 700) + 6));
+  const w = 12 + stack.length * cell;
+  const h = 46;
   bubble(ctx, hx, hy, w, h);
 
-  const first = hx - (left.length - 1) * cell / 2;
+  const first = hx - (stack.length - 1) * cell / 2;
   ctx.save();
   ctx.globalAlpha = alpha;
-  left.forEach((id, i) => {
+  stack.forEach((s, i) => {
     const cx = first + i * cell;
-    drawDish(ctx, cx, hy - h + 22, MENU[id], 0.95);
-    text(ctx, names[i], cx, hy - h + 48, {
+    drawDish(ctx, cx, hy - h + 17, MENU[s.id], 0.72);
+    text(ctx, labels[i], cx, hy - h + 37, {
       size: ORDER_NAME, color: '#5a4a3c', align: 'center', weight: 700,
     });
   });

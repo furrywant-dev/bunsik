@@ -134,6 +134,70 @@ export function tryPickup(kitchen, px, py, d = FULL_SHOP, radius = 58) {
   return null;
 }
 
+// Putting a plate down again.
+//
+// A dish can only be handed to the one party whose next course it is, and a
+// pickup only happens with both hands free. So a plate whose party left while
+// it was being carried could not be given away, put down, or swapped for
+// anything else: the owner held it until closing, unable to cook or serve. A
+// shop where one mistimed step costs the rest of the day is not asking for
+// skill, it is asking for luck.
+//
+// The place to set it down is the ingredient counter behind the stoves, not
+// the stove itself. A plate put back on a stove would be picked straight up
+// again by the same step that put it down, because standing still is how
+// everything in this shop happens; at the bins there is nothing to pick up
+// with full hands, so the gesture reads once and stays read.
+//
+// `stranded` says whether anybody in the shop is still waiting for this plate.
+// Without it, setting a plate down was never a last resort: the bins stand on
+// the same counter as the stoves, so the step after picking a plate up put it
+// straight back, and the shop spent the whole day lifting the same plate on
+// and off the pass and serving nobody. A plate somebody is waiting for stays
+// in the carrier's hands.
+export function tryPutBack(kitchen, carry, px, py, d = FULL_SHOP, stranded = true, radius = 58) {
+  if (!carry || carry.kind !== 'dish') return false;
+  if (!stranded) return false;
+  const near = kitchen.bins.some((b) => Math.hypot(b.x - px, b.y - py) < radius);
+  if (!near) return false;
+
+  const wanted = MENU[carry.dishId].station;
+  for (const st of kitchen.stations) {
+    if (st.id !== wanted) continue;
+    if (st.queue.length + st.output.length >= d.outputCap) return false;
+    st.output.push({ dish: carry.dishId });
+    return true;
+  }
+  return false;
+}
+
+// Putting an ingredient back.
+//
+// A station only takes the one ingredient it cooks, and only while it has room
+// on the pass. So a handful of noodles picked up while the pot was full could
+// not be cooked, could not be set down, and blocked both hands — and with both
+// hands blocked nothing else could be picked up either. The bins are where it
+// came from and where it goes back; they hold as much as anybody wants, so
+// nothing is lost but the walk.
+//
+// Only when there is nowhere to cook it, though. The bins are a step from the
+// stoves, so a rule of "the stove would not take it here, put it back" threw
+// away every ingredient the moment it was picked up: what makes a handful dead
+// is a full pass or a dish that is not on the menu, not a walk not yet taken.
+export function tryDiscard(kitchen, carry, px, py, d = FULL_SHOP, radius = 58) {
+  if (!carry || carry.kind !== 'ingredient') return false;
+  if (!kitchen.bins.some((b) => Math.hypot(b.x - px, b.y - py) < radius)) return false;
+
+  const dishId = DISH_BY_INGREDIENT[carry.id];
+  if (!dishId || !isOpen(d, dishId)) return true;
+  const wanted = MENU[dishId].station;
+  for (const st of kitchen.stations) {
+    if (st.id !== wanted) continue;
+    return st.queue.length + st.output.length >= d.outputCap;
+  }
+  return true;
+}
+
 // Returns true if the carried ingredient was accepted by a station.
 export function tryDeposit(kitchen, carry, px, py, d = FULL_SHOP, radius = 58) {
   if (!carry || carry.kind !== 'ingredient') return false;

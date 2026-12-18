@@ -106,19 +106,23 @@ export function drawStation(ctx, st, d = FULL_SHOP) {
     // stops; what is left is a stove sitting there with food on it.
     const stalled = st.rate !== undefined && st.rate < 1;
     const dead = st.rate === 0;
-    const t = st.progress / cookTimeOf(busyWith, d);
-    meter(ctx, st.x - 34, st.y + 20, 68, 7, t, dead ? '#9a8f84' : stalled ? '#e9a13b' : '#ffd166');
     if (dead) {
+      const t = st.progress / cookTimeOf(busyWith, d);
+      meter(ctx, st.x - 34, st.y + 20, 68, 7, t, '#9a8f84');
       text(ctx, say('kitchen.comeHere'), st.x, st.y - 46,
         { size: 14, color: '#fff', stroke: '#8c3b1e', align: 'center', weight: 700 });
-    } else {
-      ctx.fillStyle = 'rgba(255,255,255,.5)';
-      for (let i = 0; i < 3; i++) {
-        const p = (performance.now() / 700 + i * 0.33) % 1;
-        ctx.globalAlpha = (1 - p) * 0.5 * (stalled ? 0.4 : 1);
-        circle(ctx, st.x - 16 + i * 16, st.y - 30 - p * 26, 5 + p * 4, 'rgba(255,255,255,.7)');
-      }
-      ctx.globalAlpha = 1;
+    } else if (!stalled) {
+      // Heat under the pan, pulsing. It sits behind whoever is standing at the
+      // stove, which is the right place for it: what shows is the light at
+      // their feet and around their legs.
+      const flare = 0.5 + 0.5 * Math.sin(performance.now() / 190 + st.x);
+      ctx.save();
+      ctx.globalAlpha = 0.16 + flare * 0.14;
+      ctx.fillStyle = '#ff9a3c';
+      ctx.beginPath();
+      ctx.ellipse(st.x, st.y - 12, 30 + flare * 4, 11 + flare * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
   }
   if (st.queue.length > 1) {
@@ -132,6 +136,42 @@ export function drawStation(ctx, st, d = FULL_SHOP) {
   if (st.output.length >= d.outputCap) {
     text(ctx, say('shop.full'), st.x, st.y - 36, { size: 14, color: '#ffd166', stroke: '#2b2b33', align: 'center' });
   }
+}
+
+// How far a stove is, drawn after everybody so the one person it is about is
+// not standing in front of it.
+//
+// The bar used to sit at the stove's foot and the steam behind its shoulders,
+// which meant that the moment somebody walked up to cook — the only moment the
+// reading matters — the cook's own body covered both. Standing at a stove was
+// standing in the dark. Both now clear head height: the bar above the cook,
+// the steam above that, each puff on its own phase and drifting as it rises,
+// so the difference between a stove being worked and one left ticking over
+// reads from across the room.
+export function drawStationHeat(ctx, st, d = FULL_SHOP) {
+  if (!stationOpen(d, st.id)) return;
+  const busyWith = cooking(st);
+  if (!busyWith) return;
+  if (st.rate === 0) return;              // the bar and the shout say it instead
+  const stalled = st.rate !== undefined && st.rate < 1;
+
+  // The bar goes on the wall above the stove: the only clear space on that
+  // line, since the cook fills everything between the pan and the counter.
+  const t = st.progress / cookTimeOf(busyWith, d);
+  meter(ctx, st.x - 34, st.y - 104, 68, 8, t, stalled ? '#e9a13b' : '#ffd166');
+
+  // The steam still comes off the pan, and passes in front of whoever is
+  // standing at it, because that is where steam goes.
+  const now = performance.now();
+  ctx.save();
+  for (let i = 0; i < 5; i++) {
+    const p = (now / 760 + i * 0.2 + st.x * 0.013) % 1;
+    ctx.globalAlpha = (1 - p) * 0.5 * (stalled ? 0.4 : 1);
+    const drift = Math.sin(p * 3.1 + i) * 9;
+    circle(ctx, st.x - 26 + i * 13 + drift * p, st.y - 24 - p * 64,
+      4 + p * 5, 'rgba(255,255,255,.75)');
+  }
+  ctx.restore();
 }
 
 export function drawTakeaway(ctx, d = FULL_SHOP) {
