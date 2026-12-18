@@ -2,3 +2,12 @@
 # API keys live outside the repo; this is a net in case one ever lands inside
 .openai-key
 *.key
+
+# This machine's own Claude Code permissions, not the project's
+.claude/settings.local.json
+
+# Work that lives here but belongs to no repository yet. Keeping it out is
+# deliberate: the spreadsheet is a company's finances and this repo is public.
+im-not-ai/
+outputs/
+*.xlsx
