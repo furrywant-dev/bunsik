@@ -569,6 +569,25 @@ function fullService(w, p) {
 
   clearSave(store);
   check('clearing really clears', loadGame(store) === null);
+
+  // The portal's script loads on any site that asks for it, so on a plain web
+  // host the save module is in the page with nothing behind it and every call
+  // throws. Handing that out as the store lost the shop on every refresh.
+  const hadWindow = 'window' in globalThis;
+  const prevWindow = globalThis.window;
+  const dead = () => { throw new Error('CrazySDK is not initialized yet'); };
+  globalThis.window = { CrazyGames: { SDK: { data: { getItem: dead, setItem: dead } } } };
+  const stubborn = pickStore();
+  const h = fakeGame();
+  h.wallet.money = 12345;
+  check('a portal that never started is not the save store',
+    saveGame(h, stubborn) === true);
+  const after = fakeGame();
+  check('and the shop is still there on the way back',
+    applySave(after, loadGame(stubborn)) === true && after.wallet.money === 12345,
+    String(after.wallet.money));
+  clearSave(stubborn);
+  if (hadWindow) globalThis.window = prevWindow; else delete globalThis.window;
 }
 
 // --- 23. a damaged save is thrown away, never half-applied ------------------
@@ -1148,9 +1167,36 @@ function fullService(w, p) {
   check('somebody who has finished eating says to go and be paid',
     nextStep(game).key === 'pay');
 
+  // The lesson only goes forward. Somebody who cooked a second plate before
+  // anybody sat down used to be sent back to the stove the moment the first
+  // one was served, with the customer eating in front of them.
+  p.state = 'eating';
+  p.servedCount = p.ordered.length;
+  game.player.carry = null;
+  const spare = kitchen.stations.find((x) => x.id === MENU[want].station);
+  spare.queue.push(want);
+  spare.tended = false;
+  check('food left on the stove does not undo a customer who is eating',
+    nextStep(game).key === 'eating', nextStep(game).key);
+  check('and the ring is on them, not on the stove',
+    nextStep(game).x === p.x);
+  spare.queue.length = 0;
+
+  // While their own plate is on, the stove is where to be — but the words
+  // change once somebody is stood at it, so it stops reading as a warning.
+  p.state = 'waiting';
+  p.servedCount = 0;
+  spare.queue.push(p.ordered[0]);
+  spare.tended = true;
+  check('a stove being tended says it is cooking, not that it stopped',
+    nextStep(game).key === 'cooking');
+  spare.queue.length = 0;
+  spare.tended = false;
+  p.state = 'billing';
+
   // Every key it can return has to have words in both languages.
   const keys = ['order', 'fetch', 'cook', 'tend', 'take', 'serve', 'serveNobody',
-                'pay', 'settling', 'wait'];
+                'pay', 'settling', 'wait', 'eating', 'cooking'];
   for (const lang of ['en', 'ko']) {
     setLang(lang);
     check(`every step of the first run reads in ${lang}`,

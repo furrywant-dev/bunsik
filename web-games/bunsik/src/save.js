@@ -31,16 +31,8 @@ function memoryStore() {
   };
 }
 
-export function pickStore() {
-  const portal = dataModule();
-  if (portal) {
-    return {
-      kind: 'portal',
-      getItem: (k) => portal.getItem(k),
-      setItem: (k, v) => portal.setItem(k, v),
-      removeItem: (k) => portal.removeItem?.(k),
-    };
-  }
+// The browser's own storage, or something that behaves like it.
+function localStore() {
   try {
     const ls = globalThis.localStorage;
     if (ls) {
@@ -57,6 +49,41 @@ export function pickStore() {
     // private browsing, blocked storage: fall through
   }
   return memoryStore();
+}
+
+// Where progress is kept. The portal is asked on every call rather than once
+// at startup, because initialising the SDK is asynchronous and the store is
+// needed before it finishes: deciding once meant the portal's own save was
+// never used, and asking a portal that had failed to initialise threw on every
+// read. A write goes to both, so a shop started before the portal answered is
+// still there afterwards, and a player whose portal save is empty keeps the
+// one in the browser.
+export function pickStore() {
+  const local = localStore();
+  const portal = () => { try { return dataModule(); } catch { return null; } };
+  return {
+    kind: local.kind === 'memory' ? 'memory' : 'both',
+    getItem: (k) => {
+      const p = portal();
+      if (p) {
+        try {
+          const v = p.getItem(k);
+          if (typeof v === 'string' && v.length > 0) return v;
+        } catch { /* portal not answering: the browser's copy will do */ }
+      }
+      return local.getItem(k);
+    },
+    setItem: (k, v) => {
+      const p = portal();
+      if (p) { try { p.setItem(k, v); } catch { /* keep the local copy */ } }
+      local.setItem(k, v);
+    },
+    removeItem: (k) => {
+      const p = portal();
+      if (p) { try { p.removeItem?.(k); } catch { /* nothing to do */ } }
+      local.removeItem(k);
+    },
+  };
 }
 
 // --- shaping --------------------------------------------------------------

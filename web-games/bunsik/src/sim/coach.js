@@ -46,10 +46,75 @@ function workLine() {
   return currentRoom().workLine;
 }
 
+// The one customer the first lesson is about. Everything the shop teaches is
+// taught on them, so the line at the bottom and the ring on the floor stay on
+// one story instead of jumping to whatever else is on the stove.
+function practiceParty(game) {
+  return game.parties.find((p) => !p.gone && p.state !== 'leaving')
+    || game.parties.find((p) => !p.gone)
+    || null;
+}
+
+// Where this dish is in the kitchen: cooking, queued, or already cooked.
+function stationHolding(game, dishId) {
+  const done = game.kitchen.stations.find((s) => s.output.some((o) => o.dish === dishId));
+  if (done) return { st: done, ready: true };
+  const on = game.kitchen.stations.find((s) => s.queue.includes(dishId));
+  return on ? { st: on, ready: false } : null;
+}
+
+// The lesson, told as that one customer's own story. It only ever moves
+// forward: a player who cooked three plates before anybody sat down is not
+// sent back to the stove after serving, because this asks what the customer
+// still needs, never what is left lying in the kitchen.
+function practiceStep(game, p, carry) {
+  if (carry && carry.kind === 'dish' && nextWantedDish(p) === carry.dishId) {
+    return { key: 'serve', dish: MENU[carry.dishId], x: p.x, y: p.y };
+  }
+
+  // Taking an order comes before anything else that can be done with full
+  // hands: somebody is sitting there running out of patience.
+  if (needsOrderTaken(p)) return { key: 'order', x: p.x, y: p.y };
+  if (needsCollecting(p)) return { key: 'pay', x: p.x, y: p.y };
+
+  if (carry && carry.kind === 'dish') {
+    return { key: 'serveNobody', dish: MENU[carry.dishId] };
+  }
+
+  if (carry && carry.kind === 'ingredient') {
+    const dishId = game.kitchen.bins.find((b) => b.ingredient === carry.id)?.dish;
+    const st = dishId && stationFor(game, dishId);
+    return st ? { key: 'cook', x: st.x - BESIDE, y: workLine() } : { key: 'cook' };
+  }
+
+  const dishId = nextWantedDish(p);
+  if (!dishId) {
+    if (p.state === 'eating') return { key: 'eating', x: p.x, y: p.y };
+    return { key: 'settling' };
+  }
+
+  const at = stationHolding(game, dishId);
+  if (at && at.ready) return { key: 'take', x: at.st.x - BESIDE, y: workLine() };
+  if (at) {
+    const key = at.st.tended === false ? 'tend' : 'cooking';
+    return { key, x: at.st.x - BESIDE, y: workLine() };
+  }
+
+  const bin = binFor(game, dishId);
+  if (bin) return { key: 'fetch', dish: MENU[dishId], x: bin.x, y: workLine() };
+  return { key: 'settling' };
+}
+
 export function nextStep(game) {
   const pl = game.player;
 
   const carry = pl.carry;
+
+  // Still teaching, and somebody is in: the whole lesson is about them.
+  if (coaching(game)) {
+    const p = practiceParty(game);
+    if (p) return practiceStep(game, p, carry);
+  }
 
   // A plate somebody is waiting for goes to them before anything else.
   if (carry && carry.kind === 'dish') {

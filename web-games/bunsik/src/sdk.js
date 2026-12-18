@@ -28,6 +28,7 @@ export async function initSdk(onSettings) {
   } catch {
     return false;                       // not on the portal, or it said no
   }
+  flushPlaying();
   // The portal has a mute of its own, and it outranks the switches in the
   // pause menu: a player who muted the whole page does not want the shop
   // deciding otherwise.
@@ -43,7 +44,15 @@ export function portalSettings() {
 }
 
 // The portal's own key/value store for player progress.
+//
+// Only once the SDK has actually initialised. The script loads from the
+// portal's CDN on any site that asks for it, so on a plain web host the module
+// is sitting there in the page with nothing behind it: every call throws
+// "CrazySDK is not initialized yet". Handing that out as the save store lost
+// every game on GitHub Pages, quietly, because the throw was caught and read
+// as "no save".
 export function dataModule() {
+  if (!ready) return null;
   const s = sdk();
   if (!s || !s.data) return null;
   const d = s.data;
@@ -51,13 +60,31 @@ export function dataModule() {
   return d;
 }
 
-// Told the portal that play has started or paused. No-ops without an SDK.
+// Told the portal that play has started or paused.
+//
+// Nothing is said until the SDK has initialised. Calling before that throws
+// inside the SDK, and it writes "CrazySDK is not initialized yet" to the
+// console on its way out, which is what a player saw on every load of the
+// plain web build. The last thing the game wanted is remembered instead and
+// sent the moment the portal is listening, so a shop opened during the wait
+// still counts as play.
+let playing = null;
+
+function flushPlaying() {
+  if (playing === null) return;
+  const want = playing;
+  playing = null;
+  if (want) gameplayStart(); else gameplayStop();
+}
+
 export function gameplayStart() {
-  try { sdk()?.game?.gameplayStart?.(); } catch { /* portal not ready */ }
+  if (!ready) { playing = true; return; }
+  try { sdk()?.game?.gameplayStart?.(); } catch { /* portal not listening */ }
 }
 
 export function gameplayStop() {
-  try { sdk()?.game?.gameplayStop?.(); } catch { /* portal not ready */ }
+  if (!ready) { playing = false; return; }
+  try { sdk()?.game?.gameplayStop?.(); } catch { /* portal not listening */ }
 }
 
 // Ask for an ad. `type` is 'midgame' or 'rewarded'.
