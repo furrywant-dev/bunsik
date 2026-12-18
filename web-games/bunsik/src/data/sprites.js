@@ -16,6 +16,8 @@ export const CREW_SHEET = 'crew';
 export const FOOD_SHEET = 'food';
 export const FOOD2_SHEET = 'food2';
 export const PROPS_SHEET = 'props';
+// The same furniture in steel, for the tiled shop.
+export const PROPS_STEEL_SHEET = 'propsSteel';
 export const STATION_SHEET = 'stations';
 export const BINS_SHEET = 'bins';
 // The stoves again, each with something actually cooking in it. A stove was
@@ -155,6 +157,7 @@ export const SHEET_FILES = {
   [FOOD_SHEET]: 'sheet-food.webp',
   [FOOD2_SHEET]: 'sheet-food-2.webp',
   [PROPS_SHEET]: 'sheet-props.webp',
+  [PROPS_STEEL_SHEET]: 'sheet-props-steel.webp',
   [BINS_SHEET]: 'sheet-bins.webp',
   [SEATED_SHEET]: 'sheet-people-seated.webp',
   [SEATED_MOOD_SHEETS.happy]: 'sheet-people-seated-happy.webp',
@@ -186,6 +189,10 @@ const REF = {
   food: 306,
   food2: 357,
   props: 376,
+  // Not the tallest thing drawn on it, but the number that puts its table
+  // at the same 77 world pixels the wooden one stands at, so a repaint does
+  // not move a seat.
+  propsSteel: 680,
   stations: 621,
   // Measured off the sheets themselves, by the alpha channel, not by eye.
   cooking: 417,
@@ -414,6 +421,14 @@ export const PROPS = {
   st_takeaway: { sheet: PROPS_SHEET, frame: [949, 95, 284, 274], scale: STATION_HEIGHT / REF.props },
   table: { sheet: PROPS_SHEET, frame: [28, 508, 277, 280], scale: STATION_HEIGHT / REF.props },
   stool: { sheet: PROPS_SHEET, frame: [377, 518, 197, 269], scale: STATION_HEIGHT / REF.props },
+  table_steel: {
+    sheet: PROPS_STEEL_SHEET, frame: [115, 123, 500, 506],
+    scale: STATION_HEIGHT / REF.propsSteel,
+  },
+  stool_steel: {
+    sheet: PROPS_STEEL_SHEET, frame: [754, 157, 346, 472],
+    scale: STATION_HEIGHT / REF.propsSteel,
+  },
   menuboard: { sheet: PROPS_SHEET, frame: [658, 454, 238, 350], scale: STATION_HEIGHT / REF.props },
   fridge_old: { sheet: PROPS_SHEET, frame: [991, 440, 210, 376], scale: STATION_HEIGHT / REF.props },
   kiosk_order: { sheet: PROPS_SHEET, frame: [75, 865, 176, 351], scale: STATION_HEIGHT / REF.props },

@@ -993,6 +993,8 @@ function fullService(w, p) {
   const used = new Set([
     ...Object.values(STATION_ART),
     'table', 'stool', 'st_takeaway', 'kiosk_order', 'kiosk_pay', 'robot',
+    // The same two in the other look's material, chosen by lookProp.
+    'table_steel', 'stool_steel',
     // Scenery the painted rooms already have, kept for the shape fallback.
     'menuboard', 'fridge_old', 'plant', 'st_pass',
   ]);
