@@ -119,6 +119,36 @@ let ROOM = shopRoom(DEFAULT_LOOK, DEFAULT_SHOP_SIZE);
 
 export function currentRoom() { return ROOM; }
 
+// The counter is furniture, and anybody on the floor walks round it rather
+// than over it.
+//
+// Pushed out along whichever edge is nearest, not simply dropped to the work
+// line: coming at the counter from the end of the bar, a drop would teleport
+// whoever it was most of the way down the room, where sliding along the end
+// of the counter is what walking into it should feel like.
+//
+// This used to belong to the cook alone. Part-timers walked over the counter
+// top like anyone would who had never been told not to, and worse, the corner
+// they waited in between jobs was a fixed point from before the rooms had
+// counters of their own: in a ten pyeong shop it is above the counter, so a
+// part-timer with nothing to carry went and stood on the shelf.
+export function keepOffCounter(who, room = ROOM) {
+  if (who.y >= room.workLine) return;
+  if (who.x <= room.counterFrom || who.x >= room.counterTo) return;
+  const down = room.workLine - who.y;
+  const left = who.x - room.counterFrom;
+  const right = room.counterTo - who.x;
+  if (down <= left && down <= right) who.y = room.workLine;
+  else if (left < right) who.x = room.counterFrom;
+  else who.x = room.counterTo;
+}
+
+// Where somebody with nothing to do waits: on the floor, out of the way of
+// the stoves, in whichever room this is.
+export function idleSpot(x) {
+  return { x, y: Math.min(WORLD_H - 40, ROOM.workLine + 46) };
+}
+
 // The loose furniture this room wants. Kept beside the room so the renderer
 // asks one place where it stands and what it is made of.
 let FURNITURE = lookFurniture(DEFAULT_LOOK);

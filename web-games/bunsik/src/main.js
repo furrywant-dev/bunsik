@@ -6,6 +6,7 @@
 
 import {
   WORLD_W, WORLD_H, openTables, useLook, currentRoom, KIOSK, PAY_POINT, TAKEAWAY,
+  keepOffCounter,
 } from './sim/layout.js';
 import { createKitchen, updateKitchen, tryPickup, tryDeposit, tryPutBack, tryDiscard, BESIDE } from './sim/kitchen.js';
 import { coaching, nextStep } from './sim/coach.js';
@@ -296,26 +297,6 @@ function goalFor(x, y) {
 // Close enough to have arrived. Smaller than this and the cook jitters on the
 // spot against the fixed step.
 const ARRIVED = 7;
-
-// The counter is furniture, and the cook walks round it rather than over it.
-// Without this the cook could walk up to the back wall anywhere, which at the
-// counter meant standing on the counter top among the ingredient bins with
-// both legs hidden behind its face.
-//
-// Pushed out along whichever edge is nearest, not simply dropped to the work
-// line: coming at the counter from the end of the bar, a drop would teleport
-// the cook most of the way down the room, where sliding along the end of the
-// counter is what walking into it should feel like.
-function keepOffCounter(pl, look) {
-  if (pl.y >= look.workLine) return;
-  if (pl.x <= look.counterFrom || pl.x >= look.counterTo) return;
-  const down = look.workLine - pl.y;
-  const left = pl.x - look.counterFrom;
-  const right = look.counterTo - pl.x;
-  if (down <= left && down <= right) pl.y = look.workLine;
-  else if (left < right) pl.x = look.counterFrom;
-  else pl.x = look.counterTo;
-}
 
 function updatePlayer(dt) {
   const pl = game.player;

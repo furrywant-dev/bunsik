@@ -10,32 +10,36 @@ import { makeLook } from '../render/character.js';
 import { MENU } from '../data/menu.js';
 import { tryDeposit, needsTending } from './kitchen.js';
 import { needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, tryServe } from './customer.js';
-import { seatPos } from './layout.js';
+import { seatPos, keepOffCounter, idleSpot } from './layout.js';
 
-const STAFF_HOME = { x: 300, y: 330 };
-const ROBOT_HOME = { x: 860, y: 330 };
+// Where they wait between jobs. Only the x is fixed: the y comes from the
+// room, because 330 is the floor in no room this game has and in a ten pyeong
+// shop it is the top of the counter, which is where a part-timer with nothing
+// to carry went and stood.
+const STAFF_HOME_X = 300;
+const ROBOT_HOME_X = 860;
 const REACH = 54;
 
 let seed = 500;
 
 export function createHelpers(d, previous = []) {
-  const keep = (kind, n, home, make) => {
+  const keep = (kind, n, make) => {
     const existing = previous.filter((h) => h.kind === kind).slice(0, n);
     while (existing.length < n) existing.push(make(existing.length));
     return existing;
   };
 
-  const staff = keep('staff', d.staff || 0, STAFF_HOME, (i) => ({
+  const staff = keep('staff', d.staff || 0, (i) => ({
     kind: 'staff',
-    x: STAFF_HOME.x + i * 40, y: STAFF_HOME.y,
+    ...idleSpot(STAFF_HOME_X + i * 40),
     speed: STAFF.speed,
     look: makeLook(seed++, { sprite: 'parttimer', shirt: '#f0a500', hairStyle: i % 2 ? 'bun' : 'short' }),
     carry: null, task: null, walkT: 0, facing: 1, facingVis: 1, moving: false, cooldown: 0,
   }));
 
-  const robots = keep('robot', d.robots || 0, ROBOT_HOME, (i) => ({
+  const robots = keep('robot', d.robots || 0, (i) => ({
     kind: 'robot',
-    x: ROBOT_HOME.x + i * 48, y: ROBOT_HOME.y,
+    ...idleSpot(ROBOT_HOME_X + i * 48),
     speed: ROBOT.speed,
     carry: null, task: null, walkT: 0, facing: 1, facingVis: 1, moving: false, cooldown: 0,
   }));
@@ -168,6 +172,7 @@ function moveTo(h, tx, ty, dt, keen = 1) {
   const step = Math.min(dist, h.speed * keen * dt);
   h.x += (dx / dist) * step;
   h.y += (dy / dist) * step;
+  keepOffCounter(h);
   if (dx < -0.5) h.facing = -1;
   if (dx > 0.5) h.facing = 1;
   h.facingVis += (h.facing - h.facingVis) * Math.min(1, dt * 24);
@@ -232,7 +237,8 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
       // working a stove nobody asked them to is the bit that depends on how
       // they are being treated.
       const st = h.kind === 'staff' && willTend ? needsTending(kitchen, d) : null;
-      const home = h.kind === 'staff' ? STAFF_HOME : ROBOT_HOME;
+      const home = h.kind === 'staff'
+        ? idleSpot(STAFF_HOME_X) : idleSpot(ROBOT_HOME_X);
       const to = st ? { x: st.x, y: st.y + 44 } : home;
       moveTo(h, to.x, to.y, dt, paceOf(h));
       h.tending = !!st;
