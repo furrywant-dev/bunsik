@@ -57,7 +57,7 @@ export const MENU = {
     sauce: '#2f3b2a', garnish: '#f4c04f',
   },
   ramen: {
-    id: 'ramen', label: 'Ramen', labelKo: '라면', sprite: null,
+    id: 'ramen', label: 'Ramen', labelKo: '라면', sprite: 'ramen',
     ingredient: 'ramen_pack', station: 'pot',
     cookTime: 3.0, price: 4500, unlockCost: 15000,
     unlockHint: 'The first thing the pot is good for',
@@ -65,7 +65,7 @@ export const MENU = {
     sauce: '#d6452c', garnish: '#f6c445',
   },
   mandu: {
-    id: 'mandu', label: 'Dumplings', labelKo: '만두', sprite: null,
+    id: 'mandu', label: 'Dumplings', labelKo: '만두', sprite: 'mandu',
     ingredient: 'mandu_tray', station: 'steamer',
     cookTime: 3.2, price: 5000, unlockCost: 22000,
     unlockHint: 'Steams while you do something else',
@@ -73,7 +73,7 @@ export const MENU = {
     sauce: '#efe2cc', garnish: '#b4843f',
   },
   sundae: {
-    id: 'sundae', label: 'Sundae', labelKo: '순대', sprite: null,
+    id: 'sundae', label: 'Sundae', labelKo: '순대', sprite: 'sundae',
     ingredient: 'sundae_coil', station: 'steamer',
     cookTime: 3.6, price: 5500, unlockCost: 30000,
     unlockHint: 'Regulars order it without looking',
@@ -81,7 +81,7 @@ export const MENU = {
     sauce: '#4a3140', garnish: '#d8cfc5',
   },
   kimchi_rice: {
-    id: 'kimchi_rice', label: 'Kimchi Fried Rice', labelKo: '김치볶음밥', sprite: null,
+    id: 'kimchi_rice', label: 'Kimchi Fried Rice', labelKo: '김치볶음밥', sprite: 'kimchi_rice',
     ingredient: 'kimchi_mix', station: 'pan',
     cookTime: 4.0, price: 6500, unlockCost: 40000,
     unlockHint: 'A proper meal, priced like one',
@@ -89,7 +89,7 @@ export const MENU = {
     sauce: '#d2452c', garnish: '#f6c445',
   },
   bibimbap: {
-    id: 'bibimbap', label: 'Bibimbap', labelKo: '비빔밥', sprite: null,
+    id: 'bibimbap', label: 'Bibimbap', labelKo: '비빔밥', sprite: 'bibimbap',
     ingredient: 'bibim_bowl', station: 'prep',
     cookTime: 3.0, price: 6500, unlockCost: 52000,
     unlockHint: 'No cooking, just assembly',
@@ -97,7 +97,7 @@ export const MENU = {
     sauce: '#c3452e', garnish: '#4e8c3a',
   },
   donkatsu: {
-    id: 'donkatsu', label: 'Pork Cutlet', labelKo: '돈까스', sprite: null,
+    id: 'donkatsu', label: 'Pork Cutlet', labelKo: '돈까스', sprite: 'donkatsu',
     ingredient: 'cutlet', station: 'fryer',
     cookTime: 5.2, price: 8000, unlockCost: 66000,
     unlockHint: 'Slow to fry, worth the wait',
@@ -105,7 +105,7 @@ export const MENU = {
     sauce: '#8a4a28', garnish: '#d9a05b',
   },
   omurice: {
-    id: 'omurice', label: 'Omurice', labelKo: '오무라이스', sprite: null,
+    id: 'omurice', label: 'Omurice', labelKo: '오무라이스', sprite: 'omurice',
     ingredient: 'omurice_kit', station: 'pan',
     cookTime: 4.6, price: 7500, unlockCost: 82000,
     unlockHint: 'Another thing the griddle has to fit in',
@@ -113,7 +113,7 @@ export const MENU = {
     sauce: '#e8a33d', garnish: '#d6452c',
   },
   jeyuk: {
-    id: 'jeyuk', label: 'Spicy Pork Rice', labelKo: '제육덮밥', sprite: null,
+    id: 'jeyuk', label: 'Spicy Pork Rice', labelKo: '제육덮밥', sprite: 'jeyuk',
     ingredient: 'pork_belly', station: 'pan',
     cookTime: 4.8, price: 8500, unlockCost: 100000,
     unlockHint: 'The lunch crowd comes for this',
@@ -121,7 +121,7 @@ export const MENU = {
     sauce: '#b8402c', garnish: '#2f9e44',
   },
   budae: {
-    id: 'budae', label: 'Army Stew', labelKo: '부대찌개', sprite: null,
+    id: 'budae', label: 'Army Stew', labelKo: '부대찌개', sprite: 'budae',
     ingredient: 'budae_kit', station: 'pot',
     cookTime: 6.0, price: 10000, unlockCost: 125000,
     unlockHint: 'Takes the longest and earns the most',
@@ -129,7 +129,7 @@ export const MENU = {
     sauce: '#cf4a3a', garnish: '#f0c247',
   },
   cola: {
-    id: 'cola', label: 'Cola', labelKo: '콜라', sprite: null,
+    id: 'cola', label: 'Cola', labelKo: '콜라', sprite: 'cola',
     ingredient: 'cola_bottle', station: 'fridge',
     cookTime: 0.8, price: 2000, unlockCost: 6000,
     unlockHint: 'Costs you nothing to pour, and almost everyone wants one',
@@ -137,7 +137,7 @@ export const MENU = {
     sauce: '#3a2318', garnish: '#e8e2d8',
   },
   cider: {
-    id: 'cider', label: 'Cider', labelKo: '사이다', sprite: null,
+    id: 'cider', label: 'Cider', labelKo: '사이다', sprite: 'cider',
     ingredient: 'cider_bottle', station: 'fridge',
     cookTime: 0.8, price: 2000, unlockCost: 12000,
     unlockHint: 'The other half of the fridge',
