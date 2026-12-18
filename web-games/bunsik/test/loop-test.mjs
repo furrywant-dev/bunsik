@@ -1042,13 +1042,19 @@ function fullService(w, p) {
     nextStep(game).key === 'serveNobody');
 
   p.gone = false;
-  p.state = 'billing';
   game.player.carry = null;
+  p.state = 'arriving';
+  p.servedCount = 0;
+  check('somebody still crossing the floor says to let them sit',
+    nextStep(game).key === 'settling');
+
+  p.state = 'billing';
   check('somebody who has finished eating says to go and be paid',
     nextStep(game).key === 'pay');
 
   // Every key it can return has to have words in both languages.
-  const keys = ['order', 'fetch', 'cook', 'tend', 'take', 'serve', 'serveNobody', 'pay', 'wait'];
+  const keys = ['order', 'fetch', 'cook', 'tend', 'take', 'serve', 'serveNobody',
+                'pay', 'settling', 'wait'];
   for (const lang of ['en', 'ko']) {
     setLang(lang);
     check(`every step of the first run reads in ${lang}`,

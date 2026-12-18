@@ -100,5 +100,8 @@ export function nextStep(game) {
   if (carry && carry.kind === 'dish') {
     return { key: 'serveNobody', dish: MENU[carry.dishId] };
   }
+  // Somebody is in, but still crossing the floor to a seat. Saying the shop is
+  // empty while a group walks past you reads as a game that is not watching.
+  if (game.parties.some((p) => !p.gone)) return { key: 'settling' };
   return { key: 'wait' };
 }
