@@ -5,7 +5,7 @@
 // portal iframe gives us.
 
 import {
-  WORLD_W, WORLD_H, openTables, useLook, KIOSK, PAY_POINT, TAKEAWAY,
+  WORLD_W, WORLD_H, openTables, useLook, currentRoom, KIOSK, PAY_POINT, TAKEAWAY,
 } from './sim/layout.js';
 import { createKitchen, updateKitchen, tryPickup, tryDeposit, tryPutBack, tryDiscard, BESIDE } from './sim/kitchen.js';
 import { coaching, nextStep } from './sim/coach.js';
@@ -48,7 +48,7 @@ import {
   setForcedMute, setAdMute,
 } from './audio.js';
 import { shopSize, DEFAULT_SHOP_SIZE } from './data/shops.js';
-import { DEFAULT_LOOK, shopLook, floorTop } from './data/looks.js';
+import { DEFAULT_LOOK, floorTop } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { drawRotate } from './render/rotate.js';
 import { setLang, detectLang, getLang } from './i18n.js';
@@ -143,7 +143,7 @@ function openShop() {
   game.progress.shop = { size: c.size, owner: c.owner, look: c.look };
   // The room has to be standing before the kitchen is built in it: the stoves
   // and the ingredient bins sit on whichever counter this picture has.
-  useLook(c.look);
+  useLook(c.look, c.size);
   game.kitchen = createKitchen();
   game.progress.ops = { ...game.progress.ops, order: c.order, pay: c.pay, staff: c.staff };
   // Whatever the shop was set up with was paid for out of the same money, so
@@ -181,7 +181,7 @@ function giveUpShop() {
   game.choice = {
     lang: getLang(), ...fresh.shop, order: fresh.ops.order, pay: fresh.ops.pay, staff: 0,
   };
-  useLook(fresh.shop.look);
+  useLook(fresh.shop.look, fresh.shop.size);
   game.kitchen = createKitchen();
   game.player.look.sprite = fresh.shop.owner;
   game.paused = false;
@@ -218,7 +218,7 @@ function goalFor(x, y) {
   const p = nearestParty(x, y, 64);
   if (p) return { x: p.x, y: p.y + STAND_AT_SEAT };
   // Anything on the kitchen counter is worked from the floor in front of it.
-  const line = shopLook(game.progress.shop.look).workLine;
+  const line = currentRoom().workLine;
   let best = null;
   let bestD = 70;
   for (const st of game.kitchen.stations) {
@@ -294,7 +294,7 @@ function updatePlayer(dt) {
     if (dir.x > 0.1) pl.facing = 1;
   }
   pl.x = clamp(pl.x, 40, WORLD_W - 40);
-  const room = shopLook(game.progress.shop.look);
+  const room = currentRoom();
   pl.y = clamp(pl.y, room.backWall, WORLD_H - 30);
   keepOffCounter(pl, room);
 
@@ -619,7 +619,7 @@ function update(dt) {
   const tap = consumeTap();
   if (tap) {
     const g = goalFor(tap.x, tap.y);
-    const room = shopLook(game.progress.shop.look);
+    const room = currentRoom();
     const x = clamp(g.x, 40, WORLD_W - 40);
     // A tap on the counter itself is a tap on the floor in front of it, so
     // the walk ends somewhere the cook can actually stand.
@@ -808,7 +808,7 @@ function render() {
     return;
   }
 
-  drawFloor(ctx, game.progress.shop.look);
+  drawFloor(ctx, currentRoom());
   if (coaching(game) && input.anyInputSeen) {
     const step = nextStep(game);
     if (step.x !== undefined) coachRing(ctx, step.x, step.y, game.elapsed);
@@ -949,7 +949,7 @@ if (applySave(game, loadGame(game.store))) {
   // There is a shop already. Walk straight back into it.
   game.phase = 'playing';
   game.choice = { lang: getLang(), ...game.progress.shop, ...game.progress.ops };
-  useLook(game.progress.shop.look);
+  useLook(game.progress.shop.look, game.progress.shop.size);
   game.kitchen = createKitchen();
   game.player.look.sprite = game.progress.shop.owner;
   refreshShop();

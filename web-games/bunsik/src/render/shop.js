@@ -37,8 +37,8 @@ export function drawKiosk(ctx, kind, x, y) {
   fillRound(ctx, x - 17, y - 88, 34, 44, 5, '#8fd0ff');
 }
 
-export function drawFloor(ctx, look) {
-  if (drawBackground(ctx, WORLD_W, WORLD_H, look)) return;
+export function drawFloor(ctx, room) {
+  if (drawBackground(ctx, WORLD_W, WORLD_H, room)) return;
 
   // wall
   ctx.fillStyle = '#f0e2d0';

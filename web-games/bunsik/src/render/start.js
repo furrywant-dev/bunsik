@@ -16,7 +16,7 @@ import { drawCharacter, makeLook } from './character.js';
 import { drawBackground, ready, drawSprite } from './atlas.js';
 import { OWNER_CHOICES, LOGO_ART, ROOM_ART } from '../data/sprites.js';
 import { SHOP_SIZE_IDS, SHOP_SIZES, shopSize, seatsOf } from '../data/shops.js';
-import { SHOP_LOOKS, LOOK_IDS } from '../data/looks.js';
+import { SHOP_LOOKS, LOOK_IDS, shopRoom } from '../data/looks.js';
 import { ORDER_MODES, PAY_MODES, STAFF } from '../data/operations.js';
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import { say, nameOf, blurbOf, LANGS, LANG_LABELS } from '../i18n.js';
@@ -231,7 +231,7 @@ function drawTitleText(ctx) {
 }
 
 export function drawStart(ctx, choice, time) {
-  if (!drawBackground(ctx, WORLD_W, WORLD_H, choice.look)) {
+  if (!drawBackground(ctx, WORLD_W, WORLD_H, shopRoom(choice.look, choice.size))) {
     ctx.fillStyle = '#efe6d8';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
   }

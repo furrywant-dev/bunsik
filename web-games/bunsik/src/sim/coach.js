@@ -14,7 +14,7 @@
 import { MENU } from '../data/menu.js';
 import { needsOrderTaken, needsCollecting, nextWantedDish } from './customer.js';
 import { cooking, BESIDE } from './kitchen.js';
-import { shopLook } from '../data/looks.js';
+import { currentRoom } from './layout.js';
 
 export function coaching(game) {
   return game.wallet.served < 1 && game.day.phase === 'service';
@@ -42,8 +42,8 @@ function underway(game, dishId) {
 
 // At a bin or a stove you stand on the floor in front of the counter, not on
 // the counter and not inside the cabinet under it.
-function workLine(game) {
-  return shopLook(game.progress?.shop?.look).workLine;
+function workLine() {
+  return currentRoom().workLine;
 }
 
 export function nextStep(game) {
@@ -61,7 +61,7 @@ export function nextStep(game) {
   if (carry && carry.kind === 'ingredient') {
     const dishId = game.kitchen.bins.find((b) => b.ingredient === carry.id)?.dish;
     const st = dishId && stationFor(game, dishId);
-    return st ? { key: 'cook', x: st.x - BESIDE, y: workLine(game) } : { key: 'cook' };
+    return st ? { key: 'cook', x: st.x - BESIDE, y: workLine() } : { key: 'cook' };
   }
 
   // Taking an order is the one thing you can do with your hands full, and it
@@ -77,7 +77,7 @@ export function nextStep(game) {
     // A stove with something ready on it that somebody is waiting for.
     for (const st of game.kitchen.stations) {
       if (st.output.some((o) => waitingFor(game, o.dish))) {
-        return { key: 'take', x: st.x - BESIDE, y: workLine(game) };
+        return { key: 'take', x: st.x - BESIDE, y: workLine() };
       }
     }
   }
@@ -86,7 +86,7 @@ export function nextStep(game) {
   // standing at one beats walking off to fetch the next thing.
   for (const st of game.kitchen.stations) {
     if (cooking(st) && st.tended === false) {
-      return { key: 'tend', x: st.x - BESIDE, y: workLine(game) };
+      return { key: 'tend', x: st.x - BESIDE, y: workLine() };
     }
   }
 
@@ -97,7 +97,7 @@ export function nextStep(game) {
       const dishId = nextWantedDish(p);
       if (!dishId || underway(game, dishId)) continue;
       const bin = binFor(game, dishId);
-      if (bin) return { key: 'fetch', dish: MENU[dishId], x: bin.x, y: workLine(game) };
+      if (bin) return { key: 'fetch', dish: MENU[dishId], x: bin.x, y: workLine() };
     }
   }
 

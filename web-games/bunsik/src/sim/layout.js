@@ -2,7 +2,8 @@
 // world coordinates and design coordinates are the same thing.
 
 import { MENU, STATION_IDS, dishesAt } from '../data/menu.js';
-import { shopLook, DEFAULT_LOOK } from '../data/looks.js';
+import { shopRoom, DEFAULT_LOOK } from '../data/looks.js';
+import { DEFAULT_SHOP_SIZE } from '../data/shops.js';
 
 export const WORLD_W = 1280;
 export const WORLD_H = 720;
@@ -28,21 +29,11 @@ export const KIOSK_STAND = { x: 1098, y: 640 };
 // reader lives, and its height is whatever this room's counter is.
 export const PAY_POINT = { x: 1098, y: 0 };
 
-// Placed against the painted shop: the wall bar takes the left edge, so the
-// tables start clear of it.
-const TABLE_X = [330, 540, 750, 960];
-const TABLE_Y = 505;
-
-export const TABLES = TABLE_X.map((x, i) => ({
-  id: i,
-  x,
-  y: TABLE_Y,
-  seats: [
-    { x: x - 54, y: TABLE_Y - 26 },
-    { x: x + 54, y: TABLE_Y - 26 },
-    { x,         y: TABLE_Y + 58 },
-  ],
-}));
+// The shop's own tables, three seats each. Placed against the painted shop:
+// the wall bar takes the left edge, so the tables start clear of it. Rebuilt
+// rather than replaced by useLook below, so everything holding a reference to
+// the array keeps working when the room changes.
+export const TABLES = [];
 
 // The bar along the left wall: single seats, for people who came on their own.
 // They run down the wall and lean in slightly as they go, following the
@@ -51,8 +42,10 @@ export const TABLES = TABLE_X.map((x, i) => ({
 // the picture on the wall rather than about the game.
 export const BAR = { id: 'bar', seats: [] };
 
-export const TOTAL_SEATS =
-  TABLES.reduce((n, t) => n + t.seats.length, 0) + shopLook(DEFAULT_LOOK).bar.length;
+// The most seats any room has, which is what the occupancy book is sized
+// against. Not the seats of the room you are in: a small shop opens fewer of
+// them, and openTables and openBarSeats are what say which.
+export const TOTAL_SEATS = 4 * 3 + 3;
 
 // --- the kitchen ----------------------------------------------------------
 //
@@ -103,24 +96,47 @@ function layOutKitchen(stationY, binY) {
 // to it keeps working when the shop changes its look.
 export const KITCHEN_LAYOUT = { stations: [], bins: [] };
 
-export function useLook(id) {
-  const look = shopLook(id);
-  BAR.seats = look.bar.map((s) => ({ ...s }));
-  PAY_POINT.y = look.counterTop;
-  const built = layOutKitchen(look.stationY, look.binY);
-  KITCHEN_LAYOUT.stations = built.stations;
-  KITCHEN_LAYOUT.bins = built.bins;
-  return look;
-}
+// The room everything is currently laid out in. Kept here rather than looked
+// up at each call site, so that nothing can draw one room's counter while the
+// customers sit down in another's.
+let ROOM = shopRoom(DEFAULT_LOOK, DEFAULT_SHOP_SIZE);
 
-useLook(DEFAULT_LOOK);
+export function currentRoom() { return ROOM; }
 
 // People take the nearest free table to the door, not the far corner, so they
 // stop crossing the whole shop and burning their own patience on the walk.
-const TABLES_BY_DOOR = [...TABLES].sort(
-  (a, b) => Math.hypot(a.x - ENTRANCE.x, a.y - ENTRANCE.y)
-          - Math.hypot(b.x - ENTRANCE.x, b.y - ENTRANCE.y),
-);
+let TABLES_BY_DOOR = [];
+
+export function useLook(lookId, sizeId) {
+  const room = shopRoom(lookId, sizeId);
+  ROOM = room;
+
+  BAR.seats = room.bar.map((s) => ({ ...s }));
+
+  TABLES.length = 0;
+  room.tableX.forEach((x, i) => TABLES.push({
+    id: i,
+    x,
+    y: room.tableY,
+    seats: [
+      { x: x - 54, y: room.tableY - 26 },
+      { x: x + 54, y: room.tableY - 26 },
+      { x,         y: room.tableY + 58 },
+    ],
+  }));
+  TABLES_BY_DOOR = [...TABLES].sort(
+    (a, b) => Math.hypot(a.x - ENTRANCE.x, a.y - ENTRANCE.y)
+            - Math.hypot(b.x - ENTRANCE.x, b.y - ENTRANCE.y),
+  );
+
+  PAY_POINT.y = room.counterTop;
+  const built = layOutKitchen(room.stationY, room.binY);
+  KITCHEN_LAYOUT.stations = built.stations;
+  KITCHEN_LAYOUT.bins = built.bins;
+  return room;
+}
+
+useLook(DEFAULT_LOOK, DEFAULT_SHOP_SIZE);
 
 // The tables currently open, nearest the door first.
 export function openTables(tableCount = TABLES.length) {

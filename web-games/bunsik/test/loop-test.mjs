@@ -33,7 +33,7 @@ import {
   settle, inHandOf, fixedCostOf, canAfford, upfrontOf, opsRect,
 } from '../src/render/start.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
-import { SHOP_LOOKS, LOOK_IDS, DEFAULT_LOOK, shopLook } from '../src/data/looks.js';
+import { SHOP_LOOKS, LOOK_IDS, DEFAULT_LOOK, shopLook, shopRoom, floorTop } from '../src/data/looks.js';
 import { REACH, tendedBy, aloneRate, needsTending } from '../src/sim/kitchen.js';
 import { dishesAt } from '../src/data/menu.js';
 import { PROPS, STATION_ART } from '../src/data/sprites.js';
@@ -881,12 +881,18 @@ function fullService(w, p) {
     built.stations[0].y === woodStove);
 
   for (const id of LOOK_IDS) {
-    const L = shopLook(id);
-    check(`the ${id} room keeps its stools off the walls`,
-      L.bar.every((s) => s.x > 0 && s.x < 1280 && s.y > 0 && s.y < 720));
+    for (const size of SHOP_SIZE_IDS) {
+      const L = shopRoom(id, size);
+      check(`the ${size} ${id} room keeps its stools off the walls`,
+        L.bar.every((s) => s.x > 0 && s.x < 1280 && s.y > 0 && s.y < 720));
+      check(`and stands its tables on its own floor`,
+        L.tableX.length === 4 && L.tableY > L.workLine && L.tableY < 720);
+    }
   }
   check('an unknown room falls back rather than breaking',
     shopLook('nonsense').id === DEFAULT_LOOK);
+  check('and a size with no picture of its own falls back to the middle one',
+    shopRoom(DEFAULT_LOOK, 'nonsense') === shopRoom(DEFAULT_LOOK, 'mid'));
 
   // A seat is a bar stool or a chair, and a body settles into each of them
   // by a different amount, so the two have to stay tellable apart.
@@ -896,9 +902,15 @@ function fullService(w, p) {
   // You have to be able to reach the ingredients without walking through the
   // cabinets to get at them.
   for (const id of LOOK_IDS) {
-    const L = shopLook(id);
-    check(`the ${id} room lets you reach its bins`, L.binY >= L.backWall - 60);
-    check(`and keeps you out of its cabinets`, L.backWall < L.stationY);
+    for (const size of SHOP_SIZE_IDS) {
+      const L = shopRoom(id, size);
+      check(`the ${size} ${id} room lets you reach its bins`, L.binY >= L.backWall - 60);
+      check(`and keeps you out of its cabinets`, L.backWall < L.stationY);
+      // The cook is kept out of the box the counter makes with the work line,
+      // so a room whose counter runs the whole wall would wall the floor off.
+      check(`and leaves a way round the end of its counter`,
+        L.counterFrom > 0 && L.counterTo < 1280 && L.counterFrom < L.counterTo);
+    }
   }
 }
 
@@ -978,17 +990,24 @@ function fullService(w, p) {
   // The card reader sits on the counter, so it has to come down with it when
   // the shop changes rooms.
   for (const id of LOOK_IDS) {
-    useLook(id);
-    const L = shopLook(id);
-    check(`the ${id} room puts the card reader on its counter`,
-      PAY_POINT.y === L.counterTop);
-    check(`and not out on the floor in front of it`, L.counterTop < L.stationY);
-    // Everything on the counter, stove or bin, is reached from one line on the
-    // floor, and that line is in front of the counter rather than inside it.
-    check(`the ${id} room works its counter from the floor`,
-      L.workLine > L.binY && L.workLine > L.counterTop && L.workLine >= L.stationY);
-    check(`and the bins are within reach of that line`,
-      L.workLine - L.binY < BIN_REACH);
+    for (const size of SHOP_SIZE_IDS) {
+      useLook(id, size);
+      const L = shopRoom(id, size);
+      check(`the ${size} ${id} room puts the card reader on its counter`,
+        PAY_POINT.y === L.counterTop);
+      check(`and not out on the floor in front of it`, L.counterTop < L.stationY);
+      // Everything on the counter, stove or bin, is reached from one line on
+      // the floor, and that line is in front of the counter rather than
+      // inside it.
+      check(`the ${size} ${id} room works its counter from the floor`,
+        L.workLine > L.binY && L.workLine > L.counterTop && L.workLine >= L.stationY);
+      check(`and the bins are within reach of that line`,
+        L.workLine - L.binY < BIN_REACH);
+      // Whoever sits at the bar has to be reachable from the floor, or their
+      // order can never be taken.
+      check(`and the ${size} ${id} bar can be served from the floor`,
+        BAR.seats.every((s) => Math.max(s.y + 54, floorTop(L, s.x)) - s.y <= 76));
+    }
   }
 }
 

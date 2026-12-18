@@ -9,18 +9,22 @@
 // drawing the shape version, so the shop is always playable.
 
 import { SHEET_FILES } from '../data/sprites.js';
-import { SHOP_LOOKS, shopLook } from '../data/looks.js';
+import { SHOP_LOOKS } from '../data/looks.js';
 
 const sheets = {};
 
-// Both rooms are loaded: the player can change their mind at the door, and
-// at a few hundred kilobytes each that is cheaper than a stall when they do.
-export const BACKGROUND = (id) => `background_${shopLook(id).id}`;
+// Every room is loaded: the player can change their mind at the door, and at
+// a few hundred kilobytes each that is cheaper than a stall when they do.
+// Named after the file rather than after the room, so the sizes that share one
+// picture share one download instead of fetching it once each.
+export const BACKGROUND = (room) => `background_${room.file.replace(/\W/g, '_')}`;
 
 export function loadSheets() {
   if (typeof Image === 'undefined') return;        // headless tests
   const files = { ...SHEET_FILES };
-  for (const look of Object.values(SHOP_LOOKS)) files[BACKGROUND(look.id)] = look.file;
+  for (const look of Object.values(SHOP_LOOKS)) {
+    for (const room of Object.values(look.rooms)) files[BACKGROUND(room)] = room.file;
+  }
   for (const [name, file] of Object.entries(files)) {
     const entry = { img: new Image(), ok: false };
     entry.img.onload = () => { entry.ok = true; };
@@ -86,8 +90,8 @@ export function drawSprite(ctx, name, frame, x, y, scale, opts = {}) {
 
 // The painted shop, stretched over the whole world. Returns false until it
 // has loaded, so the drawn floor can stand in meanwhile.
-export function drawBackground(ctx, w, h, look) {
-  const s = sheets[BACKGROUND(look)];
+export function drawBackground(ctx, w, h, room) {
+  const s = sheets[BACKGROUND(room)];
   if (!s || !s.ok) return false;
   ctx.drawImage(s.img, 0, 0, w, h);
   return true;
