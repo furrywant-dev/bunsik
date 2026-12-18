@@ -40,7 +40,7 @@ import { PROPS, STATION_ART } from '../src/data/sprites.js';
 import { KIOSK, PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
 import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations.js';
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
-import { useLook, KITCHEN_LAYOUT, seatKind } from '../src/sim/layout.js';
+import { useLook, KITCHEN_LAYOUT, seatKind, TABLES, TAKEAWAY, KIOSK_STAND } from '../src/sim/layout.js';
 import { coaching, nextStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
@@ -885,8 +885,11 @@ function fullService(w, p) {
       const L = shopRoom(id, size);
       check(`the ${size} ${id} room keeps its stools off the walls`,
         L.bar.every((s) => s.x > 0 && s.x < 1280 && s.y > 0 && s.y < 720));
+      useLook(id, size);
       check(`and stands its tables on its own floor`,
-        L.tableX.length === 4 && L.tableY > L.workLine && L.tableY < 720);
+        TABLES.length === 4 && TABLES.every((t) => t.y > L.workLine && t.y < 720));
+      check(`and its door, hatch and screen on it too`,
+        [ENTRANCE, TAKEAWAY, KIOSK, KIOSK_STAND].every((f) => f.y > L.workLine && f.y < 720));
     }
   }
   check('an unknown room falls back rather than breaking',
@@ -904,8 +907,11 @@ function fullService(w, p) {
   for (const id of LOOK_IDS) {
     for (const size of SHOP_SIZE_IDS) {
       const L = shopRoom(id, size);
-      check(`the ${size} ${id} room lets you reach its bins`, L.binY >= L.backWall - 60);
-      check(`and keeps you out of its cabinets`, L.backWall < L.stationY);
+      check(`the ${size} ${id} room lets you reach its bins`,
+        L.workLine - L.binY < BIN_REACH);
+      // backWall is the floor off either end of the counter. Above the counter
+      // top it would put the cook behind the counter by walking round it.
+      check(`and keeps you out from behind its counter`, L.backWall > L.counterTop);
       // The cook is kept out of the box the counter makes with the work line,
       // so a room whose counter runs the whole wall would wall the floor off.
       check(`and leaves a way round the end of its counter`,

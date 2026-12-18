@@ -18,14 +18,12 @@ import { DEFAULT_SHOP_SIZE } from './shops.js';
 //  binY        where a bin is drawn
 //  stationY    where a stove cart stands, on the floor in front of the counter
 //  workLine    the floor the cook stands on to work any of it
-//  backWall    how far back the floor goes where there is no counter
+//  backWall    how far back the cook can stand where there is no counter:
+//              the wall bar at one end of it, the doorway at the other
 //  counterFrom, counterTo
 //              where the painted counter begins and ends along the wall; the
 //              cook is kept out of the box those make with the work line
 //  bar         the middle of each stool cushion on the wall bar
-//  tableX, tableY
-//              where the shop's own tables stand on the floor. The game draws
-//              these, not the picture, so they move with the room.
 const STEEL_MID = {
   file: 'bg-shop.webp',
   stationY: 282,
@@ -38,34 +36,52 @@ const STEEL_MID = {
   // Its bar was rebuilt at sitting height; the stools moved a little when it
   // was, so these were measured again off the new picture.
   bar: [{ x: 153, y: 412 }, { x: 120, y: 514 }, { x: 86, y: 622 }],
-  tableX: [330, 540, 750, 960],
-  tableY: 505,
+};
+
+// The wooden shop at its three sizes. One room drawn three times, with the
+// counter moved up the wall to leave more floor: the ten-pyeong shop has 244
+// pixels of floor in front of its counter, the twenty 365 and the thirty 456,
+// which is the difference a player can actually see.
+//
+// Measured the same way in each picture: the counter's own top plank for the
+// bins, where its cabinet meets the floor for the line the cook works from,
+// and the red of each stool cushion for the bar. The counter itself is drawn
+// in the same place along the wall in all three — it has to hold sixteen
+// ingredient bins whatever the shop costs in rent.
+const WOOD_SMALL = {
+  file: 'bg-shop-wood-small.webp',
+  stationY: 446,
+  binY: 372,
+  workLine: 476,
+  backWall: 487,
+  counterTop: 377,
+  counterFrom: 183,
+  counterTo: 1113,
+  bar: [{ x: 151, y: 457 }, { x: 106, y: 528 }, { x: 56, y: 616 }],
 };
 
 const WOOD_MID = {
-  file: 'bg-shop-wood.webp',
-  // Its counter is built lower than the other one's, so the stoves and the
-  // ingredient bins come down with it. Measured off the picture again when
-  // the room was repainted: the counter landed within two pixels of where
-  // it was, but the bar was rebuilt much larger, and the stools with it.
-  stationY: 327,
-  binY: 255,
-  workLine: 357,
-  backWall: 268,
-  counterTop: 259,
-  counterFrom: 172,
-  counterTo: 1125,
-  // Three stools that a person can actually be told apart on. The old bar
-  // ran them 92 apart down a wall drawn small; at 86 pixels a person that
-  // was three customers in a heap. These are 112 and 145 apart.
-  //
-  // Each one is the middle of its own seat, found by picking the red of the
-  // cushions out of the picture rather than by eye: the first was set 38
-  // pixels high at first, which sat its customer on the wall behind the
-  // stool.
-  bar: [{ x: 178, y: 333 }, { x: 130, y: 445 }, { x: 72, y: 590 }],
-  tableX: [330, 540, 750, 960],
-  tableY: 505,
+  file: 'bg-shop-wood-mid.webp',
+  stationY: 325,
+  binY: 251,
+  workLine: 355,
+  backWall: 388,
+  counterTop: 256,
+  counterFrom: 183,
+  counterTo: 1113,
+  bar: [{ x: 124, y: 375 }, { x: 88, y: 478 }, { x: 41, y: 598 }],
+};
+
+const WOOD_LARGE = {
+  file: 'bg-shop-wood-large.webp',
+  stationY: 234,
+  binY: 158,
+  workLine: 264,
+  backWall: 300,
+  counterTop: 163,
+  counterFrom: 183,
+  counterTo: 1113,
+  bar: [{ x: 129, y: 357 }, { x: 88, y: 468 }, { x: 46, y: 593 }],
 };
 
 export const SHOP_LOOKS = {
@@ -79,7 +95,7 @@ export const SHOP_LOOKS = {
     id: 'wood',
     label: 'Warm Wood', labelKo: '원목',
     blurb: 'Sunlit boards and low stools.', blurbKo: '볕 드는 원목 바닥에 낮은 의자.',
-    rooms: { mid: WOOD_MID },
+    rooms: { small: WOOD_SMALL, mid: WOOD_MID, large: WOOD_LARGE },
   },
 };
 

@@ -8,6 +8,18 @@ import { DEFAULT_SHOP_SIZE } from '../data/shops.js';
 export const WORLD_W = 1280;
 export const WORLD_H = 720;
 
+// Everything below stands on the floor, and the floor is a different depth in
+// every room: 244 pixels in the ten-pyeong shop, 365 in the twenty, 456 in the
+// thirty. The y written here is the one measured in the twenty-pyeong room,
+// and useLook squeezes or stretches it into whichever room is open. Left
+// fixed, the takeaway hatch would be behind the counter in the small shop and
+// adrift in the middle of the floor in the large one.
+const REF_WORK_LINE = 355;
+function onFloor(y, room) {
+  const r = (WORLD_H - room.workLine) / (WORLD_H - REF_WORK_LINE);
+  return Math.round(WORLD_H - (WORLD_H - y) * r);
+}
+
 export const ENTRANCE = { x: 1215, y: 668 };
 export const EXIT = { x: 1320, y: 700 };
 // The takeaway hatch. It used to stand at x 1090 on the counter, which is
@@ -61,30 +73,31 @@ export const TOTAL_SEATS = 4 * 3 + 3;
 const BIN_GAP = 52;
 const STATION_MIN_W = 104;
 const STATION_GAP = 14;
-const COUNTER_LEFT = 212;
-const COUNTER_RIGHT = 1140;
 
-function layOutKitchen(stationY, binY) {
+function layOutKitchen(room) {
   const groups = STATION_IDS.map((id) => {
     const dishes = dishesAt(id);
     return { id, dishes, width: Math.max(STATION_MIN_W, dishes.length * BIN_GAP) };
   });
 
+  // Centred on the counter this room has actually painted on its wall, rather
+  // than on one span for every room: the two rooms' counters do not start and
+  // end in the same place, and the bins used to run off the end of one of them.
   const total = groups.reduce((w, g) => w + g.width, 0) + STATION_GAP * (groups.length - 1);
-  let x = (COUNTER_LEFT + COUNTER_RIGHT) / 2 - total / 2;
+  let x = (room.counterFrom + room.counterTo) / 2 - total / 2;
 
   const stations = [];
   const bins = [];
   for (const g of groups) {
     const centre = x + g.width / 2;
-    stations.push({ id: g.id, x: Math.round(centre), y: stationY });
+    stations.push({ id: g.id, x: Math.round(centre), y: room.stationY });
     g.dishes.forEach((dishId, i) => {
       const offset = (i - (g.dishes.length - 1) / 2) * BIN_GAP;
       bins.push({
         ingredient: MENU[dishId].ingredient,
         dish: dishId,
         x: Math.round(centre + offset),
-        y: binY,
+        y: room.binY,
       });
     });
     x += g.width + STATION_GAP;
@@ -113,15 +126,17 @@ export function useLook(lookId, sizeId) {
 
   BAR.seats = room.bar.map((s) => ({ ...s }));
 
+  // The wall bar takes the left edge, so the tables start clear of it.
+  const tableY = onFloor(505, room);
   TABLES.length = 0;
-  room.tableX.forEach((x, i) => TABLES.push({
+  [330, 540, 750, 960].forEach((x, i) => TABLES.push({
     id: i,
     x,
-    y: room.tableY,
+    y: tableY,
     seats: [
-      { x: x - 54, y: room.tableY - 26 },
-      { x: x + 54, y: room.tableY - 26 },
-      { x,         y: room.tableY + 58 },
+      { x: x - 54, y: tableY - 26 },
+      { x: x + 54, y: tableY - 26 },
+      { x,         y: tableY + 58 },
     ],
   }));
   TABLES_BY_DOOR = [...TABLES].sort(
@@ -130,7 +145,13 @@ export function useLook(lookId, sizeId) {
   );
 
   PAY_POINT.y = room.counterTop;
-  const built = layOutKitchen(room.stationY, room.binY);
+  ENTRANCE.y = onFloor(668, room);
+  EXIT.y = onFloor(700, room);
+  TAKEAWAY.y = onFloor(436, room);
+  KIOSK.y = onFloor(604, room);
+  KIOSK_STAND.y = onFloor(640, room);
+
+  const built = layOutKitchen(room);
   KITCHEN_LAYOUT.stations = built.stations;
   KITCHEN_LAYOUT.bins = built.bins;
   return room;
