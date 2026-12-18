@@ -24,13 +24,15 @@ import {
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
 import { text, textWidth, circle, clamp, meter } from './render/draw.js';
-import { initInput, readMove, input, consumePress, consumeTap, dropTap } from './input.js';
+import { initInput, readMove, input, consumePress, consumeTap, dropTap, pressAt } from './input.js';
+import { syncA11y } from './a11y.js';
 import {
   createDay, updateDay, startNextDay, snapshotWallet, noteArrival,
   spawnIntervalFor, closeEarly, DAY_LENGTH,
 } from './sim/day.js';
 import {
   drawSettlement, drawClosingBanner, hitNextButton, hitRewardButton, hitUpgrade,
+  NEXT_BUTTON, REWARD_BUTTON, rewardOffered, upgradeRowRect,
 } from './render/settlement.js';
 import { createProgress, derive, offers, buy, restDay, moraleOf } from './sim/progress.js';
 import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
@@ -39,22 +41,24 @@ import { gameplayStart, gameplayStop, initSdk, requestAd } from './sdk.js';
 import { drawAdWait } from './render/adwait.js';
 import {
   drawStart, drawGate, hitStart, hitGate, settle, inHandOf, canAfford, QUICK_CHOICE,
+  GATE_QUICK, GATE_CUSTOM, OPEN_BUTTON, BACK_BUTTON,
+  langRect, lookRect, ownerRect, sizeRect, opsRect, staffOptions,
 } from './render/start.js';
 import {
   drawPause, drawPauseButton, hitPause, hitPauseButton,
-  drawSoundButton, hitSoundButton,
+  drawSoundButton, hitSoundButton, PAUSE_BTN, SOUND_BTN, rowRect, toggleRect,
 } from './render/pause.js';
 import {
   unlockAudio, suspendAudio, resumeAudio, cue, setSizzle, tickMusic,
   setSfx, setMusic, sfxOn, musicOn, audioState, audioSilenced,
   setForcedMute, setAdMute,
 } from './audio.js';
-import { shopSize, DEFAULT_SHOP_SIZE } from './data/shops.js';
-import { DEFAULT_LOOK, floorTop } from './data/looks.js';
+import { shopSize, DEFAULT_SHOP_SIZE, SHOP_SIZES, SHOP_SIZE_IDS } from './data/shops.js';
+import { DEFAULT_LOOK, floorTop, SHOP_LOOKS, LOOK_IDS } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { drawRotate } from './render/rotate.js';
 import { setLang, detectLang, getLang } from './i18n.js';
-import { say, nameOf } from './i18n.js';
+import { say, nameOf, LANGS, LANG_LABELS } from './i18n.js';
 
 const STEP = 1 / 60;
 const MAX_FRAME = 0.25;
@@ -1006,6 +1010,99 @@ function render() {
   ctx.restore();
 }
 
+// --- the buttons a keyboard can reach --------------------------------------
+//
+// One entry per button the canvas has painted on the screen this frame, in
+// the order somebody tabbing through them should meet them. src/a11y.js lays
+// a real <button> over each. Everything here is read off the same constants
+// the drawing and the hit testing use, so a button that moves on screen moves
+// with it and one that is not on screen is not in the list.
+const a11yHost = document.getElementById('a11y');
+const boxOf = (b) => ({ x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2 });
+
+function a11yControls() {
+  const out = [];
+  const add = (id, label, r, extra = {}) => out.push({ id, label, ...r, ...extra });
+  if (view.portrait) return out;
+
+  if (game.phase === 'start') {
+    const c = game.choice;
+    if (c.stage === 'gate') {
+      add('quick', say('start.quick'), GATE_QUICK);
+      add('custom', say('start.custom'), GATE_CUSTOM);
+      LANGS.forEach((l, i) => add(`lang-${l}`, LANG_LABELS[l], langRect(i),
+        { pressed: l === c.lang }));
+      return out;
+    }
+    LOOK_IDS.forEach((id, i) => add(`look-${id}`, nameOf(SHOP_LOOKS[id]), lookRect(i),
+      { pressed: id === c.look }));
+    LANGS.forEach((l, i) => add(`lang-${l}`, LANG_LABELS[l], langRect(i),
+      { pressed: l === c.lang }));
+    OWNER_CHOICES.forEach((o, i) => add(`owner-${o}`,
+      say('a11y.owner', { n: i + 1 }), ownerRect(i), { pressed: o === c.owner }));
+    SHOP_SIZE_IDS.forEach((id, i) => {
+      const s = SHOP_SIZES[id];
+      add(`size-${id}`, `${nameOf(s)} · ${say('start.pyeong', { n: s.pyeong })}`,
+        sizeRect(i), { pressed: id === c.size });
+    });
+    const groups = [
+      ['staff', say('start.crew'), staffOptions(c).map((n) => ({
+        value: n, label: n === 0 ? say('start.none') : String(n),
+      }))],
+      ['order', say('start.ordering'), [
+        { value: 'inperson', label: say('start.byHand') },
+        { value: 'kiosk', label: say('start.byKiosk') },
+      ]],
+      ['pay', say('start.paying'), [
+        { value: 'inperson', label: say('start.byHand') },
+        { value: 'kiosk', label: say('start.byKiosk') },
+      ]],
+    ];
+    groups.forEach(([key, label, options], g) => {
+      options.forEach((opt, i) => {
+        const on = c[key] === opt.value;
+        add(`ops-${key}-${opt.value}`, `${label}: ${opt.label}`,
+          opsRect(g, i, options.length),
+          { pressed: on, disabled: !on && !canAfford(c, { [key]: opt.value }) });
+      });
+    });
+    add('open', say('start.begin'), OPEN_BUTTON);
+    add('back', say('start.back'), BACK_BUTTON);
+    return out;
+  }
+
+  if (game.paused) {
+    const closable = game.day.phase === 'service';
+    add('pause-resume', say('pause.resume'), rowRect(0));
+    add('pause-close', say('pause.close'), rowRect(1), { disabled: !closable });
+    add('pause-home', say(game.giveUpArmed ? 'pause.homeSure' : 'pause.home'), rowRect(2));
+    add('pause-sfx', `${say('pause.sfx')}: ${say(sfxOn() ? 'pause.on' : 'pause.off')}`,
+      toggleRect(0), { pressed: sfxOn() });
+    add('pause-music', `${say('pause.music')}: ${say(musicOn() ? 'pause.on' : 'pause.off')}`,
+      toggleRect(1), { pressed: musicOn() });
+    return out;
+  }
+
+  if (game.day.phase === 'settlement') {
+    game.offers.forEach((o, i) => {
+      if (i >= 6) return;
+      add(`buy-${o.id}`, o.price
+        ? `${nameOf(o)} · ${o.price.toLocaleString()}`
+        : nameOf(o), upgradeRowRect(i), { disabled: o.price > game.wallet.money });
+    });
+    if (rewardOffered(game.day.record, game.ad)) {
+      add('reward', say('settle.adBonus'), REWARD_BUTTON);
+    }
+    add('next-day', say('settle.openTomorrow'), NEXT_BUTTON);
+    return out;
+  }
+
+  add('pause', say('a11y.pause'), boxOf(PAUSE_BTN));
+  add('sound', `${say('pause.sfx')}: ${say(audioSilenced() ? 'pause.off' : 'pause.on')}`,
+    boxOf(SOUND_BTN), { pressed: !audioSilenced() });
+  return out;
+}
+
 let last = performance.now();
 let acc = 0;
 
@@ -1019,6 +1116,7 @@ function frame(now) {
     acc -= STEP;
   }
   render();
+  syncA11y(a11yHost, a11yControls(), view, pressAt);
   // The bed plays while the shop is open and stops for the menu, the
   // settlement and the opening screen, which have enough going on.
   tickMusic(game.phase === 'playing' && !game.paused && !view.portrait

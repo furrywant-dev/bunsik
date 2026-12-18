@@ -39,6 +39,16 @@ export function consumeTap() {
 // A press the interface has already answered is not also a walking order.
 export function dropTap() { input.tap = null; }
 
+// A press somewhere nobody pointed at: what the accessibility buttons leave
+// behind when one is reached by keyboard. It is the same thing a tap in that
+// spot would have left, so the frame that reads it cannot tell the difference
+// and none of what a button does has to be written out a second time.
+export function pressAt(x, y) {
+  input.anyInputSeen = true;
+  input.press = { x, y };
+  input.tap = { x, y };
+}
+
 // `onFirstInput` is called once, from inside the handler for the very first
 // press or key. Audio has to be started from inside a real gesture — a
 // callback a frame later is too late for some browsers — and this is the only
@@ -90,6 +100,10 @@ export function initInput(canvas, toWorld, onFirstInput = null) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   window.addEventListener('keydown', (e) => {
+    // On one of the accessibility buttons these keys are the button's own:
+    // the browser raises a click from them, and taking them as the shop's
+    // confirm as well would answer twice.
+    if (e.target && e.target.dataset && e.target.dataset.a11y) return;
     if (e.code === 'Space' || e.code === 'Enter') {
       first();
       input.press = { confirm: true };

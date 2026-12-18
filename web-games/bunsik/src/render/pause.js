@@ -21,14 +21,14 @@ export const SOUND_BTN = { x: 1242, y: 88, r: 19 };
 
 // The two switches inside the menu, side by side under the three rows.
 const TOGGLE = { w: 182, h: 46, gap: 16 };
-const toggleRect = (i) => ({
+export const toggleRect = (i) => ({
   x: WORLD_W / 2 - TOGGLE.w - TOGGLE.gap / 2 + i * (TOGGLE.w + TOGGLE.gap),
   y: rowY(3) + 10, w: TOGGLE.w, h: TOGGLE.h,
 });
 
 const ROW = { w: 380, h: 62, gap: 14 };
 const rowY = (i) => WORLD_H / 2 - 56 + i * (ROW.h + ROW.gap);
-const rowRect = (i) => ({
+export const rowRect = (i) => ({
   x: WORLD_W / 2 - ROW.w / 2, y: rowY(i), w: ROW.w, h: ROW.h,
 });
 

@@ -24,6 +24,20 @@ body {
 }
 #game { display: block; position: absolute; left: 0; top: 0; }
 /*
+  The buttons a keyboard and a screen reader can find. They lie exactly over
+  the ones the canvas paints and take no pointer events, so a finger or a
+  mouse goes straight through to the game as it always did. src/a11y.js
+  explains the rest.
+*/
+#a11y { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+/* The shop floor itself is reachable, because the arrow keys drive it. */
+#game:focus-visible { outline: 3px solid #ffd45e; outline-offset: -3px; }
+#a11y button:focus-visible {
+  outline: 3px solid #ffd45e;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+/*
   A phone's notch and its home indicator cover part of the screen. The browser
   will only say how much through env(), which is CSS, so the game reads it off
   this one empty box rather than guessing at device models.
@@ -39,7 +53,8 @@ body {
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
+<canvas id="game" aria-label="Diner Master — the shop floor. Arrow keys or W A S D walk; space serves whatever you are standing at." tabindex="0"></canvas>
+<div id="a11y"></div>
 <div id="safe"></div>
 <script type="module" src="./src/main.js"></script>
 </body>
