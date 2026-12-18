@@ -11,24 +11,10 @@
 Git 과 Python 만 있으면 됩니다.
 
 ```
-git clone -b master https://github.com/dannytime07-cmd/Repository-name-papagu-cafe.git
-cd Repository-name-papagu-cafe/web-games/bunsik
+git clone https://github.com/furrywant-dev/bunsik.git
+cd bunsik/web-games/bunsik
 python dev-server.py
 ```
-
-**`-b master` 를 빼면 안 됩니다.** 저장소의 기본 브랜치가 아직 `main` 인데, 거기에는 게임이 없습니다 — `index.html` 과 `pagu.jpg` 뿐입니다. 작업은 전부 `master` 에 있어서, 그냥 `git clone` 하면 빈 저장소를 받은 것처럼 보입니다.
-
-기본 브랜치를 `master` 로 바꾸면(아래) `-b master` 없이도 됩니다. 붙여둬서 손해는 없습니다.
-
-### 기본 브랜치 바꾸기 (한 번만, 브라우저에서)
-
-> **설정 페이지가 404 로 나오면** 로그인이 안 된 것입니다. 저장소가 공개여도 설정은 주인만 볼 수 있어서, 로그아웃 상태면 "없는 페이지" 가 뜹니다 — 권한 없음이 아니라 404 입니다.
->
-> 폰에서 하신다면 **GitHub 앱 말고 브라우저**로 열어야 하고, Settings 탭이 안 보이면 브라우저 메뉴에서 **데스크톱 사이트 요청** 을 켜세요. 노트북에서 하는 쪽이 훨씬 편합니다.
-
-1. https://github.com/dannytime07-cmd/Repository-name-papagu-cafe/settings/branches
-2. Default branch 의 ⇄ 버튼 → **master** → Update
-3. 바꾸고 나면 `main` 은 지워도 됩니다. `main` 의 커밋은 전부 `master` 안에 들어와 있어서 잃는 게 없습니다.
 
 `http://localhost:8777` 로 열립니다. 저장소 전체가 6MB 남짓이라 금방 받습니다.
 
@@ -60,21 +46,21 @@ node test/loop-test.mjs
 
 GitHub Pages 를 켜면 폰 브라우저에서 바로 됩니다. 터치 조작은 이미 들어가 있습니다.
 
-> **설정 페이지가 404 로 나오면** 로그인이 안 된 것입니다. 저장소가 공개여도 설정은 주인만 볼 수 있어서, 로그아웃 상태면 "없는 페이지" 가 뜹니다 — 권한 없음이 아니라 404 입니다.
+> **설정 페이지가 404 로 나오면** 주인이 아닌 계정으로 보고 있는 것입니다. 저장소가 공개여도 설정은 주인만 볼 수 있고, GitHub 는 그걸 "권한 없음" 이 아니라 404 로 돌려줍니다. 로그아웃 상태일 때도, **로그인은 됐는데 다른 계정일 때도** 똑같이 404 입니다 — 후자가 훨씬 헷갈립니다. 우측 상단 아바타가 `furrywant-dev` 인지 먼저 보세요.
 >
 > 폰에서 하신다면 **GitHub 앱 말고 브라우저**로 열어야 하고, Settings 탭이 안 보이면 브라우저 메뉴에서 **데스크톱 사이트 요청** 을 켜세요. 노트북에서 하는 쪽이 훨씬 편합니다.
 
 **켜는 법** (한 번만, 브라우저에서):
 
-1. https://github.com/dannytime07-cmd/Repository-name-papagu-cafe/settings/pages
+1. https://github.com/furrywant-dev/bunsik/settings/pages
 2. Source → **Deploy from a branch**
-3. Branch → **master** (`main` 아닙니다 — 거기엔 게임이 없습니다), 폴더는 **/ (root)**
+3. Branch → **master**, 폴더는 **/ (root)**
 4. Save
 
 몇 분 뒤부터 이 주소로 열립니다.
 
 ```
-https://dannytime07-cmd.github.io/Repository-name-papagu-cafe/web-games/bunsik/
+https://furrywant-dev.github.io/bunsik/web-games/bunsik/
 ```
 
 하위 경로로 서빙해도 그대로 돕니다. 저장소에 절대 경로가 한 군데도 없어서, 어느 폴더에 올려도 에셋을 제대로 찾아갑니다. (이건 CrazyGames 가 요구하는 조건이기도 합니다.)
