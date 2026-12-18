@@ -26,14 +26,19 @@ export const SHOP_LOOKS = {
     file: 'bg-shop-wood.webp',
     label: 'Warm Wood', labelKo: '원목',
     blurb: 'Sunlit boards and low stools.', blurbKo: '볕 드는 원목 바닥에 낮은 의자.',
-    // Its counter is built 55 lower than the other one's, so the stoves and
-    // the ingredient bins come down with it.
-    stationY: 337,
-    binY: 257,
-    workLine: 367,
-    backWall: 270,
-    counterTop: 261,
-    bar: [{ x: 157, y: 410 }, { x: 121, y: 502 }, { x: 82, y: 598 }],
+    // Its counter is built lower than the other one's, so the stoves and the
+    // ingredient bins come down with it. Measured off the picture again when
+    // the room was repainted: the counter landed within two pixels of where
+    // it was, but the bar was rebuilt much larger, and the stools with it.
+    stationY: 327,
+    binY: 255,
+    workLine: 357,
+    backWall: 268,
+    counterTop: 259,
+    // Three stools that a person can actually be told apart on. The old bar
+    // ran them 92 apart down a wall drawn small; at 86 pixels a person that
+    // was three customers in a heap. These are 158 and 130 apart.
+    bar: [{ x: 180, y: 295 }, { x: 125, y: 453 }, { x: 75, y: 583 }],
   },
 };
 

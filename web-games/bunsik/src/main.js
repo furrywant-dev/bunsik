@@ -19,7 +19,7 @@ import { CUSTOMER_TYPES } from './data/customers.js';
 import { MENU } from './data/menu.js';
 import { makeLook, drawCharacter, drawRobot } from './render/character.js';
 import {
-  drawFloor, drawMenuSigns, drawKitchen, drawStation, drawStationHeat, drawTakeaway, drawStools,
+  drawFloor, drawKitchen, drawStation, drawStationHeat, drawTakeaway, drawStools,
   drawTableTop, drawKiosk,
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
@@ -786,7 +786,6 @@ function render() {
   }
 
   drawFloor(ctx, game.progress.shop.look);
-  drawMenuSigns(ctx, game.progress.shop.look, game.derived);
   if (coaching(game) && input.anyInputSeen) {
     const step = nextStep(game);
     if (step.x !== undefined) coachRing(ctx, step.x, step.y, game.elapsed);

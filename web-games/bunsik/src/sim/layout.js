@@ -9,7 +9,12 @@ export const WORLD_H = 720;
 
 export const ENTRANCE = { x: 1215, y: 668 };
 export const EXIT = { x: 1320, y: 700 };
-export const TAKEAWAY = { x: 1090, y: 300 };
+// The takeaway hatch. It used to stand at x 1090 on the counter, which is
+// where the drinks fridge now is: the hatch was drawn behind it and all the
+// player could see of the word TAKEAWAY was the last three letters sticking
+// out past the fridge door. It stands on the floor by the entrance instead,
+// which is where somebody collecting a bag would actually wait.
+export const TAKEAWAY = { x: 1186, y: 436 };
 // Self-order screen. It stands on the floor beside the door, where a real one
 // stands, so the queue forms as people come in instead of partway across the
 // room. It used to sit further in and small enough to miss.
