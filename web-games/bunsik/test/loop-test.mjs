@@ -866,12 +866,19 @@ function fullService(w, p) {
   const woodStove = KITCHEN_LAYOUT.stations[0].y;
   const woodBar = BAR.seats.map((s) => s.y);
 
-  check('the counter is at a different height in each room',
-    steelStove !== woodStove, `${steelStove} vs ${woodStove}`);
+  // The two looks are drawn to one frame, so a repaint leaves the counter
+  // where it was. What moves it is the size of the shop, tested further down.
+  useLook('wood', 'large');
+  check('the counter is at a different height in a bigger room',
+    KITCHEN_LAYOUT.stations[0].y !== woodStove,
+    `${KITCHEN_LAYOUT.stations[0].y} vs ${woodStove}`);
+  useLook('wood');
   check('and the ingredient bins come with it',
     KITCHEN_LAYOUT.bins[0].y < woodStove);
+  useLook('wood', 'small');
   check('the stools stand in different places',
-    steelBar.join() !== woodBar.join());
+    BAR.seats.map((s) => s.y).join() !== woodBar.join());
+  useLook('wood');
   check('but both rooms seat the same people',
     steelBar.length === woodBar.length && TOTAL_SEATS === 15);
 

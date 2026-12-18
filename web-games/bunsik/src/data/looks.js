@@ -24,18 +24,43 @@ import { DEFAULT_SHOP_SIZE } from './shops.js';
 //              where the painted counter begins and ends along the wall; the
 //              cook is kept out of the box those make with the work line
 //  bar         the middle of each stool cushion on the wall bar
+// The steel shop at its three sizes, drawn to the same frame as the wooden
+// one, so a player who repaints the place finds the counter, the stools and
+// the floor where they left them.
+const STEEL_SMALL = {
+  file: 'bg-shop-steel-small.webp',
+  stationY: 447,
+  binY: 377,
+  workLine: 477,
+  backWall: 488,
+  counterTop: 382,
+  counterFrom: 183,
+  counterTo: 1113,
+  bar: [{ x: 152, y: 462 }, { x: 105, y: 533 }, { x: 56, y: 621 }],
+};
+
 const STEEL_MID = {
-  file: 'bg-shop.webp',
-  stationY: 282,
-  binY: 202,
-  workLine: 312,
-  backWall: 215,
-  counterTop: 206,
-  counterFrom: 150,
-  counterTo: 1160,
-  // Its bar was rebuilt at sitting height; the stools moved a little when it
-  // was, so these were measured again off the new picture.
-  bar: [{ x: 153, y: 412 }, { x: 120, y: 514 }, { x: 86, y: 622 }],
+  file: 'bg-shop-steel-mid.webp',
+  stationY: 325,
+  binY: 254,
+  workLine: 355,
+  backWall: 388,
+  counterTop: 259,
+  counterFrom: 183,
+  counterTo: 1113,
+  bar: [{ x: 125, y: 373 }, { x: 89, y: 478 }, { x: 42, y: 598 }],
+};
+
+const STEEL_LARGE = {
+  file: 'bg-shop-steel-large.webp',
+  stationY: 237,
+  binY: 160,
+  workLine: 267,
+  backWall: 303,
+  counterTop: 165,
+  counterFrom: 183,
+  counterTo: 1113,
+  bar: [{ x: 130, y: 360 }, { x: 88, y: 470 }, { x: 46, y: 596 }],
 };
 
 // The wooden shop at its three sizes. One room drawn three times, with the
@@ -89,7 +114,7 @@ export const SHOP_LOOKS = {
     id: 'steel',
     label: 'Steel & Tile', labelKo: '스테인리스',
     blurb: 'Bright, new, easy to wipe down.', blurbKo: '밝고 깔끔한 신식 가게.',
-    rooms: { mid: STEEL_MID },
+    rooms: { small: STEEL_SMALL, mid: STEEL_MID, large: STEEL_LARGE },
   },
   wood: {
     id: 'wood',
@@ -107,8 +132,8 @@ export function shopLook(id) {
 }
 
 // The room for a look at a size. A size with no picture of its own falls back
-// to the middle one, which is why the ten- and thirty-pyeong shops look like
-// the twenty for now: the two pictures exist, the other four do not yet.
+// to the middle one, so a look can be added with one picture and grow the
+// other two later.
 //
 // To add one: put the picture in assets as bg-shop-<look>-<size>.webp, measure
 // its counter, its stools and its floor the way the two above were measured,
