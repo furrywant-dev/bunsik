@@ -416,6 +416,9 @@ function takePausePress(press) {
     return;
   }
   if (row === 'close') {
+    // Greyed out once the shop is already closing: pressing it then did
+    // nothing at all, which reads as the menu being broken.
+    if (game.day.phase !== 'service') return;
     game.paused = false;
     closeEarly(game.day);
     gameplayStart();
@@ -895,8 +898,13 @@ function render() {
   for (const p of game.parties) drawPartyOverlay(ctx, p);
 
   drawHud();
-  if (game.paused) drawPause(ctx, game.giveUpArmed, { sfx: sfxOn(), music: musicOn() });
-  if (game.day.phase === 'closing') drawClosingBanner(ctx, game.day.closing);
+  if (game.paused) {
+    drawPause(ctx, game.giveUpArmed, { sfx: sfxOn(), music: musicOn() },
+      { phase: game.day.phase, inside: game.parties.filter((p) => !p.gone).length });
+  }
+  if (game.day.phase === 'closing') {
+    drawClosingBanner(ctx, game.parties.filter((p) => !p.gone).length);
+  }
   if (game.day.phase === 'settlement') {
     drawSettlement(ctx, game.day.record, game.offers, game.wallet, game.elapsed,
       { staff: game.progress.ops.staff, morale: moraleOf(game.progress) }, game.ad);

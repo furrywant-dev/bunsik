@@ -329,10 +329,16 @@ function drawUpgrades(ctx, offers, wallet) {
   });
 }
 
-export function drawClosingBanner(ctx) {
-  const w = 300;
-  fillRound(ctx, WORLD_W / 2 - w / 2, 84, w, 46, 12, 'rgba(192,68,47,.92)');
-  text(ctx, say('day.lastOrders'), WORLD_W / 2, 114, {
-    size: 22, color: '#fff', align: 'center', weight: 800,
+// The shop is shut to anybody new and is waiting on the people still at a
+// table. It used to say only LAST ORDERS, which left the player watching a
+// banner with nothing to do and no idea what it was waiting for, so it says
+// how many parties are left to see out.
+export function drawClosingBanner(ctx, inside = 0) {
+  const w = 340;
+  fillRound(ctx, WORLD_W / 2 - w / 2, 84, w, 62, 12, 'rgba(192,68,47,.92)');
+  text(ctx, say('day.lastOrders'), WORLD_W / 2, 110, {
+    size: 20, color: '#fff', align: 'center', weight: 800,
   });
+  text(ctx, inside ? say('day.closingLeft', { n: inside }) : say('day.closingDone'),
+    WORLD_W / 2, 131, { size: 13, color: '#ffe3dc', align: 'center', weight: 700 });
 }

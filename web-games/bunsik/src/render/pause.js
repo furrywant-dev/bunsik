@@ -83,7 +83,12 @@ export function hitSoundButton(x, y) {
 
 // `armed` is true once the player has tapped "start a new shop" once.
 // `audio` is { sfx, music }: what the two switches at the bottom are showing.
-export function drawPause(ctx, armed, audio = { sfx: true, music: true }) {
+// `day` is { phase, inside }: closing up is not the same thing as settling up,
+// and the row used to say it was. It stops anybody new coming in and gives
+// whoever is still at a table time to finish, so what the player needs to know
+// before they press it is how many of those there are.
+export function drawPause(ctx, armed, audio = { sfx: true, music: true },
+  day = { phase: 'service', inside: 0 }) {
   ctx.fillStyle = 'rgba(24,18,15,.62)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
@@ -91,9 +96,14 @@ export function drawPause(ctx, armed, audio = { sfx: true, music: true }) {
     size: 20, color: '#f3e7d8', align: 'center', weight: 800,
   });
 
+  const closable = day.phase === 'service';
+  const closeNote = !closable ? say('pause.closeNoteAlready')
+    : day.inside ? say('pause.closeNote', { n: day.inside })
+    : say('pause.closeNoteEmpty');
+
   const rows = [
     { label: say('pause.resume'), note: null, accent: true },
-    { label: say('pause.close'), note: say('pause.closeNote'), accent: false },
+    { label: say('pause.close'), note: closeNote, accent: false, off: !closable },
     {
       label: armed ? say('pause.homeSure') : say('pause.home'),
       note: say('pause.homeNote'),
@@ -105,8 +115,8 @@ export function drawPause(ctx, armed, audio = { sfx: true, music: true }) {
   rows.forEach((row, i) => {
     const r = rowRect(i);
     fillRound(ctx, r.x, r.y, r.w, r.h, 14,
-      row.accent ? ACCENT : row.warn ? '#f7dcd6' : '#f6efe4');
-    const ink = row.accent ? '#fff' : row.warn ? ACCENT : INK;
+      row.accent ? ACCENT : row.warn ? '#f7dcd6' : row.off ? '#e7ded2' : '#f6efe4');
+    const ink = row.accent ? '#fff' : row.warn ? ACCENT : row.off ? MUTED : INK;
     text(ctx, row.label, WORLD_W / 2, r.y + (row.note ? 28 : 38), {
       size: 17, color: ink, align: 'center', weight: 800,
     });
