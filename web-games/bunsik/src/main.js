@@ -8,6 +8,7 @@ import {
   WORLD_W, WORLD_H, openTables, useLook, KIOSK, PAY_POINT, TAKEAWAY,
 } from './sim/layout.js';
 import { createKitchen, updateKitchen, tryPickup, tryDeposit } from './sim/kitchen.js';
+import { coaching, nextStep } from './sim/coach.js';
 import { createWallet } from './sim/economy.js';
 import {
   spawnInto, updateParty, tryServe,
@@ -41,7 +42,7 @@ import { shopSize, DEFAULT_SHOP_SIZE } from './data/shops.js';
 import { DEFAULT_LOOK, shopLook } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { setLang, detectLang, getLang } from './i18n.js';
-import { say } from './i18n.js';
+import { say, nameOf } from './i18n.js';
 
 const STEP = 1 / 60;
 const MAX_FRAME = 0.25;
@@ -438,7 +439,32 @@ function drawHud() {
       size: 24, color: '#fff', stroke: 'rgba(0,0,0,.6)', align: 'center', weight: 700,
     });
     ctx.restore();
+  } else if (coaching(game)) {
+    const step = nextStep(game);
+    text(ctx, say(`coach.${step.key}`, { dish: nameOf(step.dish) }),
+      WORLD_W / 2, WORLD_H - 34, {
+        size: 21, color: '#fff', stroke: 'rgba(0,0,0,.7)', strokeWidth: 4,
+        align: 'center', weight: 700,
+      });
   }
+}
+
+// A ring on the floor where the line above says to go. Drawn under everybody,
+// in the depth pass, so a person standing on it covers it rather than the
+// other way round.
+function coachRing(ctx, x, y, t) {
+  const pulse = 1 + Math.sin(t * 4.5) * 0.1;
+  ctx.save();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(255,209,102,.95)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 40 * pulse, 15 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 0.45;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 54 * pulse, 20 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function render() {
@@ -460,6 +486,10 @@ function render() {
 
   drawFloor(ctx, game.progress.shop.look);
   drawMenuSigns(ctx, game.progress.shop.look, game.derived);
+  if (coaching(game) && input.anyInputSeen) {
+    const step = nextStep(game);
+    if (step.x !== undefined) coachRing(ctx, step.x, step.y, game.elapsed);
+  }
   drawKitchen(ctx, game.kitchen, game.derived);
   drawStools(ctx, game.derived);
 

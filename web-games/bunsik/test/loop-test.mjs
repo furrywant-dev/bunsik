@@ -38,6 +38,7 @@ import { KIOSK, PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
 import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations.js';
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
 import { useLook, KITCHEN_LAYOUT, seatKind } from '../src/sim/layout.js';
+import { coaching, nextStep } from '../src/sim/coach.js';
 import { WORLD_H } from '../src/sim/layout.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
 import { UPGRADE_IDS } from '../src/data/upgrades.js';
@@ -959,6 +960,101 @@ function fullService(w, p) {
       PAY_POINT.y === L.counterTop);
     check(`and not out on the floor in front of it`, L.counterTop < L.stationY);
   }
+}
+
+// The first run through the shop ------------------------------------------
+//
+// Nothing in this game has a button, so the one thing that must never go wrong
+// is the line that tells a new player what to do next. A dead end here means
+// somebody puts the game down on day one.
+{
+  useLook(DEFAULT_LOOK);
+  const d = FULL_SHOP;
+  const kitchen = createKitchen();
+  const parties = [];
+  const occupancy = new Set();
+  const game = {
+    player: { x: 640, y: 500, carry: null },
+    kitchen, parties,
+    wallet: createWallet(),
+    day: { phase: 'service' },
+  };
+
+  check('the line shows until the first customer has been served', coaching(game));
+  game.wallet.served = 1;
+  check('and never again after that', !coaching(game));
+  game.wallet.served = 0;
+  game.day.phase = 'closed';
+  check('and not while the shop is shut', !coaching(game));
+  game.day.phase = 'service';
+
+  check('an empty shop says it is waiting', nextStep(game).key === 'wait');
+
+  spawnInto(parties, occupancy, () => 0.5, CUSTOMER_TYPES.office, d);
+  const p = parties[0];
+  p.state = 'awaiting_order';
+  check('somebody waiting to order is the next thing to do',
+    nextStep(game).key === 'order');
+
+  tryTakeOrder(p);
+  const want = p.ordered[0];
+  check('once the order is taken it points at the right bin', (() => {
+    const step = nextStep(game);
+    const bin = kitchen.bins.find((b) => b.dish === want);
+    return step.key === 'fetch' && step.x === bin.x;
+  })());
+
+  game.player.carry = { kind: 'ingredient', id: MENU[want].ingredient };
+  check('holding the ingredient it points at the right stove', (() => {
+    const step = nextStep(game);
+    const st = kitchen.stations.find((x) => x.id === MENU[want].station);
+    return step.key === 'cook' && step.x === st.x;
+  })());
+
+  const st = kitchen.stations.find((x) => x.id === MENU[want].station);
+  game.player.carry = null;
+  st.queue.push(want);
+  st.tended = false;
+  check('a stove left alone says to stand at it', nextStep(game).key === 'tend');
+
+  st.queue.length = 0;
+  st.tended = false;
+  st.output.push({ dish: want });
+  check('and a stove with the food on it says to pick it up',
+    nextStep(game).key === 'take');
+
+  st.output.length = 0;
+  game.player.carry = { kind: 'dish', dishId: want };
+  check('holding the food it points at whoever ordered it', (() => {
+    const step = nextStep(game);
+    return step.key === 'serve' && step.x === p.x;
+  })());
+
+  // Holding a plate nobody ordered used to be a dead end: it said so and
+  // stopped, even with somebody sitting there waiting to order.
+  p.state = 'awaiting_order';
+  p.servedCount = 0;
+  check('a plate nobody wants still sends you to take an order',
+    nextStep(game).key === 'order');
+
+  p.gone = true;
+  check('and says so only when there is nothing else at all',
+    nextStep(game).key === 'serveNobody');
+
+  p.gone = false;
+  p.state = 'billing';
+  game.player.carry = null;
+  check('somebody who has finished eating says to go and be paid',
+    nextStep(game).key === 'pay');
+
+  // Every key it can return has to have words in both languages.
+  const keys = ['order', 'fetch', 'cook', 'tend', 'take', 'serve', 'serveNobody', 'pay', 'wait'];
+  for (const lang of ['en', 'ko']) {
+    setLang(lang);
+    check(`every step of the first run reads in ${lang}`,
+      keys.every((k) => say(`coach.${k}`) !== `coach.${k}`));
+  }
+  setLang('en');
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
