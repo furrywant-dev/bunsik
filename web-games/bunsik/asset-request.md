@@ -724,3 +724,49 @@ no background, no shadows on the ground.
 ● 머리 크기·위치가 맞아 자연스러우면 1장으로 끝납니다.
 ● 어색하면 같은 프롬프트에 `happy / meh / cross` 표정을 지정해 3장을 더
   받습니다(총 4장, 용량 약 1.6MB 추가 — 현재 4.3MB / 한도 20MB라 여유 있음).
+
+---
+
+## 프롬프트 15 — 앉은 손님 표정 3장 (웃음 / 심드렁 / 화남)
+
+앉은 그림 1장이 들어가면서 앉은 손님의 **표정이 멈췄습니다**. 표정은
+`sheet-characters-happy / meh / cross` 세 장에 **서 있는 전신 그림으로**
+그려져 있어서, 앉은 사람에게 쓰면 다시 일어서 버립니다.
+
+지금은 인내심 막대가 그 몫을 대신하고 있습니다. 얼굴까지 돌려놓으려면 앉은
+그림을 표정별로 3장 더 받아야 합니다.
+
+**첨부**: `assets/sheet-people-seated.webp`(방금 만든 앉은 시트)와, 표정 참고용으로
+해당 표정 시트 1장. 세 번 각각 다른 표정 시트를 붙입니다.
+
+아래에서 `<MOOD>` 자리에 표정 설명을 바꿔 넣어 **세 번** 요청하세요.
+
+● 1회차 — 첨부 `sheet-characters-happy.webp`,
+  `<MOOD>` → `beaming, eyes closed or crescent-shaped, open happy smile`
+● 2회차 — 첨부 `sheet-characters-meh.webp`,
+  `<MOOD>` → `flat and unimpressed, half-closed eyes, mouth a straight line`
+● 3회차 — 첨부 `sheet-characters-cross.webp`,
+  `<MOOD>` → `annoyed, eyebrows down, mouth turned down or gritted`
+
+```
+The first attached sheet is the exact reference for the pose, the size,
+the cell layout and the order. The second attached sheet is the exact
+reference for the faces. Match both.
+
+A single 1254x1254 sprite sheet on a fully transparent background.
+
+Redraw every character of the first sheet in the same cell, at the same
+size, in the same seated pose, with one change: the face. Every face
+becomes <MOOD>, in the style the second sheet draws that expression in.
+Nothing else changes — same clothes, same props, same hands, same legs,
+same outline, same colours.
+
+Absolutely no text, no letters, no numbers, no labels, no logos,
+no background, no shadows on the ground.
+```
+
+받으시면 `sheet-people-seated-happy.png`, `-meh.png`, `-cross.png` 로 `assets/`
+에 넣어주세요. 배경이 **투명**이어야 합니다.
+
+용량은 3장 합쳐 약 1.2MB 늘어납니다. 현재 5.0MB / CrazyGames 한도 20MB라
+여유 있습니다.

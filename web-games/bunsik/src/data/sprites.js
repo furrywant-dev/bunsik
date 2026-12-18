@@ -18,6 +18,7 @@ export const FOOD2_SHEET = 'food2';
 export const PROPS_SHEET = 'props';
 export const STATION_SHEET = 'stations';
 export const BINS_SHEET = 'bins';
+export const SEATED_SHEET = 'peopleSeated';
 
 // The same cast drawn again with a different face.
 //
@@ -120,6 +121,7 @@ export const SHEET_FILES = {
   [FOOD2_SHEET]: 'sheet-food-2.webp',
   [PROPS_SHEET]: 'sheet-props.webp',
   [BINS_SHEET]: 'sheet-bins.webp',
+  [SEATED_SHEET]: 'sheet-people-seated.webp',
   [STATION_SHEET]: 'sheet-stations.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
@@ -159,6 +161,39 @@ const BIN_W = 60;
 // The tub's own width on each sheet, which the slicer trimmed it to.
 const BIN_SCALE_FOOD = BIN_W / 286;
 const BIN_SCALE_BINS = BIN_W / 299;
+
+// The same cast sitting down. One drawing each, no moods: a seated face is
+// the face this game shows most, but redrawing the three mood sheets seated
+// as well is four sheets of art for one pose, so a person who sits keeps the
+// face they came in with and their patience bar says the rest.
+//
+// Measured, not guessed: the head of each drawing here is the width of that
+// person's head on the standing sheet once both are scaled, so the seated
+// sheet is drawn at the size the standing one is and takes its scale.
+const SEATED_SCALE = CHARACTER_HEIGHT / REF.characters;
+
+export const PEOPLE_SEATED = {
+  owner: { sheet: SEATED_SHEET, frame: [52, 20, 153, 289], scale: SEATED_SCALE },
+  soldier: { sheet: SEATED_SHEET, frame: [303, 16, 142, 293], scale: SEATED_SCALE },
+  benefactor: { sheet: SEATED_SHEET, frame: [550, 21, 143, 286], scale: SEATED_SCALE },
+  grandma: { sheet: SEATED_SHEET, frame: [800, 42, 155, 267], scale: SEATED_SCALE },
+  uncle: { sheet: SEATED_SHEET, frame: [1043, 18, 163, 291], scale: SEATED_SCALE },
+  student: { sheet: SEATED_SHEET, frame: [31, 333, 185, 287], scale: SEATED_SCALE },
+  office: { sheet: SEATED_SHEET, frame: [280, 329, 188, 291], scale: SEATED_SCALE },
+  teen: { sheet: SEATED_SHEET, frame: [529, 329, 194, 292], scale: SEATED_SCALE },
+  date_woman: { sheet: SEATED_SHEET, frame: [794, 337, 172, 284], scale: SEATED_SCALE },
+  date_man: { sheet: SEATED_SHEET, frame: [1056, 330, 144, 291], scale: SEATED_SCALE },
+  rider: { sheet: SEATED_SHEET, frame: [35, 641, 183, 291], scale: SEATED_SCALE },
+  tourist: { sheet: SEATED_SHEET, frame: [289, 641, 181, 292], scale: SEATED_SCALE },
+  grump: { sheet: SEATED_SHEET, frame: [541, 649, 157, 284], scale: SEATED_SCALE },
+  caller: { sheet: SEATED_SHEET, frame: [779, 645, 191, 288], scale: SEATED_SCALE },
+  freeloader: { sheet: SEATED_SHEET, frame: [1038, 650, 184, 284], scale: SEATED_SCALE },
+  parttimer: { sheet: SEATED_SHEET, frame: [29, 956, 213, 288], scale: SEATED_SCALE },
+  child: { sheet: SEATED_SHEET, frame: [295, 965, 156, 279], scale: SEATED_SCALE },
+  pregnant: { sheet: SEATED_SHEET, frame: [537, 954, 161, 291], scale: SEATED_SCALE },
+  grandfather: { sheet: SEATED_SHEET, frame: [796, 960, 139, 283], scale: SEATED_SCALE },
+  monk: { sheet: SEATED_SHEET, frame: [1048, 960, 145, 285], scale: SEATED_SCALE },
+};
 
 export const PEOPLE = {
   owner: { sheet: CHARACTER_SHEET, frame: [77, 9, 170, 299], scale: CHARACTER_HEIGHT / REF.characters },

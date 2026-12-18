@@ -9,7 +9,7 @@
 import { circle, fillRound, groundShadow, hash01, pick } from './draw.js';
 import { ready, drawSprite } from './atlas.js';
 import {
-  PEOPLE, FOOD, PROPS, CHARACTER_HEIGHT, MOOD_ART,
+  PEOPLE, PEOPLE_SEATED, FOOD, PROPS, CHARACTER_HEIGHT, MOOD_ART,
 } from '../data/sprites.js';
 
 const SKIN   = ['#f6cda6', '#edb584', '#d49a68', '#b07545', '#8d5a33'];
@@ -220,6 +220,29 @@ const LEG_FOLD = 0.68;
 // it reads as sitting rather than standing behind it. The chair at a table is
 // a fraction of that size, and the same drop would bury it.
 const SEAT_SINK = { bar: 14, table: 6 };
+// Where the seat is in the seated drawings: the line the backs of the thighs
+// rest on, as a fraction of the drawing's height from the top. Measured off
+// the sheet. Everything below it — shins, feet — hangs in front of the stool.
+const SEATED_LINE = 0.78;
+// How far above the point a seat is placed at its top surface actually is.
+// Our own stool is drawn from its feet up and stands this tall; the bar stools
+// are painted into the shop and sit lower.
+const SEAT_TOP = { bar: 7, table: 15 };
+
+// The drawing of this person sitting down, if there is one. Moods are not
+// redrawn seated, so somebody at a table keeps the face they came in with and
+// their patience bar carries the rest.
+function seatedArtFor(c) {
+  const art = PEOPLE_SEATED[c.look.sprite];
+  return art && ready(art.sheet) ? art : null;
+}
+
+// Where the bottom of a seated drawing goes: far enough below the seat that
+// the thighs land on it.
+function seatedFeet(c, art) {
+  const top = SEAT_TOP[c.seatKind] === undefined ? SEAT_TOP.table : SEAT_TOP[c.seatKind];
+  return c.y - top + art.frame[3] * art.scale * (1 - SEATED_LINE);
+}
 
 function seatedPose(c) {
   const breath = Math.sin((c.walkT || 0) * 2.2);
@@ -235,20 +258,28 @@ function seatedPose(c) {
 function drawDrawnCharacter(ctx, c, baseArt) {
   const pose = c.seated ? seatedPose(c) : poseOf(c);
   const turn = c.turn === undefined ? (c.facing === -1 ? -1 : 1) : c.turn;
-  const art = moodArtFor(c, baseArt);
+  const seat = c.seated ? seatedArtFor(c) : null;
+  const art = seat || moodArtFor(c, baseArt);
 
-  // Sitting people have no feet on show, so no shadow under them either.
+  // Sitting people have no feet on show, so no shadow under them either —
+  // unless they are drawn sitting, which puts their feet back on the floor.
   if (!c.seated) {
     groundShadow(ctx, c.x, c.y + 2, 17 - pose.lift * 0.9, 6.5 - pose.lift * 0.3);
+  } else if (seat) {
+    groundShadow(ctx, c.x, seatedFeet(c, seat), 15, 5.5);
   }
 
   const sit = c.seated ? (SEAT_SINK[c.seatKind] || SEAT_SINK.table) : 0;
   const x = c.x + pose.sway;
-  const bottom = c.y - pose.lift + sit;
-  if (c.seated) {
-    // The hip goes on the seat and the legs hang off the front of it, down to
-    // the floor, drawn short. Two bands of the one drawing, so everyone in the
-    // cast sits down without any seated art being drawn for them.
+  let bottom = c.y - pose.lift + sit;
+  if (seat) {
+    // Drawn sitting: put the seat line of the drawing on top of the stool, and
+    // the feet end up where they end up, in front of it.
+    bottom = seatedFeet(c, seat);
+  } else if (c.seated) {
+    // No seated drawing for this person: fold the standing one. The hip goes
+    // on the seat and the legs hang off the front of it, drawn short. Two
+    // bands of the one drawing, so anybody can sit down without seated art.
     const legs = art.frame[3] * art.scale * (1 - SEAT_HIP) * LEG_FOLD;
     drawSprite(ctx, art.sheet, art.frame, x, bottom + legs, art.scale, {
       turn, band: [SEAT_HIP, 1], bandH: legs,
@@ -256,7 +287,7 @@ function drawDrawnCharacter(ctx, c, baseArt) {
   }
   drawSprite(ctx, art.sheet, art.frame, x, bottom, art.scale, {
     turn, tilt: pose.tilt, sx: pose.sx, sy: pose.sy,
-    crop: c.seated ? SEAT_HIP : undefined,
+    crop: c.seated && !seat ? SEAT_HIP : undefined,
   });
 
   if (c.carry) {
