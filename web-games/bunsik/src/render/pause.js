@@ -15,6 +15,16 @@ const ACCENT = '#c0442f';
 
 // Top right, clear of the menu signs painted on the wall from x 328 to 1040.
 export const PAUSE_BTN = { x: 1242, y: 44, r: 19 };
+// Straight under it. Muting is worth a button of its own rather than two taps
+// through a menu: somebody whose room has gone quiet wants it off now.
+export const SOUND_BTN = { x: 1242, y: 88, r: 19 };
+
+// The two switches inside the menu, side by side under the three rows.
+const TOGGLE = { w: 182, h: 46, gap: 16 };
+const toggleRect = (i) => ({
+  x: WORLD_W / 2 - TOGGLE.w - TOGGLE.gap / 2 + i * (TOGGLE.w + TOGGLE.gap),
+  y: rowY(3) + 10, w: TOGGLE.w, h: TOGGLE.h,
+});
 
 const ROW = { w: 380, h: 62, gap: 14 };
 const rowY = (i) => WORLD_H / 2 - 56 + i * (ROW.h + ROW.gap);
@@ -35,8 +45,45 @@ export function hitPauseButton(x, y) {
   return Math.abs(x - b.x) <= b.r + 4 && Math.abs(y - b.y) <= b.r + 4;
 }
 
+// A speaker, with a bar through it when everything is off.
+export function drawSoundButton(ctx, on) {
+  const b = SOUND_BTN;
+  fillRound(ctx, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2, 10, 'rgba(32,26,22,.46)');
+  ctx.fillStyle = on ? '#fff' : '#b9aa9c';
+  ctx.beginPath();
+  ctx.moveTo(b.x - 8, b.y - 3.5);
+  ctx.lineTo(b.x - 4, b.y - 3.5);
+  ctx.lineTo(b.x + 1, b.y - 8.5);
+  ctx.lineTo(b.x + 1, b.y + 8.5);
+  ctx.lineTo(b.x - 4, b.y + 3.5);
+  ctx.lineTo(b.x - 8, b.y + 3.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = on ? '#fff' : '#b9aa9c';
+  ctx.lineWidth = 2;
+  if (on) {
+    ctx.beginPath();
+    ctx.arc(b.x + 2, b.y, 6, -0.9, 0.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(b.x + 2, b.y, 10, -0.8, 0.8);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(b.x + 3, b.y - 6);
+    ctx.lineTo(b.x + 12, b.y + 6);
+    ctx.stroke();
+  }
+}
+
+export function hitSoundButton(x, y) {
+  const b = SOUND_BTN;
+  return Math.abs(x - b.x) <= b.r + 4 && Math.abs(y - b.y) <= b.r + 4;
+}
+
 // `armed` is true once the player has tapped "start a new shop" once.
-export function drawPause(ctx, armed) {
+// `audio` is { sfx, music }: what the two switches at the bottom are showing.
+export function drawPause(ctx, armed, audio = { sfx: true, music: true }) {
   ctx.fillStyle = 'rgba(24,18,15,.62)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
@@ -69,14 +116,33 @@ export function drawPause(ctx, armed) {
       });
     }
   });
+
+  [
+    { label: say('pause.sfx'), on: audio.sfx },
+    { label: say('pause.music'), on: audio.music },
+  ].forEach((t, i) => {
+    const r = toggleRect(i);
+    fillRound(ctx, r.x, r.y, r.w, r.h, 12, t.on ? '#f6efe4' : 'rgba(74,63,55,.92)');
+    text(ctx, t.label, r.x + 16, r.y + 29, {
+      size: 15, color: t.on ? INK : '#c4b7a9', weight: 700,
+    });
+    text(ctx, say(t.on ? 'pause.on' : 'pause.off'), r.x + r.w - 16, r.y + 29, {
+      size: 14, color: t.on ? ACCENT : '#9c8d7e', align: 'right', weight: 800,
+    });
+  });
 }
 
-// Which row was pressed: 'resume', 'close', 'home', or null.
+// Which row was pressed: 'resume', 'close', 'home', 'sfx', 'music', or null.
 export function hitPause(x, y) {
   const keys = ['resume', 'close', 'home'];
   for (let i = 0; i < keys.length; i++) {
     const r = rowRect(i);
     if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return keys[i];
+  }
+  const toggles = ['sfx', 'music'];
+  for (let i = 0; i < toggles.length; i++) {
+    const r = toggleRect(i);
+    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return toggles[i];
   }
   return null;
 }

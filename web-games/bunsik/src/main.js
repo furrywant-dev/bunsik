@@ -37,7 +37,14 @@ import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
 import { loadSheets } from './render/atlas.js';
 import { gameplayStart, gameplayStop } from './sdk.js';
 import { drawStart, hitStart, settle, inHandOf, canAfford } from './render/start.js';
-import { drawPause, drawPauseButton, hitPause, hitPauseButton } from './render/pause.js';
+import {
+  drawPause, drawPauseButton, hitPause, hitPauseButton,
+  drawSoundButton, hitSoundButton,
+} from './render/pause.js';
+import {
+  unlockAudio, suspendAudio, resumeAudio, cue, setSizzle, tickMusic,
+  setSfx, setMusic, sfxOn, musicOn, audioState,
+} from './audio.js';
 import { shopSize, DEFAULT_SHOP_SIZE } from './data/shops.js';
 import { DEFAULT_LOOK, shopLook } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
@@ -199,11 +206,13 @@ function updatePlayer(dt) {
   const near = nearestParty(pl.x, pl.y, 76);
   if (near) {
     if (needsOrderTaken(near) && tryTakeOrder(near)) {
+      cue('order');
       pl.pop = 0.7;
       game.actionCooldown = 0.26;
       return;
     }
     if (!pl.carry && needsCollecting(near) && tryCollect(near, game.world)) {
+      cue('coin');
       pl.pop = 0.7;
       game.actionCooldown = 0.26;
       return;
@@ -216,6 +225,7 @@ function updatePlayer(dt) {
       pl.carry = got.kind === 'dish'
         ? { kind: 'dish', dishId: got.dishId, dish: MENU[got.dishId] }
         : got;
+      cue('pickup');
       pl.pop = 0.5;
       game.actionCooldown = 0.28;
     }
@@ -224,6 +234,7 @@ function updatePlayer(dt) {
 
   if (pl.carry.kind === 'ingredient') {
     if (tryDeposit(game.kitchen, pl.carry, pl.x, pl.y, game.derived)) {
+      cue('place');
       pl.carry = null;
       pl.pop = 0.6;
       game.actionCooldown = 0.28;
@@ -234,6 +245,7 @@ function updatePlayer(dt) {
   if (pl.carry.kind === 'dish') {
     const target = nearestParty(pl.x, pl.y, 72);
     if (target && tryServe(target, pl.carry.dishId)) {
+      cue('serve');
       pl.carry = null;
       pl.pop = 1;
       game.actionCooldown = 0.28;
@@ -256,6 +268,7 @@ function updateSpawns(dt) {
 
   const res = spawnInto(game.parties, game.occupancy, Math.random, null, game.derived);
   if (!res) return;                       // shop is full: nobody comes in
+  cue('arrive');
   noteArrival(game.day, res.party.type.id);
   if (res.companion) game.pending.push(res.companion);
 }
@@ -264,6 +277,9 @@ function updateSpawns(dt) {
 // is not, so the first press only arms it and the second one does it.
 function takePausePress(press) {
   const row = press.confirm ? 'resume' : hitPause(press.x, press.y);
+  if (row === 'sfx') { setSfx(!sfxOn()); cue('button'); return; }
+  if (row === 'music') { setMusic(!musicOn()); return; }
+  if (row) cue('button');
   if (row !== 'home') game.giveUpArmed = false;
   if (row === 'resume' || press.confirm) {
     game.paused = false;
@@ -287,11 +303,13 @@ function update(dt) {
   const world = game.world;
 
   if (game.phase === 'start') {
+    setSizzle(0);
     const press = consumePress();
     if (!press) return;
-    if (press.confirm) { openShop(); return; }
+    if (press.confirm) { cue('button'); openShop(); return; }
     const hit = hitStart(press.x, press.y, game.choice);
     if (!hit || hit.refused) return;
+    cue('button');
     if (hit.open) { openShop(); return; }
     if (hit.lang) { game.choice.lang = setLang(hit.lang); return; }
     // A way of running the shop that the money will not stretch to is drawn
@@ -307,6 +325,7 @@ function update(dt) {
   }
 
   if (game.day.phase === 'settlement') {
+    setSizzle(0);
     const press = consumePress();
     if (!press) return;
 
@@ -314,6 +333,7 @@ function update(dt) {
       const bought = hitUpgrade(press.x, press.y, game.offers);
       if (bought) {
         if (buy(game.progress, bought, game.wallet)) {
+          cue('upgrade');
           refreshShop();
           saveGame(game, game.store);
         }
@@ -329,6 +349,7 @@ function update(dt) {
       game.player.carry = null;
       game.spawnTimer = 1.4;
       game.pending.length = 0;
+      cue('dayStart');
       saveGame(game, game.store);
       gameplayStart();
     }
@@ -338,10 +359,21 @@ function update(dt) {
   // and then the menu it opens, which take the press before the player moves.
   const shopPress = consumePress();
   if (game.paused) {
+    setSizzle(0);
     if (shopPress) takePausePress(shopPress);
     return;
   }
+  if (shopPress && !shopPress.confirm && hitSoundButton(shopPress.x, shopPress.y)) {
+    // One button for all of it. Somebody reaching for a speaker icon wants the
+    // room quiet, not a choice between two kinds of quiet.
+    const off = sfxOn() || musicOn();
+    setSfx(!off);
+    setMusic(!off);
+    if (!off) cue('button');
+    return;
+  }
   if (shopPress && !shopPress.confirm && hitPauseButton(shopPress.x, shopPress.y)) {
+    cue('button');
     game.paused = true;
     game.giveUpArmed = false;
     gameplayStop();
@@ -352,14 +384,25 @@ function update(dt) {
   // Who is actually standing at a stove. A serving robot carries plates; it
   // does not cook, so it is not on this list.
   const cooks = [game.player, ...game.helpers.filter((h) => h.kind === 'staff')];
-  updateKitchen(game.kitchen, dt, game.derived, cooks);
+  if (updateKitchen(game.kitchen, dt, game.derived, cooks)) cue('ready');
   updateSpawns(dt);
   updateHelpers(game.helpers, dt, world, game.kitchen, game.derived);
   for (const p of game.parties) updateParty(p, dt, world);
   for (let i = game.parties.length - 1; i >= 0; i--) {
     if (game.parties[i].gone) game.parties.splice(i, 1);
   }
+  const wasPhase = game.day.phase;
   updateDay(game.day, dt, world);
+  if (wasPhase === 'service' && game.day.phase !== 'service') cue('dayEnd');
+
+  // Whatever the simulation did on its own this tick.
+  for (const name of world.cues) cue(name);
+  world.cues.length = 0;
+
+  // How much of the kitchen is actually on the heat right now.
+  let hot = 0;
+  for (const st of game.kitchen.stations) if (st.queue.length && st.rate > 0) hot += st.rate;
+  setSizzle(Math.min(1, hot / 2.5));
 
   // The end of a day is the one point where everything is settled, so that is
   // where progress is written.
@@ -430,6 +473,7 @@ function drawHud() {
   meter(ctx, barX, 34, 70, 12, t01,
     d.phase === 'service' ? '#ffd166' : '#ef476f', 'rgba(0,0,0,.45)');
   drawPauseButton(ctx);
+  drawSoundButton(ctx, sfxOn() || musicOn());
 
   if (!input.anyInputSeen && game.elapsed < 14) {
     const a = 0.55 + Math.sin(game.elapsed * 3) * 0.2;
@@ -570,7 +614,7 @@ function render() {
   for (const p of game.parties) drawPartyOverlay(ctx, p);
 
   drawHud();
-  if (game.paused) drawPause(ctx, game.giveUpArmed);
+  if (game.paused) drawPause(ctx, game.giveUpArmed, { sfx: sfxOn(), music: musicOn() });
   if (game.day.phase === 'closing') drawClosingBanner(ctx, game.day.closing);
   if (game.day.phase === 'settlement') {
     drawSettlement(ctx, game.day.record, game.offers, game.wallet, game.elapsed,
@@ -592,6 +636,9 @@ function frame(now) {
     acc -= STEP;
   }
   render();
+  // The bed plays while the shop is open and stops for the menu, the
+  // settlement and the opening screen, which have enough going on.
+  tickMusic(game.phase === 'playing' && !game.paused && game.day.phase === 'service');
   requestAnimationFrame(frame);
 }
 
@@ -600,6 +647,9 @@ window.addEventListener('orientationchange', resize);
 game.world = {
   parties: game.parties, wallet: game.wallet,
   occupancy: game.occupancy, derived: null,
+  // What happened this tick that nobody asked for: somebody walked out, a
+  // table paid up. Drained once a frame and then forgotten.
+  cues: [],
 };
 loadSheets();
 game.store = pickStore();
@@ -619,5 +669,13 @@ if (applySave(game, loadGame(game.store))) {
   snapshotWallet(game.day, game.wallet);
 }
 resize();
-initInput(canvas, toWorld);
+initInput(canvas, toWorld, unlockAudio);
+// So a browser check can see whether the sound ever started, without the game
+// keeping a handle on anything it does not need.
+window.bunsikAudioState = audioState;
+// A tab in the background, or a portal advert over the top of the game, is a
+// room somebody has left.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) suspendAudio(); else resumeAudio();
+});
 requestAnimationFrame(frame);

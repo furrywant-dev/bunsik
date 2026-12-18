@@ -15,6 +15,7 @@ import {
   roomPressureFor, settleBill, registerWalkout, registerUnpaid,
 } from './economy.js';
 import { FULL_SHOP } from './kitchen.js';
+import { cue } from './cues.js';
 
 let nextSeed = 1;
 
@@ -177,6 +178,7 @@ function leave(p, occupancy, angry) {
 function drain(p, dt, world, mult = 1) {
   p.patience -= dt * roomPressureFor(p, world.parties) * mult;
   if (p.patience <= 0) {
+    cue(world, 'walkout');
     registerWalkout(world.wallet);
     leave(p, world.occupancy, true);
     return true;
@@ -242,6 +244,7 @@ export function updateParty(p, dt, world) {
           p.billTimer = d.payMode.unpaidAfter;
         } else {
           p.payout = settleBill(world.wallet, p, world.parties, d);
+          cue(world, 'coin');
           p.flash = 1.4;
           leave(p, world.occupancy, false);
         }
@@ -252,6 +255,7 @@ export function updateParty(p, dt, world) {
       // They are done and holding the table until somebody takes the money.
       p.billTimer -= dt;
       if (p.billTimer <= 0) {
+        cue(world, 'unpaid');
         registerUnpaid(world.wallet);
         leave(p, world.occupancy, true);
       }

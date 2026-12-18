@@ -68,7 +68,12 @@ export function tendedBy(st, cooks) {
 // cooking manages alone, which for a griddle or a chopping board is not at
 // all. The rate is left on the station so the shop can draw what is happening
 // without working it out a second time.
+//
+// Returns how many dishes finished on this tick, which is the one thing that
+// happens in here without anybody asking for it and so the one thing a caller
+// cannot see by looking.
 export function updateKitchen(kitchen, dt, d = FULL_SHOP, cooks = null) {
+  let finished = 0;
   for (const st of kitchen.stations) {
     // Anything queued for a dish that has left the menu is dropped.
     if (st.queue.length) st.queue = st.queue.filter((id) => isOpen(d, id));
@@ -88,8 +93,10 @@ export function updateKitchen(kitchen, dt, d = FULL_SHOP, cooks = null) {
       st.progress = 0;
       st.queue.shift();
       st.output.push({ dish: dishId });
+      finished += 1;
     }
   }
+  return finished;
 }
 
 export function aloneRate(st) {

@@ -22,7 +22,17 @@ export function consumePress() {
   return p;
 }
 
-export function initInput(canvas, toWorld) {
+// `onFirstInput` is called once, from inside the handler for the very first
+// press or key. Audio has to be started from inside a real gesture — a
+// callback a frame later is too late for some browsers — and this is the only
+// place that knows when one happens.
+export function initInput(canvas, toWorld, onFirstInput = null) {
+  const first = () => {
+    if (input.anyInputSeen) return;
+    input.anyInputSeen = true;
+    try { onFirstInput?.(); } catch { /* no audio: play on in silence */ }
+  };
+
   const setPointer = (e) => {
     const p = toWorld(e.clientX, e.clientY);
     input.pointer.x = p.x;
@@ -31,8 +41,8 @@ export function initInput(canvas, toWorld) {
 
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
+    first();
     input.pointer.active = true;
-    input.anyInputSeen = true;
     setPointer(e);
     input.press = { x: input.pointer.x, y: input.pointer.y };
   });
@@ -51,14 +61,14 @@ export function initInput(canvas, toWorld) {
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.code === 'Enter') {
+      first();
       input.press = { confirm: true };
-      input.anyInputSeen = true;
       e.preventDefault();
       return;
     }
     if (KEY_DIR[e.code]) {
+      first();
       keys.add(e.code);
-      input.anyInputSeen = true;
       e.preventDefault();
     }
   });

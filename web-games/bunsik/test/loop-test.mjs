@@ -39,6 +39,7 @@ import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
 import { useLook, KITCHEN_LAYOUT, seatKind } from '../src/sim/layout.js';
 import { coaching, nextStep } from '../src/sim/coach.js';
+import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
 import { UPGRADE_IDS } from '../src/data/upgrades.js';
@@ -1061,6 +1062,68 @@ function fullService(w, p) {
       keys.every((k) => say(`coach.${k}`) !== `coach.${k}`));
   }
   setLang('en');
+}
+
+// What the shop says out loud ----------------------------------------------
+//
+// Nothing in sim/ knows there is such a thing as sound. It drops a word on a
+// list the caller hands it, and these checks are that caller.
+{
+  useLook(DEFAULT_LOOK);
+  const d = FULL_SHOP;
+  const kitchen = createKitchen();
+  const parties = [];
+  const occupancy = new Set();
+  const world = {
+    parties, occupancy, wallet: createWallet(), derived: d, cues: [],
+  };
+
+  check('a kitchen with nothing on says no dishes finished',
+    updateKitchen(kitchen, 0.5, d, null) === 0);
+
+  const st = kitchen.stations.find((x) => x.id === MENU.tteokbokki.station);
+  st.queue.push('tteokbokki');
+  updateKitchen(kitchen, 999, d, null);
+  check('and says so the tick a dish comes off the heat',
+    st.output.length === 1);
+
+  spawnInto(parties, occupancy, () => 0.5, CUSTOMER_TYPES.office, d);
+  const p = parties[0];
+  p.state = 'waiting';
+  p.patience = 0.01;
+  updateParty(p, 0.5, world);
+  check('somebody running out of patience is announced',
+    world.cues.includes('walkout'));
+
+  world.cues.length = 0;
+  const q = spawnInto(parties, occupancy, () => 0.5, CUSTOMER_TYPES.office, d).party;
+  q.state = 'billing';
+  q.billTimer = 0.01;
+  updateParty(q, 0.5, world);
+  check('and so is a table that walks out without paying',
+    world.cues.includes('unpaid'));
+
+  // The same run with no list at all is the headless case: it must not throw.
+  const quiet = { parties: [], occupancy: new Set(), wallet: createWallet(), derived: d };
+  const r = spawnInto(quiet.parties, quiet.occupancy, () => 0.5, CUSTOMER_TYPES.office, d);
+  r.party.state = 'waiting';
+  r.party.patience = 0.01;
+  let threw = false;
+  try { updateParty(r.party, 0.5, quiet); } catch { threw = true; }
+  check('a caller that wants no cues gets none and no error', !threw);
+
+  // Both switches in the pause menu need words in both languages.
+  for (const lang of ['en', 'ko']) {
+    setLang(lang);
+    check(`the sound switches read in ${lang}`,
+      ['pause.sfx', 'pause.music', 'pause.on', 'pause.off']
+        .every((k) => say(k) !== k));
+  }
+  setLang('en');
+
+  // And the two corner buttons must not sit on top of each other.
+  check('the mute button is clear of the pause button',
+    !hitPauseButton(SOUND_BTN.x, SOUND_BTN.y) && hitSoundButton(SOUND_BTN.x, SOUND_BTN.y));
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
