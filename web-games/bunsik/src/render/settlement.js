@@ -254,6 +254,40 @@ function fit(ctx, str, size, max, weight) {
   return n;
 }
 
+// Shrinking has a floor, and under it the text simply ran on over whatever was
+// to its right: a hint a few words longer than the one it replaced went
+// straight through the balance beside it, and nothing said so. So a hint that
+// will not fit on one line takes two, and only what will not fit on two is
+// cut — the second half of these is the drawback, which is the half worth
+// reading.
+function clipTo(ctx, str, size, max, weight) {
+  if (textWidth(ctx, str, size, weight) <= max) return str;
+  let cut = str;
+  while (cut.length > 1 && textWidth(ctx, `${cut}…`, size, weight) > max) {
+    cut = cut.slice(0, -1);
+  }
+  return `${cut.trimEnd()}…`;
+}
+
+function wrapTo(ctx, str, size, max, weight, lines = 2) {
+  const words = str.split(' ');
+  const out = [];
+  let line = '';
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && textWidth(ctx, next, size, weight) > max) {
+      out.push(line);
+      line = word;
+      if (out.length === lines - 1) break;
+    } else {
+      line = next;
+    }
+  }
+  const rest = words.slice(out.join(' ').split(' ').filter(Boolean).length).join(' ');
+  out.push(out.length === lines - 1 ? clipTo(ctx, rest || line, size, max, weight) : line);
+  return out.slice(0, lines).filter(Boolean);
+}
+
 // Fitted to the box rather than drawn at its shop size: these sit side by side
 // in a list, where a tall machine and a small plate have to read as one row.
 function offerIcon(ctx, o, cx, cy) {
@@ -331,9 +365,25 @@ function drawUpgrades(ctx, offers, wallet, fixed = 0) {
         });
     }
     // The right-hand column holds the price, what is left after it, and what
-    // tomorrow costs. The hint stops short of all three.
-    text(ctx, hintOf(o), r.x + 66, r.y + 45, {
-      size: fit(ctx, hintOf(o), 12, r.w - 66 - 104, 600), color: '#9a9080', weight: 600,
+    // tomorrow costs. How wide that is depends on the numbers in it, so it is
+    // measured rather than guessed at: a guess is what let a long hint run
+    // under the balance.
+    const tomorrow = o.daily
+      ? say('settle.tomorrow', { n: (fixed + o.daily).toLocaleString() }) : '';
+    const rightW = Math.max(
+      free ? 0 : 88 + textWidth(ctx, o.price.toLocaleString(), 16, 800),
+      free || !afford ? 0
+        : textWidth(ctx, `→ ${(wallet.money - o.price).toLocaleString()}`, 11, 700),
+      tomorrow ? textWidth(ctx, tomorrow, 11, 700) : 0,
+    );
+    const hintMax = Math.max(60, r.w - 66 - rightW - 24);
+    const hint = hintOf(o);
+    const hintSize = textWidth(ctx, hint, 12, 600) <= hintMax ? 12 : 11;
+    const hintLines = wrapTo(ctx, hint, hintSize, hintMax, 600);
+    hintLines.forEach((line, n) => {
+      text(ctx, line, r.x + 66, (hintLines.length > 1 ? r.y + 42 : r.y + 45) + n * 14, {
+        size: hintSize, color: '#9a9080', weight: 600,
+      });
     });
 
     if (!free) {
@@ -353,10 +403,9 @@ function drawUpgrades(ctx, offers, wallet, fixed = 0) {
 
     // What this choice costs every day from now on, said as tomorrow's bill
     // rather than as a change to a number nobody has in front of them.
-    if (o.daily) {
-      const line = say('settle.tomorrow', { n: (fixed + o.daily).toLocaleString() });
-      text(ctx, line, r.x + r.w - 14, free ? r.y + 27 : r.y + 54, {
-        size: fit(ctx, line, 11, r.w - 150, 700),
+    if (tomorrow) {
+      text(ctx, tomorrow, r.x + r.w - 14, free ? r.y + 27 : r.y + 54, {
+        size: fit(ctx, tomorrow, 11, r.w - 150, 700),
         color: o.daily > 0 ? '#c2593f' : '#1f6f52', align: 'right', weight: 700,
       });
     }

@@ -21,8 +21,8 @@ export const ORDER_MODES = {
     id: 'kiosk',
     label: 'Install An Order Kiosk',
     labelKo: '주문 키오스크 놓기',
-    hint: 'Frees your hands. Leased by the day, and some people struggle with it.',
-    hintKo: '손이 풀린다. 대신 매일 리스료가 나가고, 못 다루는 손님도 있다.',
+    hint: 'Frees your hands. Some people struggle with it.',
+    hintKo: '손이 풀린다. 못 다루는 손님도 있다.',
     // Both machines used to be a one-off and nothing after it, which made the
     // pair of them the right answer on every shop that could find the money
     // on the first morning: measured over five days a ten pyeong shop with an
@@ -52,8 +52,8 @@ export const PAY_MODES = {
     id: 'kiosk',
     label: 'Install A Payment Kiosk',
     labelKo: '결제 키오스크 놓기',
-    hint: 'They pay and go. Leased by the day, and almost nobody tips a machine.',
-    hintKo: '내고 바로 나간다. 대신 매일 리스료가 나가고, 기계에 팁 주는 사람은 거의 없다.',
+    hint: 'They pay and go. Almost nobody tips a machine.',
+    hintKo: '내고 바로 나간다. 기계에 팁 주는 사람은 거의 없다.',
     cost: 5000,
     dailyUpkeep: 3000,
     needsVisit: false,

@@ -114,15 +114,20 @@ function wantsBubble(ctx, p, hx, hy, alpha) {
   const cell = Math.max(30, ...labels.map((n) => textWidth(ctx, n, ORDER_NAME, 700) + 6));
   const w = 12 + stack.length * cell;
   const h = 46;
-  bubble(ctx, hx, hy, w, h);
+  // Laid out from the box the bubble actually drew, not from hy. bubble()
+  // puts its box fourteen pixels above the point it is given, to leave room
+  // for the tail, and everything in here was placed as though it did not: the
+  // name of the dish sat below the white, cut in half by the edge and with
+  // the tail running through it.
+  const box = bubble(ctx, hx, hy, w, h);
 
   const first = hx - (stack.length - 1) * cell / 2;
   ctx.save();
   ctx.globalAlpha = alpha;
   stack.forEach((s, i) => {
     const cx = first + i * cell;
-    drawDish(ctx, cx, hy - h + 17, MENU[s.id], 0.72);
-    text(ctx, labels[i], cx, hy - h + 37, {
+    drawDish(ctx, cx, box.y + 17, MENU[s.id], 0.72);
+    text(ctx, labels[i], cx, box.y + 39, {
       size: ORDER_NAME, color: '#5a4a3c', align: 'center', weight: 700,
     });
   });

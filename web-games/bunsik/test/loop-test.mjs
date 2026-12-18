@@ -551,6 +551,10 @@ function fullService(w, p) {
   buy(g.progress, 'kimbap', wallet);
   buy(g.progress, 'staff', wallet);
   buy(g.progress, 'order_kiosk', wallet);
+  // What tomorrow is meant to point at. Bought at the books and shown the
+  // morning after, so the tab being closed in between is exactly the case it
+  // has to survive.
+  g.focus = { dish: 'kimbap', station: MENU.kimbap.station, day: 10 };
   const expected = { money: wallet.money, staff: g.progress.ops.staff };
 
   check('writing a save reports success', saveGame(g, store) === true);
@@ -563,6 +567,9 @@ function fullService(w, p) {
   check('the menu is restored', derive(back.progress).dishes.has('kimbap'));
   check('the kiosk is restored', derive(back.progress).orderMode.id === 'kiosk');
   check('the payroll is restored', derive(back.progress).staff === expected.staff);
+  check('what tomorrow points at comes back too',
+    back.focus && back.focus.dish === 'kimbap' && back.focus.day === 10,
+    JSON.stringify(back.focus));
   check('tomorrow still costs money',
     dailyCostOf(derive(back.progress))
       === derive(back.progress).rent + STAFF.dailyWage + ORDER_MODES.kiosk.dailyUpkeep);

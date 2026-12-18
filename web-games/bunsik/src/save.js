@@ -15,6 +15,7 @@ import { ORDER_MODES, PAY_MODES, STAFF, ROBOT, MORALE } from './data/operations.
 import { SHOP_SIZES, DEFAULT_SHOP_SIZE } from './data/shops.js';
 import { SHOP_LOOKS, DEFAULT_LOOK } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
+import { MENU } from './data/menu.js';
 import { LANGS, getLang, setLang } from './i18n.js';
 
 export const SAVE_KEY = 'bunsik.save';
@@ -109,6 +110,11 @@ export function serialize(game) {
     ops: { ...p.ops },
     morale: p.morale,
     shop: { ...p.shop },
+    // What to point at in the shop tomorrow. Bought at the books and shown the
+    // morning after, so closing the tab in between is exactly when it is
+    // needed: the one thing a returning player does not know is the thing
+    // they bought last and have never used.
+    focus: game.focus ? { ...game.focus } : null,
     lang: getLang(),
   };
 }
@@ -166,6 +172,14 @@ export function deserialize(text) {
   };
   const lang = LANGS.includes(raw.lang) ? raw.lang : null;
 
+  // A save with no focus, or one naming a dish this build has never heard of,
+  // simply points at nothing.
+  const rf = raw.focus && typeof raw.focus === 'object' ? raw.focus : null;
+  const focusDay = rf ? intIn(rf.day, 1, 100000) : null;
+  const focus = rf && focusDay !== null && MENU[rf.dish]
+    ? { dish: rf.dish, station: MENU[rf.dish].station, day: focusDay }
+    : null;
+
   // A save from before the crew had a mood starts them where everyone starts.
   const morale = typeof raw.morale === 'number' && raw.morale >= 0 && raw.morale <= 1
     ? raw.morale : MORALE.start;
@@ -181,6 +195,7 @@ export function deserialize(text) {
     ops: { order: ro.order, pay: ro.pay, staff, robots },
     morale,
     shop,
+    focus,
     lang,
   };
 }
@@ -219,6 +234,7 @@ export function applySave(game, state) {
   game.progress.ops = { ...game.progress.ops, ...state.ops };
   game.progress.morale = state.morale;
   game.progress.shop = { ...game.progress.shop, ...state.shop };
+  game.focus = state.focus || null;
   if (state.lang) setLang(state.lang);
   game.day.number = state.day;
   return true;
