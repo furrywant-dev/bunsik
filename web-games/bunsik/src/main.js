@@ -37,7 +37,9 @@ import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
 import { loadSheets } from './render/atlas.js';
 import { gameplayStart, gameplayStop, initSdk, requestAd } from './sdk.js';
 import { drawAdWait } from './render/adwait.js';
-import { drawStart, hitStart, settle, inHandOf, canAfford } from './render/start.js';
+import {
+  drawStart, drawGate, hitStart, hitGate, settle, inHandOf, canAfford, QUICK_CHOICE,
+} from './render/start.js';
 import {
   drawPause, drawPauseButton, hitPause, hitPauseButton,
   drawSoundButton, hitSoundButton,
@@ -155,6 +157,8 @@ const game = {
   // last one. Everything but the note is cleared when a new day's books open.
   ad: { busy: false, rewardedUsed: false, note: null },
   choice: {
+    // 'gate' is the two-button screen; 'custom' is the setup behind it.
+    stage: 'gate',
     lang: 'en', owner: OWNER_CHOICES[0], size: DEFAULT_SHOP_SIZE, look: DEFAULT_LOOK,
     staff: 0, order: 'inperson', pay: 'inperson',
   },
@@ -167,6 +171,12 @@ const game = {
 // cover a double tap, short enough that nobody deliberately buying two things
 // in a row notices the wait.
 const BUY_LOCK = 0.4;
+
+// The small shop, run by hand, nobody hired: the shape the game teaches in.
+function quickStart() {
+  game.choice = settle({ ...game.choice, ...QUICK_CHOICE });
+  openShop();
+}
 
 function openShop() {
   const c = game.choice;
@@ -209,6 +219,7 @@ function giveUpShop() {
   game.player.x = 500;
   game.player.y = 350;
   game.choice = {
+    stage: 'gate',
     lang: getLang(), ...fresh.shop, order: fresh.ops.order, pay: fresh.ops.pay, staff: 0,
   };
   useLook(fresh.shop.look, fresh.shop.size);
@@ -577,11 +588,26 @@ function update(dt) {
     setSizzle(0);
     const press = consumePress();
     if (!press) return;
+
+    // The first screen asks for nothing: one press opens a small shop, and
+    // the setup screen is behind the other button for whoever wants it.
+    if (game.choice.stage !== 'custom') {
+      if (press.confirm) { cue('button'); quickStart(); return; }
+      const g = hitGate(press.x, press.y);
+      if (!g) return;
+      cue('button');
+      if (g.quick) { quickStart(); return; }
+      if (g.custom) { game.choice.stage = 'custom'; return; }
+      if (g.lang) { game.choice.lang = setLang(g.lang); return; }
+      return;
+    }
+
     if (press.confirm) { cue('button'); openShop(); return; }
     const hit = hitStart(press.x, press.y, game.choice);
     if (!hit || hit.refused) return;
     cue('button');
     if (hit.open) { openShop(); return; }
+    if (hit.back) { game.choice.stage = 'gate'; return; }
     if (hit.lang) { game.choice.lang = setLang(hit.lang); return; }
     // A way of running the shop that the money will not stretch to is drawn
     // greyed out, and tapping it now does nothing. It used to be taken, and
@@ -844,7 +870,8 @@ function render() {
   ctx.clip();
 
   if (game.phase === 'start') {
-    drawStart(ctx, game.choice, game.elapsed);
+    if (game.choice.stage === 'custom') drawStart(ctx, game.choice, game.elapsed);
+    else drawGate(ctx, game.choice, game.elapsed);
     ctx.restore();
     return;
   }

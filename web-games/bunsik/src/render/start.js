@@ -43,6 +43,21 @@ const OPS = { w: 300, h: 92, gap: 24, y: 480 };
 const PILL = { h: 30, gap: 6 };
 export const OPEN_BUTTON = { x: WORLD_W / 2 - 170, y: 628, w: 340, h: 58 };
 
+// The two ways in. A player who wants to cook presses the top one and is in
+// the shop; the setup screen behind the second is for the player who wants to
+// argue with the rent before paying it. Both are the same size, because one of
+// them being a link and the other a button would make the choice for them.
+const GATE = { w: 420, h: 86, gap: 18, y: 330 };
+export const GATE_QUICK = { x: WORLD_W / 2 - GATE.w / 2, y: GATE.y, w: GATE.w, h: GATE.h };
+export const GATE_CUSTOM = {
+  x: WORLD_W / 2 - GATE.w / 2, y: GATE.y + GATE.h + GATE.gap, w: GATE.w, h: GATE.h,
+};
+// What the top button opens: the cheapest shop, run by hand, nobody hired.
+export const QUICK_CHOICE = { size: 'small', staff: 0, order: 'inperson', pay: 'inperson' };
+// Back out of the setup screen. Down beside the open button, not up in the
+// corner, where it would sit on top of the look pills.
+export const BACK_BUTTON = { x: 26, y: 634, w: 112, h: 46 };
+
 const ownerLooks = OWNER_CHOICES.map((sprite, i) => makeLook(900 + i, { sprite }));
 
 function row(count, w, gap) {
@@ -145,9 +160,20 @@ function inside(r, x, y) {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 
+// What the press landed on on the first screen, or nothing.
+export function hitGate(x, y) {
+  if (inside(GATE_QUICK, x, y)) return { quick: true };
+  if (inside(GATE_CUSTOM, x, y)) return { custom: true };
+  for (let i = 0; i < LANGS.length; i++) {
+    if (inside(langRect(i), x, y)) return { lang: LANGS[i] };
+  }
+  return null;
+}
+
 // What the press landed on, or nothing.
 export function hitStart(x, y, choice) {
   if (inside(OPEN_BUTTON, x, y)) return { open: true };
+  if (inside(BACK_BUTTON, x, y)) return { back: true };
   for (let i = 0; i < LOOK_IDS.length; i++) {
     if (inside(lookRect(i), x, y)) return { look: LOOK_IDS[i] };
   }
@@ -230,13 +256,50 @@ function drawTitleText(ctx) {
   text(ctx, sub, x, 74, { size: TITLE_SMALL, color: MUTED, weight: 800 });
 }
 
-export function drawStart(ctx, choice, time) {
+// The first screen: the name, and two ways in. Nothing to fill in, nothing
+// to read before pressing, because the portal counts a new player who has to
+// make seven decisions before cooking as a player who left.
+export function drawGate(ctx, choice, time) {
+  drawWash(ctx, choice);
+  drawTitle(ctx, choice.lang);
+  drawLangs(ctx, choice.lang);
+  drawGateButton(ctx, GATE_QUICK, say('start.quick'), say('start.quickNote'), true, time);
+  drawGateButton(ctx, GATE_CUSTOM, say('start.custom'), say('start.customNote'), false, time);
+}
+
+function drawGateButton(ctx, b, title, note, primary, time) {
+  const pulse = primary ? 1 + Math.sin(time * 4) * 0.015 : 1;
+  ctx.save();
+  ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+  ctx.scale(pulse, pulse);
+  fillRound(ctx, -b.w / 2, -b.h / 2, b.w, b.h, 16, primary ? ACCENT : '#f2e9da');
+  if (!primary) {
+    ctx.strokeStyle = '#ddd1bd';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-b.w / 2 + 1, -b.h / 2 + 1, b.w - 2, b.h - 2);
+  }
+  text(ctx, title, 0, -4, {
+    size: fit(ctx, title, 24, b.w - 40, 800),
+    color: primary ? '#fff' : INK, align: 'center', weight: 800,
+  });
+  text(ctx, note, 0, 24, {
+    size: fit(ctx, note, 13, b.w - 32, 600),
+    color: primary ? 'rgba(255,255,255,.82)' : MUTED, align: 'center', weight: 600,
+  });
+  ctx.restore();
+}
+
+function drawWash(ctx, choice) {
   if (!drawBackground(ctx, WORLD_W, WORLD_H, shopRoom(choice.look, choice.size))) {
     ctx.fillStyle = '#efe6d8';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
   }
   ctx.fillStyle = 'rgba(253,246,234,.88)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+}
+
+export function drawStart(ctx, choice, time) {
+  drawWash(ctx, choice);
 
   drawTitle(ctx, choice.lang);
 
@@ -250,6 +313,20 @@ export function drawStart(ctx, choice, time) {
   drawOps(ctx, choice);
   drawPurse(ctx, choice);
   drawOpen(ctx, time);
+  drawBack(ctx);
+}
+
+function drawBack(ctx) {
+  const b = BACK_BUTTON;
+  fillRound(ctx, b.x, b.y, b.w, b.h, 12, '#f2e9da');
+  ctx.save();
+  ctx.strokeStyle = '#ddd1bd';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+  ctx.restore();
+  text(ctx, say('start.back'), b.x + b.w / 2, b.y + b.h / 2 + 6, {
+    size: 16, color: MUTED, align: 'center', weight: 800,
+  });
 }
 
 function drawLangs(ctx, lang) {

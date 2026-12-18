@@ -31,6 +31,7 @@ import { MOOD_ART, PEOPLE } from '../src/data/sprites.js';
 import {
   hitStart, OPEN_BUTTON, ownerRect, sizeRect,
   settle, inHandOf, fixedCostOf, canAfford, upfrontOf, opsRect,
+  hitGate, GATE_QUICK, GATE_CUSTOM, BACK_BUTTON, QUICK_CHOICE,
 } from '../src/render/start.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
 import { SHOP_LOOKS, LOOK_IDS, DEFAULT_LOOK, shopLook, shopRoom, floorTop } from '../src/data/looks.js';
@@ -694,6 +695,24 @@ function fullService(w, p) {
 
 // --- 27. the opening screen hands back what was pressed --------------------
 {
+  // The first screen, which asks for nothing.
+  const q = hitGate(GATE_QUICK.x + 10, GATE_QUICK.y + 10);
+  check('the first button starts a shop', q && q.quick === true);
+  const c = hitGate(GATE_CUSTOM.x + 10, GATE_CUSTOM.y + 10);
+  check('the second opens the setup', c && c.custom === true);
+  check('and nothing else on it is a button', hitGate(640, WORLD_H - 20) === null);
+  // What the quick start signs for has to be a shop that can be opened with
+  // nothing else bought: the whole point is that nobody had to choose.
+  const quick = settle({
+    lang: 'en', owner: OWNER_CHOICES[0], look: DEFAULT_LOOK, ...QUICK_CHOICE,
+  });
+  check('the quick shop can be paid for', inHandOf(quick) >= 0);
+  check('and it is the small one with nobody hired',
+    quick.size === 'small' && quick.staff === 0
+    && quick.order === 'inperson' && quick.pay === 'inperson');
+  const back = hitStart(BACK_BUTTON.x + 6, BACK_BUTTON.y + 6);
+  check('the setup screen has a way back', back && back.back === true);
+
   const open = hitStart(OPEN_BUTTON.x + 10, OPEN_BUTTON.y + 10);
   check('the open button opens', open && open.open === true);
   const o = ownerRect(2);
