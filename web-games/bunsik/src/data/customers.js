@@ -36,7 +36,7 @@ export const CUSTOMER_TYPES = {
   soldier: {
     id: 'soldier', label: 'Soldier On Leave', labelKo: '휴가 나온 군인',
     temper: 'good', patience: 34, eatTime: 6.5, payMult: 1, tipChance: 0.1,
-    speed: 120, wants: ['tteokbokki', 'kimbap'], orderCount: 2, groupSize: 1,
+    speed: 120, wants: ['tteokbokki', 'kimbap', 'twigim'], orderCount: 2, groupSize: 1,
     look: { sprite: 'soldier', hairStyle: 'cap', hair: '#2a2420', shirt: '#4f5d3a', build: 1.12 },
     kioskTrouble: -0.1, prefersPeople: false,
     relations: { auraPatience: -0.05 },
@@ -64,7 +64,7 @@ export const CUSTOMER_TYPES = {
   regular_uncle: {
     id: 'regular_uncle', label: 'The Regular', labelKo: '단골 아저씨',
     temper: 'good', patience: 32, eatTime: 5.5, payMult: 1.05, tipChance: 0.3,
-    speed: 95, wants: ['tteokbokki'], orderCount: 1, groupSize: 1,
+    speed: 95, wants: ['tteokbokki', 'odeng'], orderCount: 1, groupSize: 1,
     look: { sprite: 'uncle', hairStyle: 'short', shirt: '#3d8bfd', build: 1.2, height: 0.96 },
     kioskTrouble: 0.5, prefersPeople: true,
     relations: { auraPatience: -0.12 },
@@ -75,7 +75,7 @@ export const CUSTOMER_TYPES = {
   exam_student: {
     id: 'exam_student', label: 'Exam Student', labelKo: '수험생',
     temper: 'normal', patience: 22, eatTime: 2.6, payMult: 1, tipChance: 0.08,
-    speed: 125, wants: ['kimbap'], orderCount: 1, groupSize: 1,
+    speed: 125, wants: ['kimbap', 'jjolmyeon'], orderCount: 1, groupSize: 1,
     look: { sprite: 'student', shirt: '#2f3e52', glasses: true, build: 0.9, height: 0.94, accessory: 'backpack' },
     kioskTrouble: -0.35, prefersPeople: false,
     relations: {},
@@ -84,7 +84,7 @@ export const CUSTOMER_TYPES = {
   office_worker: {
     id: 'office_worker', label: 'Office Worker', labelKo: '직장인',
     temper: 'normal', patience: 20, eatTime: 3.4, payMult: 1, tipChance: 0.12,
-    speed: 130, wants: ['tteokbokki', 'kimbap'], orderCount: 1, groupSize: 1,
+    speed: 130, wants: ['tteokbokki', 'kimbap', 'jjolmyeon'], orderCount: 1, groupSize: 1,
     look: { sprite: 'office', hairStyle: 'short', shirt: '#f2f1ec', build: 1.0 },
     kioskTrouble: -0.3, prefersPeople: false,
     relations: {},
@@ -93,7 +93,7 @@ export const CUSTOMER_TYPES = {
   school_group: {
     id: 'school_group', label: 'School Kids', labelKo: '교복 무리',
     temper: 'normal', patience: 24, eatTime: 5, payMult: 1, tipChance: 0.05,
-    speed: 140, wants: ['tteokbokki', 'kimbap'], orderCount: 2, groupSize: 3,
+    speed: 140, wants: ['tteokbokki', 'kimbap', 'twigim', 'odeng'], orderCount: 2, groupSize: 3,
     look: { sprite: 'teen', shirt: '#36405c', height: 0.85, build: 0.88 },
     kioskTrouble: -0.4, prefersPeople: false,
     relations: { auraPatience: 0.08 },
@@ -102,7 +102,7 @@ export const CUSTOMER_TYPES = {
   couple: {
     id: 'couple', label: 'Couple', labelKo: '커플',
     temper: 'normal', patience: 27, eatTime: 7.5, payMult: 1, tipChance: 0.2,
-    speed: 88, wants: ['tteokbokki'], orderCount: 2, groupSize: 2,
+    speed: 88, wants: ['tteokbokki', 'jjolmyeon'], orderCount: 2, groupSize: 2,
     look: { sprite: 'date_woman', hairStyle: 'long', shirt: '#d16ba5' },
     looks: [
       { sprite: 'date_woman', hairStyle: 'long', shirt: '#d16ba5', height: 0.95 },
@@ -115,7 +115,7 @@ export const CUSTOMER_TYPES = {
   delivery_rider: {
     id: 'delivery_rider', label: 'Delivery Rider', labelKo: '배달 기사',
     temper: 'normal', patience: 14, eatTime: 0, payMult: 1.5, tipChance: 0.1,
-    speed: 165, wants: ['tteokbokki', 'kimbap'], orderCount: 1, groupSize: 1,
+    speed: 165, wants: ['tteokbokki', 'kimbap', 'odeng'], orderCount: 1, groupSize: 1,
     takeaway: true,
     look: { sprite: 'rider', hairStyle: 'short', shirt: '#2b2b33', accessory: 'helmet' },
     kioskTrouble: -0.3, prefersPeople: false,
@@ -125,7 +125,7 @@ export const CUSTOMER_TYPES = {
   tourist: {
     id: 'tourist', label: 'Tourist', labelKo: '외국인 관광객',
     temper: 'normal', patience: 29, eatTime: 6, payMult: 1.15, tipChance: 0.45,
-    speed: 92, wants: ['tteokbokki', 'kimbap'], orderCount: 1, groupSize: 1,
+    speed: 92, wants: ['tteokbokki', 'kimbap', 'twigim'], orderCount: 1, groupSize: 1,
     look: { sprite: 'tourist', shirt: '#ffc857', accessory: 'sunhat' },
     kioskTrouble: 0.8, prefersPeople: false,
     relations: { auraPatience: -0.05 },
@@ -168,7 +168,7 @@ export const CUSTOMER_TYPES = {
     id: 'running_child', label: 'Restless Child', labelKo: '뛰어다니는 아이',
     temper: 'normal',
     patience: 17, eatTime: 5.5, payMult: 0.55, tipChance: 0,
-    speed: 172, wants: ['tteokbokki', 'cola', 'mandu'], orderCount: 1, groupSize: 1,
+    speed: 172, wants: ['tteokbokki', 'cola', 'mandu', 'twigim'], orderCount: 1, groupSize: 1,
     look: { sprite: 'child', hairStyle: 'short', shirt: '#56c2e8', height: 0.7, build: 0.8 },
     kioskTrouble: -0.4, prefersPeople: false,
     restless: true,
@@ -195,7 +195,7 @@ export const CUSTOMER_TYPES = {
     id: 'grandfather', label: 'Grandfather', labelKo: '할아버지',
     temper: 'good',
     patience: 46, eatTime: 17, payMult: 0.95, tipChance: 0.42,
-    speed: 60, wants: ['tteokbokki', 'sundae', 'ramen', 'kimbap'], orderCount: 1, groupSize: 1,
+    speed: 60, wants: ['tteokbokki', 'sundae', 'ramen', 'kimbap', 'odeng'], orderCount: 1, groupSize: 1,
     look: { sprite: 'grandfather', hairStyle: 'short', hair: '#ded9d2', shirt: '#8d9a86', height: 0.86, accessory: 'cane' },
     kioskTrouble: 1.1, prefersPeople: true,
     relations: { auraPatience: -0.25 },

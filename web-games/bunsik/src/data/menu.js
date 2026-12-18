@@ -37,6 +37,9 @@ export const INGREDIENTS = {
   omurice_kit: { id: 'omurice_kit', label: 'Egg & Rice',    color: '#f6c445', bin: '#eadfc4' },
   pork_belly:  { id: 'pork_belly',  label: 'Pork Belly',    color: '#c8553d', bin: '#e0c6bd' },
   budae_kit:   { id: 'budae_kit',   label: 'Budae Pot',     color: '#cf4a3a', bin: '#e0c3bc' },
+  odeng_stick: { id: 'odeng_stick', label: 'Fish Cake',    color: '#e8d9b8', bin: '#d9cdb4' },
+  twigim_mix:  { id: 'twigim_mix',  label: 'To Fry',        color: '#e0ab5a', bin: '#e6d7bd' },
+  jjolmyeon_noodle: { id: 'jjolmyeon_noodle', label: 'Chewy Noodles', color: '#e8c87a', bin: '#ded2b6' },
   cola_bottle: { id: 'cola_bottle', label: 'Cola',          color: '#3a2318', bin: '#c9bdb6' },
   cider_bottle:{ id: 'cider_bottle',label: 'Cider',         color: '#bfe4d2', bin: '#c3d6cd' },
 };
@@ -64,6 +67,14 @@ export const MENU = {
     unlockHintKo: '냄비로 할 수 있는 첫 음식',
     sauce: '#d6452c', garnish: '#f6c445',
   },
+  odeng: {
+    id: 'odeng', label: 'Fish Cake Skewers', labelKo: '오뎅', sprite: 'broth',
+    ingredient: 'odeng_stick', station: 'pot',
+    cookTime: 2.0, price: 3000, unlockCost: 12000,
+    unlockHint: 'Cheap, fast, and nobody leaves without one',
+    unlockHintKo: '싸고 빠르다. 안 먹고 가는 사람이 없다',
+    sauce: '#d8c49a', garnish: '#9db36a',
+  },
   mandu: {
     id: 'mandu', label: 'Dumplings', labelKo: '만두', sprite: 'mandu',
     ingredient: 'mandu_tray', station: 'steamer',
@@ -72,6 +83,14 @@ export const MENU = {
     unlockHintKo: '찌는 동안 다른 일을 할 수 있다',
     sauce: '#efe2cc', garnish: '#b4843f',
   },
+  twigim: {
+    id: 'twigim', label: 'Fritters', labelKo: '튀김', sprite: 'twigim',
+    ingredient: 'twigim_mix', station: 'fryer',
+    cookTime: 3.2, price: 4000, unlockCost: 26000,
+    unlockHint: 'What people add when the tteokbokki is already ordered',
+    unlockHintKo: '떡볶이를 시킨 사람이 하나 더 시키는 것',
+    sauce: '#dba85c', garnish: '#c7773a',
+  },
   sundae: {
     id: 'sundae', label: 'Sundae', labelKo: '순대', sprite: 'sundae',
     ingredient: 'sundae_coil', station: 'steamer',
@@ -79,6 +98,14 @@ export const MENU = {
     unlockHint: 'Regulars order it without looking',
     unlockHintKo: '단골은 메뉴판도 안 보고 시킨다',
     sauce: '#4a3140', garnish: '#d8cfc5',
+  },
+  jjolmyeon: {
+    id: 'jjolmyeon', label: 'Chewy Noodles', labelKo: '쫄면', sprite: null,
+    ingredient: 'jjolmyeon_noodle', station: 'prep',
+    cookTime: 3.4, price: 6000, unlockCost: 34000,
+    unlockHint: 'Mixed cold, so the pot stays free',
+    unlockHintKo: '찬 것을 비벼 낸다. 냄비를 안 쓴다',
+    sauce: '#d4452c', garnish: '#4e8c3a',
   },
   kimchi_rice: {
     id: 'kimchi_rice', label: 'Kimchi Fried Rice', labelKo: '김치볶음밥', sprite: 'kimchi_rice',

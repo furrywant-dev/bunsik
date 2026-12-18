@@ -202,7 +202,8 @@ export const STOVE_HEIGHT = 70;
 // rather than by height like everything else: the two sheets that carry bins
 // leave different amounts of room above the lid, so matching their heights
 // would leave the tubs themselves different sizes.
-const BIN_W = 60;
+// Narrowed with the counter spacing: see BIN_GAP in layout.js.
+const BIN_W = 50;
 // The tub's own width on each sheet, which the slicer trimmed it to.
 const BIN_SCALE_FOOD = BIN_W / 286;
 const BIN_SCALE_BINS = BIN_W / 299;

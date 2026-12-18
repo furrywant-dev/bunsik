@@ -75,11 +75,11 @@ export function drawKitchen(ctx, kitchen, d = FULL_SHOP) {
     if (!isOpen(d, bin.dish)) { drawShuttered(ctx, bin.x, base - 30, 68); continue; }
     groundShadow(ctx, bin.x, base, 30, 7);
     if (prop(ctx, BIN_ART[bin.ingredient], bin.x, base)) continue;
-    fillRound(ctx, bin.x - 32, base - 54, 64, 54, 8, ing.bin);
+    fillRound(ctx, bin.x - 26, base - 50, 52, 50, 8, ing.bin);
     for (let i = 0; i < 4; i++) {
-      fillRound(ctx, bin.x - 22 + i * 12, base - 48, 8, 26, 4, ing.color);
+      fillRound(ctx, bin.x - 19 + i * 10, base - 45, 7, 24, 3, ing.color);
     }
-    fillRound(ctx, bin.x - 34, base - 60, 68, 12, 6, '#9aa6ae');
+    fillRound(ctx, bin.x - 28, base - 56, 56, 11, 6, '#9aa6ae');
   }
 
   for (const st of kitchen.stations) {

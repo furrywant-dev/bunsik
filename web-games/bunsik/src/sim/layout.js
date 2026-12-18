@@ -56,9 +56,13 @@ export const TOTAL_SEATS =
 // station keeps its own ingredients directly behind it: you pick up where you
 // are about to cook, and a busy station is visibly a busy stretch of counter.
 
-const BIN_GAP = 56;
+// Sixteen bins have to stand side by side on 928 pixels of counter, so the
+// spacing is what it has to be rather than what looks roomiest: sixteen at the
+// old 56 came to 960 before a single gap between stations, and the counter ran
+// off the end of the painted wall.
+const BIN_GAP = 52;
 const STATION_MIN_W = 104;
-const STATION_GAP = 22;
+const STATION_GAP = 14;
 const COUNTER_LEFT = 212;
 const COUNTER_RIGHT = 1140;
 
