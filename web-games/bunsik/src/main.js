@@ -316,23 +316,32 @@ function drawHud() {
 
   circle(ctx, 36, 41, 13, '#ffd166');
   circle(ctx, 36, 41, 9, '#f2b749');
-  text(ctx, game.wallet.money.toLocaleString(), 58, 49, {
+  const money = game.wallet.money.toLocaleString();
+  text(ctx, money, 58, 49, {
     size: 26, color: '#fff', weight: 800, stroke: HUD_SHADOW, strokeWidth: 3,
   });
 
-  text(ctx, '\u2665', 268, 49, { size: 22, color: '#2dbd8a', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
-  text(ctx, String(game.wallet.served), 284, 48, { size: 22, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
-  text(ctx, '!', 358, 49, { size: 22, color: '#ef476f', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
-  text(ctx, String(game.wallet.walkouts), 374, 48, { size: 22, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
+  // The menu signs are painted on the wall from x 328 to x 1040, so the HUD
+  // keeps to the bare wall on either side of them. Both counters run on from
+  // the money rather than sitting at fixed marks, because all three grow a
+  // digit at a time over a long run. text() leaves the font it drew with on
+  // the context, so each measure here reads the string just drawn.
+  const served = String(game.wallet.served);
+  const statsX = Math.max(190, 58 + ctx.measureText(money).width + 22);
+  text(ctx, '\u2665', statsX, 49, { size: 22, color: '#2dbd8a', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
+  text(ctx, served, statsX + 14, 48, { size: 22, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
+  const warnX = statsX + 14 + ctx.measureText(served).width + 26;
+  text(ctx, '!', warnX, 49, { size: 22, color: '#ef476f', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
+  text(ctx, String(game.wallet.walkouts), warnX + 12, 48, { size: 22, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
 
-  // day and remaining service time
+  // day and remaining service time, on the wall to the right of the signs
   const d = game.day;
-  text(ctx, say('hud.day', { n: d.number }), WORLD_W / 2 - 112, 48, {
-    size: 20, color: '#fff', weight: 800, stroke: HUD_SHADOW, strokeWidth: 3,
+  const barX = WORLD_W - 128;
+  text(ctx, say('hud.day', { n: d.number }), barX - 12, 48, {
+    size: 20, color: '#fff', weight: 800, align: 'right', stroke: HUD_SHADOW, strokeWidth: 3,
   });
-  const barX = WORLD_W / 2 - 18;
   const t01 = d.phase === 'service' ? d.clock / DAY_LENGTH : 0;
-  meter(ctx, barX, 34, 128, 12, t01,
+  meter(ctx, barX, 34, 104, 12, t01,
     d.phase === 'service' ? '#ffd166' : '#ef476f', 'rgba(0,0,0,.45)');
 
   if (!input.anyInputSeen && game.elapsed < 14) {
