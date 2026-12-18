@@ -17,6 +17,7 @@ export const FOOD_SHEET = 'food';
 export const FOOD2_SHEET = 'food2';
 export const PROPS_SHEET = 'props';
 export const STATION_SHEET = 'stations';
+export const BINS_SHEET = 'bins';
 
 // The same cast drawn again with a different face.
 //
@@ -118,6 +119,7 @@ export const SHEET_FILES = {
   [FOOD_SHEET]: 'sheet-food.webp',
   [FOOD2_SHEET]: 'sheet-food-2.webp',
   [PROPS_SHEET]: 'sheet-props.webp',
+  [BINS_SHEET]: 'sheet-bins.webp',
   [STATION_SHEET]: 'sheet-stations.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
@@ -142,9 +144,15 @@ export const CHARACTER_HEIGHT = 86;
 export const FOOD_HEIGHT = 52;
 // How wide a station unit sits on the counter.
 export const STATION_HEIGHT = 104;
-// How tall an ingredient bin stands behind the counter. Bigger than a served
-// plate, because the bins are what the player aims at all day.
-export const BIN_HEIGHT = 64;
+// An ingredient bin is drawn this wide on the counter. The bins stand 56
+// world pixels apart, so a wider one would bury its neighbour. Set by width
+// rather than by height like everything else: the two sheets that carry bins
+// leave different amounts of room above the lid, so matching their heights
+// would leave the tubs themselves different sizes.
+const BIN_W = 60;
+// The tub's own width on each sheet, which the slicer trimmed it to.
+const BIN_SCALE_FOOD = BIN_W / 286;
+const BIN_SCALE_BINS = BIN_W / 299;
 
 export const PEOPLE = {
   owner: { sheet: CHARACTER_SHEET, frame: [77, 9, 170, 299], scale: CHARACTER_HEIGHT / REF.characters },
@@ -188,8 +196,8 @@ export const FOOD = {
   twigim: { sheet: FOOD_SHEET, frame: [944, 67, 289, 243], scale: FOOD_HEIGHT / REF.food },
   rice_cake: { sheet: FOOD_SHEET, frame: [25, 412, 262, 193], scale: FOOD_HEIGHT / REF.food },
   kimbap_roll: { sheet: FOOD_SHEET, frame: [337, 397, 265, 215], scale: FOOD_HEIGHT / REF.food },
-  bin_rice_cake: { sheet: FOOD_SHEET, frame: [632, 390, 286, 229], scale: BIN_HEIGHT / REF.food },
-  bin_kimbap: { sheet: FOOD_SHEET, frame: [948, 387, 285, 232], scale: BIN_HEIGHT / REF.food },
+  bin_rice_cake: { sheet: FOOD_SHEET, frame: [632, 390, 286, 229], scale: BIN_SCALE_FOOD },
+  bin_kimbap: { sheet: FOOD_SHEET, frame: [948, 387, 285, 232], scale: BIN_SCALE_FOOD },
   plate: { sheet: FOOD_SHEET, frame: [21, 719, 280, 166], scale: FOOD_HEIGHT / REF.food },
   plate_stack: { sheet: FOOD_SHEET, frame: [333, 708, 270, 190], scale: FOOD_HEIGHT / REF.food },
   bag: { sheet: FOOD_SHEET, frame: [656, 656, 241, 270], scale: FOOD_HEIGHT / REF.food },
@@ -237,12 +245,38 @@ export const STATION_ART = {
   steamer: 'st_steamer', fryer: 'st_fryer', fridge: 'st_fridge',
 };
 
-// Which drawing each ingredient bin uses. The bins stand in a row 56 world
-// pixels apart, so a drawing wider than that would bury its neighbour.
-// Ingredients missing here are drawn as shapes until their art arrives.
+// The eleven bins that came on a sheet of their own, in the order the slicer
+// read them off it: four, four, then three.
+export const BINS = {
+  bin_ramen: { sheet: BINS_SHEET, frame: [7, 112, 299, 259], scale: BIN_SCALE_BINS },
+  bin_mandu: { sheet: BINS_SHEET, frame: [321, 112, 298, 259], scale: BIN_SCALE_BINS },
+  bin_sundae: { sheet: BINS_SHEET, frame: [634, 112, 299, 259], scale: BIN_SCALE_BINS },
+  bin_kimchi: { sheet: BINS_SHEET, frame: [948, 112, 298, 259], scale: BIN_SCALE_BINS },
+  bin_bibim: { sheet: BINS_SHEET, frame: [7, 505, 299, 258], scale: BIN_SCALE_BINS },
+  bin_cutlet: { sheet: BINS_SHEET, frame: [321, 505, 298, 258], scale: BIN_SCALE_BINS },
+  bin_omurice: { sheet: BINS_SHEET, frame: [635, 505, 298, 258], scale: BIN_SCALE_BINS },
+  bin_pork_belly: { sheet: BINS_SHEET, frame: [948, 505, 298, 258], scale: BIN_SCALE_BINS },
+  bin_budae: { sheet: BINS_SHEET, frame: [7, 897, 299, 259], scale: BIN_SCALE_BINS },
+  bin_cola: { sheet: BINS_SHEET, frame: [321, 897, 298, 259], scale: BIN_SCALE_BINS },
+  bin_cider: { sheet: BINS_SHEET, frame: [635, 897, 298, 259], scale: BIN_SCALE_BINS },
+};
+
+// Which drawing each ingredient bin uses. Ingredients missing here are drawn
+// as shapes until their art arrives.
 export const BIN_ART = {
   rice_cake: 'bin_rice_cake',
   kimbap_roll: 'bin_kimbap',
+  ramen_pack: 'bin_ramen',
+  mandu_tray: 'bin_mandu',
+  sundae_coil: 'bin_sundae',
+  kimchi_mix: 'bin_kimchi',
+  bibim_bowl: 'bin_bibim',
+  cutlet: 'bin_cutlet',
+  omurice_kit: 'bin_omurice',
+  pork_belly: 'bin_pork_belly',
+  budae_kit: 'bin_budae',
+  cola_bottle: 'bin_cola',
+  cider_bottle: 'bin_cider',
 };
 
 // The six people you can be, in the order the chooser shows them.

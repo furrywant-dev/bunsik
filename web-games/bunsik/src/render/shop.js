@@ -12,14 +12,15 @@ import { INGREDIENTS, MENU } from '../data/menu.js';
 import { FULL_SHOP, isOpen, stationOpen, cooking, cookTimeOf } from '../sim/kitchen.js';
 import { drawDish } from './character.js';
 import { ready, drawSprite, drawBackground } from './atlas.js';
-import { PROPS, FOOD, STATION_ART, BIN_ART, PROPS_SHEET } from '../data/sprites.js';
+import { PROPS, FOOD, BINS, STATION_ART, BIN_ART, PROPS_SHEET } from '../data/sprites.js';
 import { say } from '../i18n.js';
 
 // Draws a prop by name. Returns false if that drawing is not available, so
-// the caller can fall back to shapes. Ingredient bins are looked up too: they
-// were drawn onto the food sheets, beside the food they hold.
+// the caller can fall back to shapes. Ingredient bins are looked up too: most
+// are on a sheet of their own, but the first two were drawn onto the food
+// sheet, beside the food they hold.
 function prop(ctx, key, x, y, scale = 1, opts = {}) {
-  const art = PROPS[key] || FOOD[key];
+  const art = PROPS[key] || BINS[key] || FOOD[key];
   if (!art || !ready(art.sheet)) return false;
   return drawSprite(ctx, art.sheet, art.frame, x, y, art.scale * scale, opts);
 }
