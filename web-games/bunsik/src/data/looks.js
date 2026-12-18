@@ -11,6 +11,10 @@ export const SHOP_LOOKS = {
     blurb: 'Bright, new, easy to wipe down.', blurbKo: '밝고 깔끔한 신식 가게.',
     stationY: 282,
     binY: 202,
+    // The floor in front of the counter: where somebody stands to use any of
+    // it, stove or bin. Both are on the same counter, so both are worked from
+    // the same place.
+    workLine: 312,
     backWall: 215,
     counterTop: 206,
     // Its bar was rebuilt at sitting height; the stools moved a little when it
@@ -26,6 +30,7 @@ export const SHOP_LOOKS = {
     // the ingredient bins come down with it.
     stationY: 337,
     binY: 257,
+    workLine: 367,
     backWall: 270,
     counterTop: 261,
     bar: [{ x: 157, y: 410 }, { x: 121, y: 502 }, { x: 82, y: 598 }],

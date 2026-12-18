@@ -24,7 +24,7 @@ import {
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
 import { text, textWidth, circle, clamp, meter } from './render/draw.js';
-import { initInput, readMove, input, consumePress } from './input.js';
+import { initInput, readMove, input, consumePress, consumeTap, dropTap } from './input.js';
 import {
   createDay, updateDay, startNextDay, snapshotWallet, noteArrival,
   spawnIntervalFor, closeEarly, DAY_LENGTH,
@@ -98,6 +98,8 @@ function toWorld(clientX, clientY) {
 const game = {
   player: {
     x: 500, y: 350, facing: 1, facingVis: 1, walkT: 0, moving: false, pop: 0,
+    // Where a tap said to go, in world coordinates, or null.
+    goal: null,
     carry: null, look: makeLook(0, { sprite: 'owner', shirt: '#e4572e', hairStyle: 'short' }),
   },
   kitchen: createKitchen(),
@@ -203,10 +205,58 @@ function nearestParty(x, y, radius) {
   return best;
 }
 
+// Where a tap sends the cook.
+//
+// Everything in this shop happens by standing next to it, so a tap does not
+// need to say what to do: it only needs to say where to stand, and the thing
+// that is there happens by itself when the cook arrives. Tapping a customer
+// puts the cook in front of them, tapping a stove or a bin puts the cook at
+// the floor in front of it, and tapping the floor is just a walk.
+const STAND_AT_SEAT = 54;
+
+function goalFor(x, y) {
+  const p = nearestParty(x, y, 64);
+  if (p) return { x: p.x, y: p.y + STAND_AT_SEAT };
+  // Anything on the kitchen counter is worked from the floor in front of it.
+  const line = shopLook(game.progress.shop.look).workLine;
+  let best = null;
+  let bestD = 70;
+  for (const st of game.kitchen.stations) {
+    const d = Math.hypot(st.x - x, st.y - y);
+    if (d < bestD) { bestD = d; best = { x: st.x, y: line }; }
+  }
+  for (const bin of game.kitchen.bins) {
+    const d = Math.hypot(bin.x - x, bin.y - y);
+    if (d < bestD) { bestD = d; best = { x: bin.x, y: line }; }
+  }
+  return best || { x, y };
+}
+
+// Close enough to have arrived. Smaller than this and the cook jitters on the
+// spot against the fixed step.
+const ARRIVED = 7;
+
 function updatePlayer(dt) {
   const pl = game.player;
   const dir = readMove(pl.x, pl.y);
   pl.moving = dir.x !== 0 || dir.y !== 0;
+  // A hand on the controls outranks a walk that was asked for earlier.
+  if (pl.moving) pl.goal = null;
+  else if (pl.goal) {
+    const dx = pl.goal.x - pl.x;
+    const dy = pl.goal.y - pl.y;
+    const len = Math.hypot(dx, dy);
+    if (len <= ARRIVED) {
+      pl.goal = null;
+    } else {
+      dir.x = dx / len;
+      dir.y = dy / len;
+      pl.moving = true;
+      // Do not overshoot on the last step, or the cook circles the target.
+      const step = game.derived.playerSpeed * dt;
+      if (step > len) { dir.x *= len / step; dir.y *= len / step; }
+    }
+  }
   // The legs are driven by ground covered, not by the clock. Running them off
   // the clock meant the stride stayed the same whatever the speed, so the two
   // pairs of shoes that are bought with the day's takings changed how fast the
@@ -251,11 +301,11 @@ function updatePlayer(dt) {
     // down at the bins would pick it straight back up next time the cooldown
     // ran out, and the player would stand there juggling it. Putting a thing
     // down means stepping away from where it was put down.
-    if (pl.dropAt) {
-      if (Math.hypot(pl.dropAt.x - pl.x, pl.dropAt.y - pl.y) > 44) pl.dropAt = null;
-      else return;
-    }
-    const got = tryPickup(game.kitchen, pl.x, pl.y, game.derived);
+    if (pl.dropAt && Math.hypot(pl.dropAt.x - pl.x, pl.dropAt.y - pl.y) > 44) pl.dropAt = null;
+    // Having just put something down at the bins, the hands stay off the bins
+    // until the cook has stepped away — but a plate ready on a stove is still
+    // theirs to take.
+    const got = tryPickup(game.kitchen, pl.x, pl.y, game.derived, 58, !!pl.dropAt);
     if (got) {
       pl.carry = got.kind === 'dish'
         ? { kind: 'dish', dishId: got.dishId, dish: MENU[got.dishId] }
@@ -310,6 +360,8 @@ function updatePlayer(dt) {
 
 function updateSpawns(dt) {
   if (game.day.phase !== 'service') return;
+  // One at a time until the first plate has been served.
+  if (game.world.practice) return;
   const every = spawnIntervalFor(game.day, game.derived);
   game.spawnTimer -= dt;
 
@@ -384,6 +436,7 @@ function nextDay() {
   game.ad.note = null;
   game.player.carry = null;
   game.player.dropAt = null;
+  game.player.goal = null;
   // Yesterday's kitchen does not carry over. Whatever was still in a pot at
   // closing, and whatever was sitting cooked on the pass, was there again in
   // the morning: a plate cooked on day one could be sold on day four, and a
@@ -517,10 +570,12 @@ function update(dt) {
   const shopPress = consumePress();
   if (game.paused) {
     setSizzle(0);
+    dropTap();
     if (shopPress) takePausePress(shopPress);
     return;
   }
   if (shopPress && !shopPress.confirm && hitSoundButton(shopPress.x, shopPress.y)) {
+    dropTap();
     // One button for all of it. Somebody reaching for a speaker icon wants the
     // room quiet, not a choice between two kinds of quiet.
     const off = sfxOn() || musicOn();
@@ -530,11 +585,22 @@ function update(dt) {
     return;
   }
   if (shopPress && !shopPress.confirm && hitPauseButton(shopPress.x, shopPress.y)) {
+    dropTap();
     cue('button');
     game.paused = true;
     game.giveUpArmed = false;
     gameplayStop();
     return;
+  }
+
+  // A tap the interface did not answer is a place to walk to.
+  const tap = consumeTap();
+  if (tap) {
+    const g = goalFor(tap.x, tap.y);
+    game.player.goal = {
+      x: clamp(g.x, 40, WORLD_W - 40),
+      y: clamp(g.y, shopLook(game.progress.shop.look).backWall, WORLD_H - 30),
+    };
   }
 
   updatePlayer(dt);
@@ -549,6 +615,12 @@ function update(dt) {
   // no effect at all on the one stove that needs a person most.
   const cooks = [game.player, ...game.helpers.filter((h) => h.kind === 'staff' && h.tending)];
   if (updateKitchen(game.kitchen, dt, game.derived, cooks)) cue('ready');
+  // The practice opening: one customer, one order, and nothing else running.
+  // The clock is stopped, nobody else comes in, nobody runs out of patience
+  // and no bill falls due, so the first thing anyone is asked to do is served
+  // without a timer on it. Serving that first plate ends it for good — the
+  // save remembers that somebody has been served, so it never comes back.
+  world.practice = coaching(game) && game.parties.some((p) => !p.gone);
   updateSpawns(dt);
   updateHelpers(game.helpers, dt, world, game.kitchen, game.derived);
   for (const p of game.parties) updateParty(p, dt, world);
@@ -556,7 +628,7 @@ function update(dt) {
     if (game.parties[i].gone) game.parties.splice(i, 1);
   }
   const wasPhase = game.day.phase;
-  updateDay(game.day, dt, world);
+  if (!world.practice) updateDay(game.day, dt, world);
   if (wasPhase === 'service' && game.day.phase !== 'service') cue('dayEnd');
 
   // Whatever the simulation did on its own this tick.

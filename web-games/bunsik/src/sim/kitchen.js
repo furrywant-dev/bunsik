@@ -118,18 +118,40 @@ export function needsTending(kitchen, d = FULL_SHOP) {
 }
 
 // Returns a carry object if the player picked something up, else null.
-export function tryPickup(kitchen, px, py, d = FULL_SHOP, radius = 58) {
-  for (const bin of kitchen.bins) {
-    if (!isOpen(d, bin.dish)) continue;
-    if (Math.hypot(bin.x - px, bin.y - py) < radius) {
-      return { kind: 'ingredient', id: bin.ingredient, color: INGREDIENTS[bin.ingredient].color };
-    }
-  }
+// How far a cook standing on the floor can reach onto the counter.
+//
+// The stoves stand on the floor in front of the counter and the bins sit up on
+// it, so the two were worked from two different places: the floor for a stove,
+// and a spot inside the cabinet for a bin. Standing inside the cabinet is what
+// made the cook look as though they had climbed onto the counter to pick up a
+// handful of rice cake. Both are worked from the floor now, and the counter is
+// simply within arm's reach from there.
+export const BIN_REACH = 124;
+
+export function tryPickup(kitchen, px, py, d = FULL_SHOP, radius = 58, skipBins = false) {
+  // A plate that is ready comes before a handful of anything. Reaching the
+  // counter from the floor put the bin behind a stove inside the same reach as
+  // the stove, and a cook who walked up for the food they had just cooked went
+  // home with a fistful of raw noodles instead.
   for (const st of kitchen.stations) {
     if (st.output.length && Math.hypot(st.x - px, st.y - py) < radius) {
       const out = st.output.shift();
       return { kind: 'dish', dishId: out.dish };
     }
+  }
+  if (skipBins) return null;
+  // The nearest bin in reach, not the first one found: at arm's length down
+  // the counter there is more than one, and the first in the list is not the
+  // one being stood in front of.
+  let best = null;
+  let bestD = BIN_REACH;
+  for (const bin of kitchen.bins) {
+    if (!isOpen(d, bin.dish)) continue;
+    const dd = Math.hypot(bin.x - px, bin.y - py);
+    if (dd < bestD) { bestD = dd; best = bin; }
+  }
+  if (best) {
+    return { kind: 'ingredient', id: best.ingredient, color: INGREDIENTS[best.ingredient].color };
   }
   return null;
 }
@@ -155,7 +177,7 @@ export function tryPickup(kitchen, px, py, d = FULL_SHOP, radius = 58) {
 // straight back, and the shop spent the whole day lifting the same plate on
 // and off the pass and serving nobody. A plate somebody is waiting for stays
 // in the carrier's hands.
-export function tryPutBack(kitchen, carry, px, py, d = FULL_SHOP, stranded = true, radius = 58) {
+export function tryPutBack(kitchen, carry, px, py, d = FULL_SHOP, stranded = true, radius = BIN_REACH) {
   if (!carry || carry.kind !== 'dish') return false;
   if (!stranded) return false;
   const near = kitchen.bins.some((b) => Math.hypot(b.x - px, b.y - py) < radius);
@@ -184,7 +206,7 @@ export function tryPutBack(kitchen, carry, px, py, d = FULL_SHOP, stranded = tru
 // stoves, so a rule of "the stove would not take it here, put it back" threw
 // away every ingredient the moment it was picked up: what makes a handful dead
 // is a full pass or a dish that is not on the menu, not a walk not yet taken.
-export function tryDiscard(kitchen, carry, px, py, d = FULL_SHOP, radius = 58) {
+export function tryDiscard(kitchen, carry, px, py, d = FULL_SHOP, radius = BIN_REACH) {
   if (!carry || carry.kind !== 'ingredient') return false;
   if (!kitchen.bins.some((b) => Math.hypot(b.x - px, b.y - py) < radius)) return false;
 

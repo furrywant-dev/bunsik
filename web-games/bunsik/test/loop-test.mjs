@@ -6,7 +6,7 @@
 // actually plays and what it costs.
 
 import { TOTAL_SEATS, BAR } from '../src/sim/layout.js';
-import { createKitchen, updateKitchen, tryDeposit, tryPickup, tryPutBack, tryDiscard, FULL_SHOP } from '../src/sim/kitchen.js';
+import { createKitchen, updateKitchen, tryDeposit, tryPickup, tryPutBack, tryDiscard, BIN_REACH, FULL_SHOP } from '../src/sim/kitchen.js';
 import { createWallet, satisfactionOf, dailyCostOf } from '../src/sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, tryTakeOrder, tryCollect,
@@ -983,6 +983,12 @@ function fullService(w, p) {
     check(`the ${id} room puts the card reader on its counter`,
       PAY_POINT.y === L.counterTop);
     check(`and not out on the floor in front of it`, L.counterTop < L.stationY);
+    // Everything on the counter, stove or bin, is reached from one line on the
+    // floor, and that line is in front of the counter rather than inside it.
+    check(`the ${id} room works its counter from the floor`,
+      L.workLine > L.binY && L.workLine > L.counterTop && L.workLine >= L.stationY);
+    check(`and the bins are within reach of that line`,
+      L.workLine - L.binY < BIN_REACH);
   }
 }
 

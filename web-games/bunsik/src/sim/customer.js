@@ -176,6 +176,10 @@ function leave(p, occupancy, angry) {
 // walks are now free, and the screen is judged purely on the time people
 // spend fumbling at it, which is the thing that actually differs.
 function drain(p, dt, world, mult = 1) {
+  // Nobody runs out of patience during the practice opening. Being taught how
+  // to cook while the first person you ever served gets up and walks out
+  // teaches one thing, and it is not how to cook.
+  if (world.practice) return false;
   p.patience -= dt * roomPressureFor(p, world.parties) * mult;
   if (p.patience <= 0) {
     cue(world, 'walkout');
