@@ -62,6 +62,22 @@ const ctx = canvas.getContext('2d', { alpha: false });
 
 const view = { scale: 1, ox: 0, oy: 0, dpr: 1, vw: 0, vh: 0, portrait: false };
 
+// How much of the screen the phone keeps for itself: the notch, the rounded
+// corners, the bar at the bottom you swipe to go home. The numbers come from
+// the browser through an empty box in the page, because env() is CSS and there
+// is no way to ask for it in script. A desktop browser returns zeroes.
+const safeProbe = document.getElementById('safe');
+
+function safeInsets() {
+  if (!safeProbe) return { left: 0, right: 0, top: 0, bottom: 0 };
+  const cs = getComputedStyle(safeProbe);
+  const px = (v) => Math.max(0, Math.round(parseFloat(v) || 0));
+  return {
+    left: px(cs.paddingLeft), right: px(cs.paddingRight),
+    top: px(cs.paddingTop), bottom: px(cs.paddingBottom),
+  };
+}
+
 function resize() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -78,9 +94,16 @@ function resize() {
     if (view.portrait) { gameplayStop(); suspendAudio(); } else { gameplayStart(); resumeAudio(); }
   }
   view.dpr = Math.min(window.devicePixelRatio || 1, 2);
-  view.scale = Math.min(vw / WORLD_W, vh / WORLD_H);
-  view.ox = (vw - WORLD_W * view.scale) / 2;
-  view.oy = (vh - WORLD_H * view.scale) / 2;
+  // The shop is fitted into what is left after the phone has taken its cut, so
+  // the pause button is never under a notch and the money is never behind the
+  // home bar. The canvas still covers the whole screen: the letterbox simply
+  // grows on the side the phone is eating.
+  const safe = safeInsets();
+  const aw = Math.max(1, vw - safe.left - safe.right);
+  const ah = Math.max(1, vh - safe.top - safe.bottom);
+  view.scale = Math.min(aw / WORLD_W, ah / WORLD_H);
+  view.ox = safe.left + (aw - WORLD_W * view.scale) / 2;
+  view.oy = safe.top + (ah - WORLD_H * view.scale) / 2;
   canvas.width = Math.round(vw * view.dpr);
   canvas.height = Math.round(vh * view.dpr);
   canvas.style.width = `${vw}px`;
@@ -114,6 +137,8 @@ const game = {
   world: null,
   store: null,
   savedRecord: null,
+  // The last thing bought on the settlement screen, shown there until morning.
+  bought: null,
   spawnTimer: 2,
   pending: [],
   actionCooldown: 0,
@@ -138,6 +163,11 @@ const game = {
 // Takes the choices off the opening screen and makes them the shop. The money
 // comes from the size: the bigger the place, the more of it the deposit and
 // the fit-out already swallowed.
+// How long the upgrade rows ignore presses after a purchase. Long enough to
+// cover a double tap, short enough that nobody deliberately buying two things
+// in a row notices the wait.
+const BUY_LOCK = 0.4;
+
 function openShop() {
   const c = game.choice;
   game.progress.shop = { size: c.size, owner: c.owner, look: c.look };
@@ -452,6 +482,7 @@ function openTomorrow() {
 }
 
 function nextDay() {
+  game.bought = null;
   // Last night's bonus is felt from this morning; the day itself then takes
   // its own bite out of them.
   restDay(game.progress);
@@ -573,11 +604,18 @@ function update(dt) {
       watchForBonus();
       return;
     }
-    if (!press.confirm) {
-      const bought = hitUpgrade(press.x, press.y, game.offers);
-      if (bought) {
-        if (buy(game.progress, bought, game.wallet)) {
+    // A purchase reshuffles the list under the finger, so for a moment after
+    // one the rows take no presses at all. Without that, a double tap meant to
+    // land on one upgrade bought it and then bought whatever slid into its
+    // place — the second thing nobody chose and nobody saw.
+    const settled = game.bought && game.elapsed - game.bought.at >= BUY_LOCK;
+    if (!press.confirm && (!game.bought || settled)) {
+      const id = hitUpgrade(press.x, press.y, game.offers);
+      if (id) {
+        const offer = game.offers.find((o) => o.id === id);
+        if (buy(game.progress, id, game.wallet)) {
           cue('upgrade');
+          game.bought = { name: nameOf(offer), price: offer.price, at: game.elapsed };
           refreshShop();
           saveGame(game, game.store);
         }
@@ -907,7 +945,8 @@ function render() {
   }
   if (game.day.phase === 'settlement') {
     drawSettlement(ctx, game.day.record, game.offers, game.wallet, game.elapsed,
-      { staff: game.progress.ops.staff, morale: moraleOf(game.progress) }, game.ad);
+      { staff: game.progress.ops.staff, morale: moraleOf(game.progress) }, game.ad,
+      game.bought);
   }
   // Over everything, including the settlement: while this is up, nothing
   // underneath it can be pressed.

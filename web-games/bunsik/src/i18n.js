@@ -62,6 +62,8 @@ const STRINGS = {
     'settle.nobody': 'Nobody came in today.',
     'settle.allDone': 'The shop has everything it needs.',
     'settle.perDay': '/day',
+    'settle.bought': 'Done · {name} · −{n}',
+    'settle.boughtFree': 'Done · {name}',
 
     'party.covered': 'covered',
     'party.unpaid': 'left unpaid',
@@ -144,6 +146,8 @@ const STRINGS = {
     'settle.whoCame': '오늘 온 사람들',
     'settle.runShop': '가게 꾸리기',
     'settle.openTomorrow': '내일 열기',
+    'settle.bought': '완료 · {name} · −{n}',
+    'settle.boughtFree': '완료 · {name}',
     'settle.nobody': '오늘은 아무도 안 왔다.',
     'settle.allDone': '더 들일 것이 없다.',
     'settle.perDay': '/일',

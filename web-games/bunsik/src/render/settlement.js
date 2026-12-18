@@ -63,7 +63,8 @@ export function hitUpgrade(x, y, offers) {
   return null;
 }
 
-export function drawSettlement(ctx, record, offers, wallet, t, crew, adState = null) {
+export function drawSettlement(ctx, record, offers, wallet, t, crew,
+                               adState = null, bought = null) {
   ctx.save();
   ctx.fillStyle = 'rgba(14,11,10,.72)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -80,6 +81,7 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew, adState = n
   if (crew && crew.staff > 0) drawCrew(ctx, crew);
   drawFaces(ctx, record);
   drawUpgrades(ctx, offers, wallet);
+  if (bought) drawBought(ctx, bought);
 
   drawButton(ctx, NEXT_BUTTON, say('settle.openTomorrow'), 0);
   if (rewardOffered(record, adState)) drawRewardButton(ctx, record);
@@ -262,6 +264,22 @@ function offerIcon(ctx, o, cx, cy) {
   const [, , fw, fh] = art.frame;
   drawSprite(ctx, art.sheet, art.frame, cx, cy, ICON / Math.max(fw, fh),
     { anchor: 'center' });
+}
+
+// What the last press actually bought. The list reshuffles the moment money
+// changes hands, so without this the only sign a purchase landed is a number
+// in the corner moving while the row the player was looking at is gone.
+export const BOUGHT_NOTE = { x: COL_R, y: ROW_TOP + 5 * (ROW_H + ROW_GAP) + 2, w: ROW_W, h: 30 };
+
+function drawBought(ctx, bought) {
+  const r = BOUGHT_NOTE;
+  fillRound(ctx, r.x, r.y, r.w, r.h, 8, '#e4f3ec');
+  const line = bought.price > 0
+    ? say('settle.bought', { name: bought.name, n: bought.price.toLocaleString() })
+    : say('settle.boughtFree', { name: bought.name });
+  text(ctx, line, r.x + r.w / 2, r.y + 20, {
+    size: fit(ctx, line, 14, r.w - 24, 800), color: '#1f6f52', align: 'center', weight: 800,
+  });
 }
 
 function drawUpgrades(ctx, offers, wallet) {
