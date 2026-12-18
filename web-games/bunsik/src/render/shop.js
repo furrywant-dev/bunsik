@@ -7,6 +7,7 @@
 import { fillRound, circle, groundShadow, text, meter } from './draw.js';
 import {
   TABLES, BAR, TAKEAWAY, ENTRANCE, WORLD_W, WORLD_H, openTables, openBarSeats,
+  currentFurniture,
 } from '../sim/layout.js';
 import { INGREDIENTS, MENU } from '../data/menu.js';
 import { FULL_SHOP, isOpen, stationOpen, cooking, cookTimeOf } from '../sim/kitchen.js';
@@ -23,6 +24,17 @@ function prop(ctx, key, x, y, scale = 1, opts = {}) {
   const art = PROPS[key] || BINS[key] || FOOD[key];
   if (!art || !ready(art.sheet)) return false;
   return drawSprite(ctx, art.sheet, art.frame, x, y, art.scale * scale, opts);
+}
+
+// The same prop in whatever the room is furnished with. A look asks for its
+// own tables and stools by name — table_steel, stool_steel — and gets the
+// wooden ones until that art exists, rather than dropping to flat shapes.
+function lookProp(key) {
+  const made = currentFurniture();
+  if (made === 'wood') return key;
+  const alt = `${key}_${made}`;
+  const art = PROPS[alt];
+  return art && ready(art.sheet) ? alt : key;
 }
 
 // A kiosk is bought and paid for, so it has to be standing there. Before
@@ -220,7 +232,7 @@ export function drawStools(ctx, d = FULL_SHOP) {
 
 function drawStool(ctx, x, y) {
   groundShadow(ctx, x, y + 4, 16, 5);
-  if (prop(ctx, 'stool', x, y + 4, 0.44)) return;
+  if (prop(ctx, lookProp('stool'), x, y + 4, 0.44)) return;
   circle(ctx, x, y - 6, 15, '#c0442f');
   circle(ctx, x, y - 9, 15, '#d8543d');
 }
@@ -228,7 +240,7 @@ function drawStool(ctx, x, y) {
 // Table tops join the depth sort so people behind a table are partly hidden by
 // it and people in front of it are drawn over it.
 export function drawTableTop(ctx, t) {
-  if (prop(ctx, 'table', t.x, t.y + 34, 0.92)) return;
+  if (prop(ctx, lookProp('table'), t.x, t.y + 34, 0.92)) return;
   fillRound(ctx, t.x - 58, t.y - 30, 116, 62, 10, '#d9a05b');
   fillRound(ctx, t.x - 58, t.y - 30, 116, 12, 6, '#e8b672');
 }

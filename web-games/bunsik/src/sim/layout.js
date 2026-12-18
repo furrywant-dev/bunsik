@@ -2,7 +2,7 @@
 // world coordinates and design coordinates are the same thing.
 
 import { MENU, STATION_IDS, dishesAt } from '../data/menu.js';
-import { shopRoom, DEFAULT_LOOK } from '../data/looks.js';
+import { shopRoom, lookFurniture, DEFAULT_LOOK } from '../data/looks.js';
 import { DEFAULT_SHOP_SIZE } from '../data/shops.js';
 
 export const WORLD_W = 1280;
@@ -116,6 +116,12 @@ let ROOM = shopRoom(DEFAULT_LOOK, DEFAULT_SHOP_SIZE);
 
 export function currentRoom() { return ROOM; }
 
+// The loose furniture this room wants. Kept beside the room so the renderer
+// asks one place where it stands and what it is made of.
+let FURNITURE = lookFurniture(DEFAULT_LOOK);
+
+export function currentFurniture() { return FURNITURE; }
+
 // People take the nearest free table to the door, not the far corner, so they
 // stop crossing the whole shop and burning their own patience on the walk.
 let TABLES_BY_DOOR = [];
@@ -123,6 +129,7 @@ let TABLES_BY_DOOR = [];
 export function useLook(lookId, sizeId) {
   const room = shopRoom(lookId, sizeId);
   ROOM = room;
+  FURNITURE = lookFurniture(lookId);
 
   BAR.seats = room.bar.map((s) => ({ ...s }));
 

@@ -40,7 +40,8 @@ import { PROPS, STATION_ART } from '../src/data/sprites.js';
 import { KIOSK, PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
 import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations.js';
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
-import { useLook, KITCHEN_LAYOUT, seatKind, TABLES, TAKEAWAY, KIOSK_STAND } from '../src/sim/layout.js';
+import { useLook, KITCHEN_LAYOUT, seatKind, TABLES, TAKEAWAY, KIOSK_STAND,
+  currentFurniture } from '../src/sim/layout.js';
 import { coaching, nextStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
@@ -881,6 +882,16 @@ function fullService(w, p) {
   useLook('wood');
   check('but both rooms seat the same people',
     steelBar.length === woodBar.length && TOTAL_SEATS === 15);
+
+  // The loose furniture travels with the look, not the size.
+  useLook('steel', 'small');
+  const steelMade = currentFurniture();
+  useLook('steel', 'large');
+  check('the furniture is the look\'s, whatever the shop costs',
+    currentFurniture() === steelMade && steelMade === 'steel');
+  useLook('wood');
+  check('and the wooden room keeps its own',
+    currentFurniture() === 'wood');
 
   // A kitchen built before the room was chosen would stand in the wrong place.
   const built = createKitchen();

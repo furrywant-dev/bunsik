@@ -114,12 +114,14 @@ export const SHOP_LOOKS = {
     id: 'steel',
     label: 'Steel & Tile', labelKo: '스테인리스',
     blurb: 'Bright, new, easy to wipe down.', blurbKo: '밝고 깔끔한 신식 가게.',
+    furniture: 'steel',
     rooms: { small: STEEL_SMALL, mid: STEEL_MID, large: STEEL_LARGE },
   },
   wood: {
     id: 'wood',
     label: 'Warm Wood', labelKo: '원목',
     blurb: 'Sunlit boards and low stools.', blurbKo: '볕 드는 원목 바닥에 낮은 의자.',
+    furniture: 'wood',
     rooms: { small: WOOD_SMALL, mid: WOOD_MID, large: WOOD_LARGE },
   },
 };
@@ -139,6 +141,15 @@ export function shopLook(id) {
 // its counter, its stools and its floor the way the two above were measured,
 // and add it to that look's rooms under its size. Nothing else changes — every
 // coordinate the game uses comes through here.
+// Which set of loose furniture a look wants. The tables and stools the shop
+// puts on its floor belong to the look, not to the size: an orange plank table
+// in a white-tiled room reads as a prop borrowed from another game. Art that
+// has not been drawn yet falls back to the wooden set, which is why this
+// returns a name rather than a sheet.
+export function lookFurniture(id) {
+  return shopLook(id).furniture || 'wood';
+}
+
 export function shopRoom(lookId, sizeId) {
   const rooms = shopLook(lookId).rooms;
   return rooms[sizeId] || rooms[DEFAULT_SHOP_SIZE];
