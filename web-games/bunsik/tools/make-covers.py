@@ -105,9 +105,9 @@ TEXT = {
         'font': KO,
     },
     'en': {
-        'landscape': [('BRING ’EM ALL ON!', 0.17), ('DINER MASTER', 0.36), ('— BUNSIK —', 0.14)],
-        'portrait': [('BRING ’EM ALL ON!', 0.17), ('DINER MASTER', 0.36), ('— BUNSIK —', 0.14)],
-        'square': [('BRING ’EM ALL ON!', 0.15), ('DINER MASTER', 0.32), ('— BUNSIK —', 0.13)],
+        'landscape': [('BRING ’EM ALL ON!', 0.17), ('DINER MASTER', 0.36), ('— TTEOKBOKKI —', 0.14)],
+        'portrait': [('BRING ’EM ALL ON!', 0.17), ('DINER MASTER', 0.36), ('— TTEOKBOKKI —', 0.14)],
+        'square': [('BRING ’EM ALL ON!', 0.15), ('DINER MASTER', 0.32), ('— TTEOKBOKKI —', 0.13)],
         'font': EN,
     },
 }

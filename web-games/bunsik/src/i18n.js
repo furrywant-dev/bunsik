@@ -64,7 +64,7 @@ const STRINGS = {
 
     'start.slogan': 'BRING ’EM ALL ON!',
     'start.title': 'DINER MASTER',
-    'start.sub': '— BUNSIK —',
+    'start.sub': '— TTEOKBOKKI —',
     'start.language': 'LANGUAGE',
     'start.owner': 'WHO ARE YOU',
     'start.size': 'WHAT YOU SIGNED FOR',
