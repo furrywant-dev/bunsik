@@ -14,7 +14,8 @@ import { createWallet, dailyCostOf } from '../src/sim/economy.js';
 import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect } from '../src/sim/customer.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
 import { createDay, updateDay, startNextDay, snapshotWallet, noteArrival, spawnIntervalFor } from '../src/sim/day.js';
-import { createProgress, derive } from '../src/sim/progress.js';
+import { createProgress, derive, buy } from '../src/sim/progress.js';
+import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
 import { inHandOf } from '../src/render/start.js';
@@ -42,6 +43,7 @@ function build(size, ops, seed) {
   const wallet = createWallet();
   wallet.money = inHandOf({ size, ...ops });
   const g = {
+    progress,
     d,
     kitchen: createKitchen(),
     wallet,
@@ -242,6 +244,17 @@ function runDay(g) {
     money: g.wallet.money,
   };
   startNextDay(g.day, g.world);
+  // What a player does on the settlement screen with money in hand: take on
+  // another pair of hands, while two days' wages are still covered.
+  if (HIRE) {
+    while (g.progress.ops.staff < g.d.staffMax
+      && g.wallet.money > STAFF.hireCost + STAFF.dailyWage * 2
+      && buy(g.progress, 'staff', g.wallet)) {
+      g.d = derive(g.progress);
+      g.world.derived = g.d;
+      g.helpers = createHelpers(g.d, g.helpers);
+    }
+  }
   snapshotWallet(g.day, g.wallet);
   return out;
 }
@@ -254,13 +267,14 @@ const OPS = [
   ['계산 키오스크만', { staff: 0, order: 'inperson', pay: 'kiosk' }],
   ['키오스크 주문+계산', { staff: 0, order: 'kiosk', pay: 'kiosk' }],
 ];
-const DAYS = 3;
+const HIRE = process.argv.includes('--hire');
+const DAYS = Number(process.env.DAYS || 3);
 const RUNS = 12;
 
 for (const [opsName, baseOps] of OPS) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
-  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  3일후잔액');
+  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액');
   for (const size of ['small', 'mid', 'large']) {
     let ops = ops0;
     const s = SHOP_SIZES[size];

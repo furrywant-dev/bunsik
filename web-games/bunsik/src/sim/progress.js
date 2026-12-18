@@ -79,7 +79,8 @@ export function derive(progress) {
     payMode,
     staff: ops.staff,
     robots: ops.robots,
-    dailyCost: size.dailyRent + ops.staff * STAFF.dailyWage + ops.robots * ROBOT.dailyUpkeep,
+    dailyCost: size.dailyRent + ops.staff * STAFF.dailyWage + ops.robots * ROBOT.dailyUpkeep
+      + (orderMode.dailyUpkeep || 0) + (payMode.dailyUpkeep || 0),
   };
 }
 
@@ -149,13 +150,13 @@ function opsOffers(progress) {
   if (ops.order !== 'kiosk') {
     list.push({
       id: 'order_kiosk', ...named(ORDER_MODES.kiosk),
-      price: ORDER_MODES.kiosk.cost, level: 0, max: 1, daily: 0,
+      price: ORDER_MODES.kiosk.cost, level: 0, max: 1, daily: ORDER_MODES.kiosk.dailyUpkeep,
     });
   }
   if (ops.pay !== 'kiosk') {
     list.push({
       id: 'pay_kiosk', ...named(PAY_MODES.kiosk),
-      price: PAY_MODES.kiosk.cost, level: 0, max: 1, daily: 0,
+      price: PAY_MODES.kiosk.cost, level: 0, max: 1, daily: PAY_MODES.kiosk.dailyUpkeep,
     });
   }
   if (ops.staff < size.staffMax) {

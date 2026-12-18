@@ -96,7 +96,10 @@ export function inHandOf(choice) {
 }
 
 export function fixedCostOf(choice) {
-  return shopSize(choice.size).dailyRent + choice.staff * STAFF.dailyWage;
+  return shopSize(choice.size).dailyRent
+    + choice.staff * STAFF.dailyWage
+    + (ORDER_MODES[choice.order]?.dailyUpkeep || 0)
+    + (PAY_MODES[choice.pay]?.dailyUpkeep || 0);
 }
 
 // A choice you could not pay for is not offered, rather than offered and then

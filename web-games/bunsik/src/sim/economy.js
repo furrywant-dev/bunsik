@@ -101,7 +101,9 @@ export const WAITING_STATES = new Set(['waiting', 'awaiting_order', 'at_kiosk'])
 export function dailyCostOf(d) {
   return (d.rent || 0)
     + (d.staff || 0) * STAFF.dailyWage
-    + (d.robots || 0) * ROBOT.dailyUpkeep;
+    + (d.robots || 0) * ROBOT.dailyUpkeep
+    + (d.orderMode?.dailyUpkeep || 0)
+    + (d.payMode?.dailyUpkeep || 0);
 }
 
 export function payWages(wallet, d) {

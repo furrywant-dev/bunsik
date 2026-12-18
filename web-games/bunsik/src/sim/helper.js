@@ -8,7 +8,7 @@
 import { STAFF, ROBOT, MORALE, moraleRate } from '../data/operations.js';
 import { makeLook } from '../render/character.js';
 import { MENU } from '../data/menu.js';
-import { tryPickup, needsTending } from './kitchen.js';
+import { tryDeposit, needsTending } from './kitchen.js';
 import { needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, tryServe } from './customer.js';
 import { seatPos } from './layout.js';
 
@@ -71,8 +71,73 @@ function findDeliverable(kitchen, world, helpers, self, d) {
   return null;
 }
 
-function pickTask(self, world, kitchen, helpers, d) {
+// A dish somebody has ordered that nothing is doing anything about: not on a
+// stove, not on the pass, not already in somebody's hands. Finding one is how
+// a part-timer stops being a waiter and starts being a second cook.
+//
+// Without this the one job that decides how much the shop can sell — carrying
+// a handful of something from the bins to a stove and starting it — belonged
+// to the owner alone, however many people were on the payroll. Measured over
+// three days, a second part-timer in a twenty pyeong shop served three more
+// tables than the first and cost a full day's wage to do it, and in a thirty
+// pyeong shop the first one lost money outright. Paying somebody to carry
+// plates does not help when the kitchen is what the queue is waiting on.
+function findCookable(kitchen, world, helpers, self, d) {
+  const spoken = new Map();
+  const claim = (id) => spoken.set(id, (spoken.get(id) || 0) + 1);
+  for (const st of kitchen.stations) {
+    for (const q of st.queue) claim(q);
+    for (const o of st.output) claim(o.dish);
+  }
+  for (const h of helpers) {
+    if (h === self) continue;
+    if (h.task && h.task.type === 'cook') claim(h.task.dish);
+  }
+  for (const p of world.parties) {
+    if (p.gone || p.state !== 'waiting') continue;
+    for (let i = p.servedCount; i < p.ordered.length; i++) {
+      const dish = p.ordered[i];
+      const held = spoken.get(dish) || 0;
+      if (held > 0) { spoken.set(dish, held - 1); continue; }
+      if (!d.dishes.has(dish)) continue;
+      const st = kitchen.stations.find((s) => s.id === MENU[dish].station);
+      const bin = kitchen.bins.find((b) => b.dish === dish);
+      if (!st || !bin) continue;
+      if (st.queue.length + st.output.length >= d.outputCap) continue;
+      return { type: 'cook', dish, station: st, bin };
+    }
+  }
+  return null;
+}
+
+// A stove with food on it and nobody at it. A griddle and a chopping board
+// stop dead when they are left, so this is not idleness: it is the shop's
+// output standing still, and it costs more than a plate carried a moment late.
+// One body per stove, because two people cannot stir the same pan.
+function findStalled(kitchen, helpers, self, d) {
+  let best = null;
+  for (const st of kitchen.stations) {
+    if (!st.queue.length) continue;
+    if (st.rate >= 0.85) continue;
+    if (st.output.length >= d.outputCap) continue;
+    if (helpers.some((h) => h !== self && h.task && h.task.type === 'tend' && h.task.station === st)) continue;
+    if (!best || st.progress > best.progress) best = st;
+  }
+  return best ? { type: 'tend', station: best } : null;
+}
+
+function pickTask(self, world, kitchen, helpers, d, willTend) {
   const canPerson = self.kind === 'staff';
+
+  // A cooked plate comes first whoever you are: it is already paid for in the
+  // time somebody spent standing at the stove, and it blocks the pass.
+  const first = findDeliverable(kitchen, world, helpers, self, d);
+  if (first) return first;
+
+  if (canPerson && willTend) {
+    const tend = findStalled(kitchen, helpers, self, d);
+    if (tend) return tend;
+  }
 
   if (canPerson && d.orderMode?.needsVisit) {
     for (const p of world.parties) {
@@ -82,9 +147,6 @@ function pickTask(self, world, kitchen, helpers, d) {
     }
   }
 
-  const deliver = findDeliverable(kitchen, world, helpers, self, d);
-  if (deliver) return deliver;
-
   if (canPerson && d.payMode?.needsVisit) {
     for (const p of world.parties) {
       if (!p.gone && needsCollecting(p) && !taken(helpers, self, p)) {
@@ -92,6 +154,9 @@ function pickTask(self, world, kitchen, helpers, d) {
       }
     }
   }
+  // Going to the bins unasked is initiative, the same as going to stand at a
+  // stove, so it waits on the same morale.
+  if (canPerson && willTend) return findCookable(kitchen, world, helpers, self, d);
   return null;
 }
 
@@ -110,7 +175,17 @@ function moveTo(h, tx, ty, dt, keen = 1) {
   return false;
 }
 
-function stillValid(task) {
+function stillValid(task, d) {
+  // Stand there until the pan is empty or the pass is full. Leaving the moment
+  // somebody else's plate came up is what left every stove half-done.
+  if (task.type === 'tend') {
+    return task.station.queue.length > 0 && task.station.output.length < d.outputCap;
+  }
+  if (task.type === 'cook') {
+    if (!d.dishes.has(task.dish)) return false;
+    const st = task.station;
+    return st.queue.length + st.output.length < d.outputCap;
+  }
   const p = task.party;
   if (!p || p.gone) return false;
   if (task.type === 'order') return needsOrderTaken(p);
@@ -134,7 +209,7 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
   for (const h of helpers) {
     h.cooldown = Math.max(0, h.cooldown - dt);
 
-    if (h.task && !stillValid(h.task)) {
+    if (h.task && !stillValid(h.task, d)) {
       // The plate goes back on the pass. It used to say so and then drop the
       // plate out of the world: a party that left, or that somebody else got
       // to first, took a cooked dish with it, and the stove that cooked it had
@@ -147,7 +222,7 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
       h.carry = null;
     }
     if (!h.task) {
-      h.task = pickTask(h, world, kitchen, helpers, d);
+      h.task = pickTask(h, world, kitchen, helpers, d, willTend);
     }
     if (!h.task) {
       // With nothing to carry, a part-timer goes and works a stove rather
@@ -164,18 +239,37 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
       h.flagging = h.kind === 'staff' && !willTend;
       continue;
     }
-    h.tending = false;
     h.flagging = false;
 
     const task = h.task;
-    const target = task.type === 'deliver' && !h.carry
+    const target = (task.type === 'deliver' && !h.carry) || task.type === 'tend'
       ? { x: task.station.x, y: task.station.y + 44 }
-      : partyPos(task.party);
+      : task.type === 'cook'
+        ? (h.carry ? { x: task.station.x, y: task.station.y + 44 }
+          : { x: task.bin.x, y: task.station.y + 44 })
+        : partyPos(task.party);
 
-    if (!moveTo(h, target.x, target.y, dt, paceOf(h))) continue;
+    const there = moveTo(h, target.x, target.y, dt, paceOf(h));
+    // Standing at a stove is the job, so the station counts them as a cook
+    // from the moment they arrive and for as long as they stay.
+    h.tending = task.type === 'tend' && there;
+    if (!there) continue;
+    if (task.type === 'tend') continue;
     if (h.cooldown > 0) continue;
 
-    if (task.type === 'order') {
+    if (task.type === 'cook') {
+      if (!h.carry) {
+        h.carry = { kind: 'ingredient', id: MENU[task.dish].ingredient };
+        h.cooldown = 0.28 * waitOf(h);
+      } else {
+        // The stove may have filled up while they walked. The handful goes
+        // back where it came from rather than staying in their hands.
+        tryDeposit(kitchen, h.carry, task.station.x, task.station.y, d);
+        h.carry = null;
+        h.task = null;
+        h.cooldown = 0.28 * waitOf(h);
+      }
+    } else if (task.type === 'order') {
       tryTakeOrder(task.party);
       h.task = null;
       h.cooldown = 0.3 * waitOf(h);

@@ -30,7 +30,7 @@ import { moodOf } from '../src/render/party.js';
 import { MOOD_ART, PEOPLE } from '../src/data/sprites.js';
 import {
   hitStart, OPEN_BUTTON, ownerRect, sizeRect,
-  settle, inHandOf, fixedCostOf, canAfford, upfrontOf, opsRect,
+  settle, inHandOf, fixedCostOf, canAfford, upfrontOf, opsRect, staffOptions,
   hitGate, GATE_QUICK, GATE_CUSTOM, BACK_BUTTON, QUICK_CHOICE,
 } from '../src/render/start.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
@@ -565,7 +565,7 @@ function fullService(w, p) {
   check('the payroll is restored', derive(back.progress).staff === expected.staff);
   check('tomorrow still costs money',
     dailyCostOf(derive(back.progress))
-      === derive(back.progress).rent + STAFF.dailyWage);
+      === derive(back.progress).rent + STAFF.dailyWage + ORDER_MODES.kiosk.dailyUpkeep);
 
   clearSave(store);
   check('clearing really clears', loadGame(store) === null);
@@ -747,9 +747,12 @@ function fullService(w, p) {
   const crew = opsRect(0, 1, 2);
   check('an operating pill picks that option',
     hitStart(crew.x + 4, crew.y + 4, setup).staff === 1);
+  // Three part-timers on fifteen thousand is the one thing the big shop
+  // plainly cannot pay for on its first morning.
+  const big = { ...setup, size: 'large' };
+  const third = opsRect(0, 3, staffOptions(big).length);
   check('one you cannot pay for is refused, not applied',
-    hitStart(opsRect(1, 1, 2).x + 4, opsRect(1, 1, 2).y + 4,
-      { ...setup, size: 'large' }).refused === true);
+    hitStart(third.x + 4, third.y + 4, big).refused === true);
 
   // The screen is only useful if every row of it is on the screen and none of
   // it covers the one button that has to work.
@@ -831,13 +834,22 @@ function fullService(w, p) {
   const kiosk = { ...plain, order: 'kiosk' };
   check('a kiosk costs money today',
     inHandOf(kiosk) === small.startingMoney - ORDER_MODES.kiosk.cost);
-  // That is the whole trade: the machine is paid for once, a person every day.
-  check('but nothing every day after', fixedCostOf(kiosk) === small.dailyRent);
+  // A machine is leased, not bought outright: cheaper on the first morning
+  // than a person, and still there on the books every morning after.
+  check('and a lease every day after',
+    fixedCostOf(kiosk) === small.dailyRent + ORDER_MODES.kiosk.dailyUpkeep);
+  check('and cheaper by the day than a person',
+    ORDER_MODES.kiosk.dailyUpkeep < STAFF.dailyWage
+      && PAY_MODES.kiosk.dailyUpkeep < STAFF.dailyWage);
 
-  // A shop with no money left cannot be set up with anything more.
-  const broke = { ...plain, size: 'large', order: 'kiosk' };
-  check('a large shop cannot afford a second kiosk',
-    canAfford(broke, { pay: 'kiosk' }) === false);
+  // Both machines on the first morning is the most a shop can be set up with,
+  // and the smallest shop has to be able to reach it.
+  const both = { ...plain, order: 'kiosk', pay: 'kiosk' };
+  check('the smallest shop can start with both machines', inHandOf(both) > 0);
+  const broke = { ...plain, size: 'large', order: 'kiosk', pay: 'kiosk' };
+  check('and the largest can, with nothing left over', inHandOf(broke) === 0);
+  check('which leaves it nothing for a part-timer',
+    canAfford(broke, { staff: 1 }) === false);
   check('and the setup it has is still payable', inHandOf(settle(broke)) >= 0);
 
   // Moving to a smaller shop must never leave a bill that cannot be paid.

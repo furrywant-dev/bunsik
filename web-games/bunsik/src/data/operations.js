@@ -13,6 +13,7 @@ export const ORDER_MODES = {
     hint: 'Costs you time. People like it.',
     hintKo: '손이 묶인다. 대신 손님이 좋아한다.',
     cost: 0,
+    dailyUpkeep: 0,
     needsVisit: true,     // somebody has to walk over before they can order
     satisfaction: 1.06,
   },
@@ -20,11 +21,17 @@ export const ORDER_MODES = {
     id: 'kiosk',
     label: 'Install An Order Kiosk',
     labelKo: '주문 키오스크 놓기',
-    hint: 'Frees your hands. Some people struggle with it.',
-    hintKo: '손이 풀린다. 못 다루는 손님도 있다.',
-    cost: 24000,
+    hint: 'Frees your hands. Leased by the day, and some people struggle with it.',
+    hintKo: '손이 풀린다. 대신 매일 리스료가 나가고, 못 다루는 손님도 있다.',
+    // Both machines used to be a one-off and nothing after it, which made the
+    // pair of them the right answer on every shop that could find the money
+    // on the first morning: measured over five days a ten pyeong shop with an
+    // order kiosk cleared twelve thousand a day more than the same shop
+    // without one, for twenty-four thousand paid once. A machine is leased.
+    cost: 10000,
+    dailyUpkeep: 5000,
     needsVisit: false,
-    satisfaction: 0.96,
+    satisfaction: 0.90,
   },
 };
 
@@ -36,6 +43,7 @@ export const PAY_MODES = {
     hint: 'They hold the table until you come. Tips are better.',
     hintKo: '올 때까지 자리를 잡고 있다. 대신 팁이 낫다.',
     cost: 0,
+    dailyUpkeep: 0,
     needsVisit: true,
     tipMult: 1,
     unpaidAfter: 22,      // seconds before they give up waiting and walk out
@@ -44,12 +52,15 @@ export const PAY_MODES = {
     id: 'kiosk',
     label: 'Install A Payment Kiosk',
     labelKo: '결제 키오스크 놓기',
-    hint: 'They pay and go. Almost nobody tips a machine.',
-    hintKo: '내고 바로 나간다. 기계에 팁 주는 사람은 거의 없다.',
-    cost: 19000,
+    hint: 'They pay and go. Leased by the day, and almost nobody tips a machine.',
+    hintKo: '내고 바로 나간다. 대신 매일 리스료가 나가고, 기계에 팁 주는 사람은 거의 없다.',
+    cost: 5000,
+    dailyUpkeep: 3000,
     needsVisit: false,
-    tipMult: 0.4,
-    unpaidAfter: Infinity,
+    tipMult: 0.25,
+    // Not forever. A till that can never lose a bill is a shop with nothing
+    // at stake in getting to the table.
+    unpaidAfter: 70,
   },
 };
 
