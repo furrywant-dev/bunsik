@@ -48,6 +48,7 @@ import {
 import { shopSize, DEFAULT_SHOP_SIZE } from './data/shops.js';
 import { DEFAULT_LOOK, shopLook } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
+import { drawRotate } from './render/rotate.js';
 import { setLang, detectLang, getLang } from './i18n.js';
 import { say, nameOf } from './i18n.js';
 
@@ -57,11 +58,23 @@ const MAX_FRAME = 0.25;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 
-const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
+const view = { scale: 1, ox: 0, oy: 0, dpr: 1, vw: 0, vh: 0, portrait: false };
 
 function resize() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  view.vw = vw;
+  view.vh = vh;
+  // Taller than it is wide: the shop does not fit, and nothing runs until it
+  // does. A desktop window pulled narrow lands here too, and the words cover
+  // both cases.
+  const wasPortrait = view.portrait;
+  view.portrait = vh > vw;
+  // The portal counts play time, and a phone sitting on a table the wrong way
+  // round is not play time.
+  if (view.portrait !== wasPortrait && game.phase === 'playing') {
+    if (view.portrait) { gameplayStop(); suspendAudio(); } else { gameplayStart(); resumeAudio(); }
+  }
   view.dpr = Math.min(window.devicePixelRatio || 1, 2);
   view.scale = Math.min(vw / WORLD_W, vh / WORLD_H);
   view.ox = (vw - WORLD_W * view.scale) / 2;
@@ -302,6 +315,14 @@ function update(dt) {
   game.elapsed += dt;
   const world = game.world;
 
+  // Held upright: the clock stops with everything else, and whatever press
+  // turned the phone does not also walk the cook across the room.
+  if (view.portrait) {
+    setSizzle(0);
+    consumePress();
+    return;
+  }
+
   if (game.phase === 'start') {
     setSizzle(0);
     const press = consumePress();
@@ -515,6 +536,10 @@ function render() {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.fillStyle = '#0e0b0a';
   ctx.fillRect(0, 0, canvas.width / view.dpr, canvas.height / view.dpr);
+  if (view.portrait) {
+    drawRotate(ctx, view.vw, view.vh, game.elapsed);
+    return;
+  }
   ctx.save();
   ctx.translate(view.ox, view.oy);
   ctx.scale(view.scale, view.scale);
@@ -638,7 +663,8 @@ function frame(now) {
   render();
   // The bed plays while the shop is open and stops for the menu, the
   // settlement and the opening screen, which have enough going on.
-  tickMusic(game.phase === 'playing' && !game.paused && game.day.phase === 'service');
+  tickMusic(game.phase === 'playing' && !game.paused && !view.portrait
+    && game.day.phase === 'service');
   requestAnimationFrame(frame);
 }
 
