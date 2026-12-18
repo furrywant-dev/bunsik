@@ -5,7 +5,7 @@
 import { drawCharacter, drawDish } from './character.js';
 import { bubble, meter, text, textWidth, circle } from './draw.js';
 import { ready, drawSprite } from './atlas.js';
-import { STATUS_ART } from '../data/sprites.js';
+import { STATUS_ART, FEELING_ART } from '../data/sprites.js';
 import { TEMPERS } from '../data/customers.js';
 import { MENU } from '../data/menu.js';
 import { say, nameOf } from '../i18n.js';
@@ -76,7 +76,7 @@ export function drawMember(ctx, p, m) {
 // Falls back to nothing rather than to a shape: a sheet that has not loaded
 // yet is a blank moment, not a different game.
 function statusIcon(ctx, key, x, y, scale = 1) {
-  const art = STATUS_ART[key];
+  const art = STATUS_ART[key] || FEELING_ART[key];
   if (!art || !ready(art.sheet)) return false;
   return drawSprite(ctx, art.sheet, art.frame, x, y, art.scale * scale, { anchor: 'center' });
 }
@@ -182,16 +182,26 @@ export function drawPartyOverlay(ctx, p) {
     statusIcon(ctx, 'eating', hx, hy - 35);
   }
 
-  if (p.state === 'leaving' && p.angry) {
+  // Cross, but paid. Somebody who left without paying gets the stronger of
+  // the two bubbles below instead of both drawn on top of each other, which
+  // is what happened while these were a '!' and a line of type.
+  const walkedOut = p.payout === null && p.servedCount > 0;
+  if (p.state === 'leaving' && p.angry && !walkedOut) {
     bubble(ctx, hx, hy, 52, 42, '#ffe3e6');
-    text(ctx, '!', hx, hy - 29, { size: 24, color: '#ef476f', align: 'center', baseline: 'middle' });
+    if (!statusIcon(ctx, 'angry', hx, hy - 35)) {
+      text(ctx, '!', hx, hy - 29, { size: 24, color: '#ef476f', align: 'center', baseline: 'middle' });
+    }
   }
 
-  if (p.state === 'leaving' && p.angry && p.payout === null && p.servedCount > 0) {
+  // Walking out on the bill. Drawn over the cross face rather than beside it,
+  // because it is the same person and the worse of the two facts.
+  if (p.state === 'leaving' && p.angry && walkedOut) {
     bubble(ctx, hx, hy, 70, 42, '#ffe3e6');
-    text(ctx, say('party.unpaid'), hx, hy - 29, {
-      size: 13, color: '#c22a3f', align: 'center', baseline: 'middle', weight: 800,
-    });
+    if (!statusIcon(ctx, 'unpaid', hx, hy - 35)) {
+      text(ctx, say('party.unpaid'), hx, hy - 29, {
+        size: 13, color: '#c22a3f', align: 'center', baseline: 'middle', weight: 800,
+      });
+    }
   }
 
   if (p.flash > 0 && p.payout) {

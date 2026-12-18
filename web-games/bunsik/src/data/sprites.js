@@ -38,6 +38,12 @@ export const ROOMS_SHEET = 'rooms';
 export const UPGRADE_SHEET = 'upgrades';
 // The drinks fridge, open, with a glass being poured.
 export const FRIDGE_SHEET = 'fridge';
+// Chewy noodles, and the three bins the new dishes needed.
+export const FOOD3_SHEET = 'food3';
+// The two things a customer can be that are not an order: cross, and walking
+// out without paying. Both were punctuation before.
+export const FEELING_SHEET = 'feeling';
+export const SHOES_SHEET = 'shoes';
 export const SEATED_SHEET = 'peopleSeated';
 
 // The same cast drawn again with a different face.
@@ -163,6 +169,9 @@ export const SHEET_FILES = {
   [ROOMS_SHEET]: 'sheet-rooms.webp',
   [UPGRADE_SHEET]: 'sheet-upgrades.webp',
   [FRIDGE_SHEET]: 'sheet-fridge.webp',
+  [FOOD3_SHEET]: 'sheet-food-3.webp',
+  [FEELING_SHEET]: 'sheet-mood.webp',
+  [SHOES_SHEET]: 'icon-shoes.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
   [MOOD_SHEETS.cross]: 'sheet-characters-cross.webp',
@@ -183,6 +192,8 @@ const REF = {
   tteok: 303,
   status: 513,
   upgrades: 545,
+  food3: 358,
+  mood: 682,
 };
 
 // How tall the tallest person stands in the shop, in world pixels.
@@ -387,6 +398,10 @@ export const FOOD = {
   cola: { sheet: FOOD2_SHEET, frame: [426, 842, 138, 357], scale: FOOD_HEIGHT / REF.food2 },
   cider: { sheet: FOOD2_SHEET, frame: [713, 844, 139, 356], scale: FOOD_HEIGHT / REF.food2 },
   danmuji: { sheet: FOOD2_SHEET, frame: [942, 954, 270, 194], scale: FOOD_HEIGHT / REF.food2 },
+  jjolmyeon: { sheet: FOOD3_SHEET, frame: [26, 215, 517, 345], scale: FOOD_HEIGHT / REF.food3 },
+  bin_odeng: { sheet: FOOD3_SHEET, frame: [560, 187, 517, 358], scale: BIN_W / 517 },
+  bin_twigim: { sheet: FOOD3_SHEET, frame: [1097, 222, 518, 323], scale: BIN_W / 518 },
+  bin_jjolmyeon: { sheet: FOOD3_SHEET, frame: [1635, 222, 517, 323], scale: BIN_W / 517 },
 };
 
 export const PROPS = {
@@ -513,6 +528,21 @@ export const BIN_ART = {
   budae_kit: 'bin_budae',
   cola_bottle: 'bin_cola',
   cider_bottle: 'bin_cider',
+  odeng_stick: 'bin_odeng',
+  twigim_mix: 'bin_twigim',
+  jjolmyeon_noodle: 'bin_jjolmyeon',
+};
+
+// Cross, and gone without paying. Sized like the four waiting faces.
+export const FEELING_ART = {
+  angry: { sheet: FEELING_SHEET, frame: [131, 110, 658, 679] },
+  unpaid: { sheet: FEELING_SHEET, frame: [967, 112, 663, 682] },
+};
+for (const art of Object.values(FEELING_ART)) art.scale = STATUS_HEIGHT / REF.mood;
+
+// Better shoes, for the row that offers them.
+export const SHOES_ART = {
+  sheet: SHOES_SHEET, frame: [0, 0, 632, 400], scale: UPGRADE_HEIGHT / 400,
 };
 
 // The six people you can be, in the order the chooser shows them.

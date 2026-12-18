@@ -100,7 +100,7 @@ export const MENU = {
     sauce: '#4a3140', garnish: '#d8cfc5',
   },
   jjolmyeon: {
-    id: 'jjolmyeon', label: 'Chewy Noodles', labelKo: '쫄면', sprite: null,
+    id: 'jjolmyeon', label: 'Chewy Noodles', labelKo: '쫄면', sprite: 'jjolmyeon',
     ingredient: 'jjolmyeon_noodle', station: 'prep',
     cookTime: 3.4, price: 6000, unlockCost: 34000,
     unlockHint: 'Mixed cold, so the pot stays free',

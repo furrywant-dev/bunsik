@@ -4,7 +4,7 @@
 import { fillRound, text, circle, textWidth } from './draw.js';
 import { drawCharacter, makeLook, drawDish } from './character.js';
 import { ready, drawSprite } from './atlas.js';
-import { PROPS, UPGRADE_ART } from '../data/sprites.js';
+import { PROPS, UPGRADE_ART, SHOES_ART } from '../data/sprites.js';
 import { CUSTOMER_TYPES, TEMPERS } from '../data/customers.js';
 import { MENU } from '../data/menu.js';
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
@@ -238,6 +238,7 @@ const OFFER_ART = {
   staff: UPGRADE_ART.staff,
   staff_fire: UPGRADE_ART.staff,
   bonus: UPGRADE_ART.bonus,
+  shoes: SHOES_ART,
 };
 const ICON = 46;
 // A row is a fixed width and its text is translated, so the longest hint in
