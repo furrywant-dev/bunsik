@@ -7,7 +7,7 @@
 import {
   WORLD_W, WORLD_H, openTables, useLook, KIOSK, PAY_POINT, TAKEAWAY,
 } from './sim/layout.js';
-import { createKitchen, updateKitchen, tryPickup, tryDeposit, tryPutBack, tryDiscard } from './sim/kitchen.js';
+import { createKitchen, updateKitchen, tryPickup, tryDeposit, tryPutBack, tryDiscard, BESIDE } from './sim/kitchen.js';
 import { coaching, nextStep } from './sim/coach.js';
 import { createWallet } from './sim/economy.js';
 import {
@@ -223,7 +223,7 @@ function goalFor(x, y) {
   let bestD = 70;
   for (const st of game.kitchen.stations) {
     const d = Math.hypot(st.x - x, st.y - y);
-    if (d < bestD) { bestD = d; best = { x: st.x, y: line }; }
+    if (d < bestD) { bestD = d; best = { x: st.x - BESIDE, y: line }; }
   }
   for (const bin of game.kitchen.bins) {
     const d = Math.hypot(bin.x - x, bin.y - y);

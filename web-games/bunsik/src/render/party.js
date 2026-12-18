@@ -4,6 +4,8 @@
 
 import { drawCharacter, drawDish } from './character.js';
 import { bubble, meter, text, textWidth, circle } from './draw.js';
+import { ready, drawSprite } from './atlas.js';
+import { STATUS_ART } from '../data/sprites.js';
 import { TEMPERS } from '../data/customers.js';
 import { MENU } from '../data/menu.js';
 import { say, nameOf } from '../i18n.js';
@@ -70,6 +72,15 @@ export function drawMember(ctx, p, m) {
   });
 }
 
+// One of the four faces of waiting, drawn at the given point as its middle.
+// Falls back to nothing rather than to a shape: a sheet that has not loaded
+// yet is a blank moment, not a different game.
+function statusIcon(ctx, key, x, y, scale = 1) {
+  const art = STATUS_ART[key];
+  if (!art || !ready(art.sheet)) return false;
+  return drawSprite(ctx, art.sheet, art.frame, x, y, art.scale * scale, { anchor: 'center' });
+}
+
 // Bubbles, patience and payout. Drawn after everything else so furniture never
 // covers the one thing the player has to read.
 // What this party still wants, and how long they will go on wanting it.
@@ -120,6 +131,7 @@ function wantsBubble(ctx, p, hx, hy, alpha) {
   const t = p.patience / p.type.patience;
   meter(ctx, hx - w / 2 + 6, hy - 4, w - 12, 6, t,
     t > 0.5 ? '#2dbd8a' : t > 0.22 ? '#ffd166' : '#ef476f');
+  return w;
 }
 
 export function drawPartyOverlay(ctx, p) {
@@ -134,7 +146,15 @@ export function drawPartyOverlay(ctx, p) {
   // identical "..." said nothing about who to go to first; a row of faint
   // dishes says which of them you can already start cooking.
   if (p.state === 'awaiting_order') {
-    wantsBubble(ctx, p, hx, hy, 0.42);
+    const w = wantsBubble(ctx, p, hx, hy, 0.42);
+    // A bell pinned to the corner of the faded order: what they want is a
+    // hint, that somebody has to come and take it is the thing to act on. Two
+    // states that differed only by how see-through the dishes were is a
+    // difference nobody saw. The bell sat loose above the bubble first and
+    // read as its own floating thing; on the corner it belongs to the order.
+    // bubble() puts its box between hy-14 and hy-14-h, so a 46-tall one tops
+    // out at hy-60.
+    if (w) statusIcon(ctx, 'order', hx - w / 2 + 4, hy - 58);
   }
 
   if (p.state === 'at_kiosk') {
@@ -148,8 +168,7 @@ export function drawPartyOverlay(ctx, p) {
 
   if (p.state === 'billing') {
     bubble(ctx, hx, hy, 70, 48, '#fff6d9');
-    circle(ctx, hx, hy - 34, 11, '#ffd166');
-    circle(ctx, hx, hy - 34, 7.5, '#f2b749');
+    statusIcon(ctx, 'billing', hx, hy - 36);
     const t = p.billTimer / 22;
     meter(ctx, hx - 28, hy - 6, 56, 6, Math.max(0, Math.min(1, t)), '#e08b00');
   }
@@ -160,7 +179,7 @@ export function drawPartyOverlay(ctx, p) {
 
   if (p.state === 'eating') {
     bubble(ctx, hx, hy, 52, 42);
-    text(ctx, '♥', hx, hy - 30, { size: 22, color: '#ef476f', align: 'center', baseline: 'middle' });
+    statusIcon(ctx, 'eating', hx, hy - 35);
   }
 
   if (p.state === 'leaving' && p.angry) {

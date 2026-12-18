@@ -12,7 +12,7 @@ import { INGREDIENTS, MENU, SIGN_DISHES } from '../data/menu.js';
 import { FULL_SHOP, isOpen, stationOpen, cooking, cookTimeOf } from '../sim/kitchen.js';
 import { drawDish } from './character.js';
 import { ready, drawSprite, drawBackground } from './atlas.js';
-import { PROPS, FOOD, BINS, STATION_ART, BIN_ART, PROPS_SHEET } from '../data/sprites.js';
+import { PROPS, FOOD, BINS, STATION_ART, STATION_BUSY, BIN_ART, PROPS_SHEET } from '../data/sprites.js';
 import { say, nameOf } from '../i18n.js';
 
 // Draws a prop by name. Returns false if that drawing is not available, so
@@ -95,7 +95,14 @@ export function drawStation(ctx, st, d = FULL_SHOP) {
   const busyWith = cooking(st);
   const dish = busyWith ? MENU[busyWith] : null;
   groundShadow(ctx, st.x, st.y + 30, 42, 9);
-  if (!prop(ctx, STATION_ART[st.id], st.x, st.y + 30)) {
+  // A stove with something in it is drawn with that something in it. The cold
+  // stove and the working one are the same object at the same height, so the
+  // swap reads as the pan filling rather than as the furniture changing.
+  const working = busyWith && st.rate !== 0 && STATION_BUSY[st.id];
+  if (working && ready(working.sheet)
+    && drawSprite(ctx, working.sheet, working.frame, st.x, st.y + 30, working.scale)) {
+    // drawn
+  } else if (!prop(ctx, STATION_ART[st.id], st.x, st.y + 30)) {
     fillRound(ctx, st.x - 44, st.y - 28, 88, 60, 9, '#8e9aa3');
     fillRound(ctx, st.x - 38, st.y - 24, 76, 40, 6, dish ? dish.sauce : '#3f4750');
   }

@@ -128,6 +128,15 @@ export function needsTending(kitchen, d = FULL_SHOP) {
 // simply within arm's reach from there.
 export const BIN_REACH = 124;
 
+// A cook stands to one side of a stove, not on it.
+//
+// Standing dead centre put a person the same width as the pan directly in
+// front of the pan, so the one thing the player had walked over to look at was
+// behind their own apron. Far enough across to leave the food showing, close
+// enough to still be working it: the stove counts anyone within 84, and the
+// pass takes a plate from within 58.
+export const BESIDE = 38;
+
 export function tryPickup(kitchen, px, py, d = FULL_SHOP, radius = 58, skipBins = false) {
   // A plate that is ready comes before a handful of anything. Reaching the
   // counter from the floor put the bin behind a stove inside the same reach as

@@ -6,7 +6,7 @@
 // actually plays and what it costs.
 
 import { TOTAL_SEATS, BAR } from '../src/sim/layout.js';
-import { createKitchen, updateKitchen, tryDeposit, tryPickup, tryPutBack, tryDiscard, BIN_REACH, FULL_SHOP } from '../src/sim/kitchen.js';
+import { createKitchen, updateKitchen, tryDeposit, tryPickup, tryPutBack, tryDiscard, BIN_REACH, BESIDE, FULL_SHOP } from '../src/sim/kitchen.js';
 import { createWallet, satisfactionOf, dailyCostOf } from '../src/sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, tryTakeOrder, tryCollect,
@@ -1038,7 +1038,9 @@ function fullService(w, p) {
   check('holding the ingredient it points at the right stove', (() => {
     const step = nextStep(game);
     const st = kitchen.stations.find((x) => x.id === MENU[want].station);
-    return step.key === 'cook' && step.x === st.x;
+    // Beside the stove, not on it: a person the width of the pan standing dead
+    // centre is a person hiding the pan.
+    return step.key === 'cook' && step.x === st.x - BESIDE;
   })());
 
   const st = kitchen.stations.find((x) => x.id === MENU[want].station);

@@ -13,7 +13,7 @@
 
 import { MENU } from '../data/menu.js';
 import { needsOrderTaken, needsCollecting, nextWantedDish } from './customer.js';
-import { cooking } from './kitchen.js';
+import { cooking, BESIDE } from './kitchen.js';
 import { shopLook } from '../data/looks.js';
 
 export function coaching(game) {
@@ -61,7 +61,7 @@ export function nextStep(game) {
   if (carry && carry.kind === 'ingredient') {
     const dishId = game.kitchen.bins.find((b) => b.ingredient === carry.id)?.dish;
     const st = dishId && stationFor(game, dishId);
-    return st ? { key: 'cook', x: st.x, y: workLine(game) } : { key: 'cook' };
+    return st ? { key: 'cook', x: st.x - BESIDE, y: workLine(game) } : { key: 'cook' };
   }
 
   // Taking an order is the one thing you can do with your hands full, and it
@@ -77,7 +77,7 @@ export function nextStep(game) {
     // A stove with something ready on it that somebody is waiting for.
     for (const st of game.kitchen.stations) {
       if (st.output.some((o) => waitingFor(game, o.dish))) {
-        return { key: 'take', x: st.x, y: workLine(game) };
+        return { key: 'take', x: st.x - BESIDE, y: workLine(game) };
       }
     }
   }
@@ -86,7 +86,7 @@ export function nextStep(game) {
   // standing at one beats walking off to fetch the next thing.
   for (const st of game.kitchen.stations) {
     if (cooking(st) && st.tended === false) {
-      return { key: 'tend', x: st.x, y: workLine(game) };
+      return { key: 'tend', x: st.x - BESIDE, y: workLine(game) };
     }
   }
 

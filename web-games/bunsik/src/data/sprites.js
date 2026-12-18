@@ -18,6 +18,15 @@ export const FOOD2_SHEET = 'food2';
 export const PROPS_SHEET = 'props';
 export const STATION_SHEET = 'stations';
 export const BINS_SHEET = 'bins';
+// The stoves again, each with something actually cooking in it. A stove was
+// drawn the same whether it was cold or working, so the only thing saying a
+// pan was on was a bar and a wisp of steam. These are what is in it.
+export const COOKING_SHEET = 'cooking';
+export const TTEOK_SHEET = 'tteok';
+// Four faces for the four things a customer can be waiting for. Drawn rather
+// than built out of circles and letters, because a ring and a dot said the
+// same thing whichever of the four it meant.
+export const STATUS_SHEET = 'status';
 export const SEATED_SHEET = 'peopleSeated';
 
 // The same cast drawn again with a different face.
@@ -135,6 +144,9 @@ export const SHEET_FILES = {
   [SEATED_MOOD_SHEETS.meh]: 'sheet-people-seated-meh.webp',
   [SEATED_MOOD_SHEETS.cross]: 'sheet-people-seated-cross.webp',
   [STATION_SHEET]: 'sheet-stations.webp',
+  [COOKING_SHEET]: 'sheet-cooking.webp',
+  [TTEOK_SHEET]: 'sheet-tteok.webp',
+  [STATUS_SHEET]: 'sheet-status.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
   [MOOD_SHEETS.cross]: 'sheet-characters-cross.webp',
@@ -150,6 +162,10 @@ const REF = {
   food2: 357,
   props: 376,
   stations: 621,
+  // Measured off the sheets themselves, by the alpha channel, not by eye.
+  cooking: 417,
+  tteok: 303,
+  status: 513,
 };
 
 // How tall the tallest person stands in the shop, in world pixels.
@@ -379,6 +395,47 @@ export const STATION_ART = {
   pan: 'st_pan', prep: 'st_prep', pot: 'st_pot',
   steamer: 'st_steamer', fryer: 'st_fryer', fridge: 'st_fridge',
 };
+
+// The same six stoves with something in them.
+//
+// Every frame here was measured off the sheet's own alpha channel rather than
+// read off the picture by eye. A working stove takes up exactly as much of the
+// counter as the cold one it stands in for, because the two are swapped the
+// instant cooking starts and stops. Matched on width, not height: these are
+// drawn far wider for their height than the props they replace, and matching
+// heights made the griddle twice as wide as its own stretch of counter and
+// put the cook standing in the middle of the pan.
+const STOVE_BUSY = {
+  pan: { sheet: TTEOK_SHEET, frame: [1098, 264, 516, 261] },
+  pot: { sheet: COOKING_SHEET, frame: [19, 218, 432, 353] },
+  prep: { sheet: COOKING_SHEET, frame: [464, 258, 472, 310] },
+  steamer: { sheet: COOKING_SHEET, frame: [956, 154, 359, 417] },
+  fryer: { sheet: COOKING_SHEET, frame: [1345, 227, 416, 341] },
+  // The drinks fridge is not here on purpose. Nothing cooks in it — a bottle
+  // is out in under a second — and the drawing of it is a squat cabinet where
+  // the one already in the shop is a tall one, so swapping them would be a
+  // piece of furniture changing shape for no reason anybody could read.
+};
+
+export const STATION_BUSY = {};
+for (const [id, art] of Object.entries(STOVE_BUSY)) {
+  const idle = PROPS[STATION_ART[id]];
+  STATION_BUSY[id] = { ...art, scale: (idle.frame[2] * idle.scale) / art.frame[2] };
+}
+
+// What a customer is waiting for, as a picture. The bubble used to say it in
+// circles and punctuation, which told somebody who already knew the game what
+// they already knew.
+export const STATUS_HEIGHT = 30;
+export const STATUS_ART = {
+  order: { sheet: STATUS_SHEET, frame: [79, 173, 437, 431] },
+  waiting: { sheet: STATUS_SHEET, frame: [637, 151, 351, 472] },
+  eating: { sheet: STATUS_SHEET, frame: [1119, 119, 424, 513] },
+  billing: { sheet: STATUS_SHEET, frame: [1649, 178, 428, 425] },
+};
+for (const art of Object.values(STATUS_ART)) {
+  art.scale = STATUS_HEIGHT / REF.status;
+}
 
 // The eleven bins that came on a sheet of their own, in the order the slicer
 // read them off it: four, four, then three.
