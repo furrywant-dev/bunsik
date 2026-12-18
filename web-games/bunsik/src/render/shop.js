@@ -12,13 +12,14 @@ import { INGREDIENTS, MENU } from '../data/menu.js';
 import { FULL_SHOP, isOpen, stationOpen, cooking, cookTimeOf } from '../sim/kitchen.js';
 import { drawDish } from './character.js';
 import { ready, drawSprite, drawBackground } from './atlas.js';
-import { PROPS, STATION_ART, PROPS_SHEET } from '../data/sprites.js';
+import { PROPS, FOOD, STATION_ART, BIN_ART, PROPS_SHEET } from '../data/sprites.js';
 import { say } from '../i18n.js';
 
 // Draws a prop by name. Returns false if that drawing is not available, so
-// the caller can fall back to shapes.
+// the caller can fall back to shapes. Ingredient bins are looked up too: they
+// were drawn onto the food sheets, beside the food they hold.
 function prop(ctx, key, x, y, scale = 1, opts = {}) {
-  const art = PROPS[key];
+  const art = PROPS[key] || FOOD[key];
   if (!art || !ready(art.sheet)) return false;
   return drawSprite(ctx, art.sheet, art.frame, x, y, art.scale * scale, opts);
 }
@@ -65,13 +66,17 @@ export function drawKitchen(ctx, kitchen, d = FULL_SHOP) {
 
   for (const bin of kitchen.bins) {
     const ing = INGREDIENTS[bin.ingredient];
-    if (!isOpen(d, bin.dish)) { drawShuttered(ctx, bin.x, bin.y, 68); continue; }
-    groundShadow(ctx, bin.x, bin.y + 30, 34, 8);
-    fillRound(ctx, bin.x - 32, bin.y - 26, 64, 54, 8, ing.bin);
+    // Where the bin meets the worktop, measured off the background: any lower
+    // and it hangs over the front edge of the counter.
+    const base = bin.y + 5;
+    if (!isOpen(d, bin.dish)) { drawShuttered(ctx, bin.x, base - 30, 68); continue; }
+    groundShadow(ctx, bin.x, base, 30, 7);
+    if (prop(ctx, BIN_ART[bin.ingredient], bin.x, base)) continue;
+    fillRound(ctx, bin.x - 32, base - 54, 64, 54, 8, ing.bin);
     for (let i = 0; i < 4; i++) {
-      fillRound(ctx, bin.x - 22 + i * 12, bin.y - 20, 8, 26, 4, ing.color);
+      fillRound(ctx, bin.x - 22 + i * 12, base - 48, 8, 26, 4, ing.color);
     }
-    fillRound(ctx, bin.x - 34, bin.y - 32, 68, 12, 6, '#9aa6ae');
+    fillRound(ctx, bin.x - 34, base - 60, 68, 12, 6, '#9aa6ae');
   }
 
   for (const st of kitchen.stations) {

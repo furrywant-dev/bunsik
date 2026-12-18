@@ -142,6 +142,9 @@ export const CHARACTER_HEIGHT = 86;
 export const FOOD_HEIGHT = 52;
 // How wide a station unit sits on the counter.
 export const STATION_HEIGHT = 104;
+// How tall an ingredient bin stands behind the counter. Bigger than a served
+// plate, because the bins are what the player aims at all day.
+export const BIN_HEIGHT = 64;
 
 export const PEOPLE = {
   owner: { sheet: CHARACTER_SHEET, frame: [77, 9, 170, 299], scale: CHARACTER_HEIGHT / REF.characters },
@@ -185,8 +188,8 @@ export const FOOD = {
   twigim: { sheet: FOOD_SHEET, frame: [944, 67, 289, 243], scale: FOOD_HEIGHT / REF.food },
   rice_cake: { sheet: FOOD_SHEET, frame: [25, 412, 262, 193], scale: FOOD_HEIGHT / REF.food },
   kimbap_roll: { sheet: FOOD_SHEET, frame: [337, 397, 265, 215], scale: FOOD_HEIGHT / REF.food },
-  bin_rice_cake: { sheet: FOOD_SHEET, frame: [632, 390, 286, 229], scale: FOOD_HEIGHT / REF.food },
-  bin_kimbap: { sheet: FOOD_SHEET, frame: [948, 387, 285, 232], scale: FOOD_HEIGHT / REF.food },
+  bin_rice_cake: { sheet: FOOD_SHEET, frame: [632, 390, 286, 229], scale: BIN_HEIGHT / REF.food },
+  bin_kimbap: { sheet: FOOD_SHEET, frame: [948, 387, 285, 232], scale: BIN_HEIGHT / REF.food },
   plate: { sheet: FOOD_SHEET, frame: [21, 719, 280, 166], scale: FOOD_HEIGHT / REF.food },
   plate_stack: { sheet: FOOD_SHEET, frame: [333, 708, 270, 190], scale: FOOD_HEIGHT / REF.food },
   bag: { sheet: FOOD_SHEET, frame: [656, 656, 241, 270], scale: FOOD_HEIGHT / REF.food },
@@ -232,6 +235,14 @@ export const PROPS = {
 export const STATION_ART = {
   pan: 'st_pan', prep: 'st_prep', pot: 'st_pot',
   steamer: 'st_steamer', fryer: 'st_fryer', fridge: 'st_fridge',
+};
+
+// Which drawing each ingredient bin uses. The bins stand in a row 56 world
+// pixels apart, so a drawing wider than that would bury its neighbour.
+// Ingredients missing here are drawn as shapes until their art arrives.
+export const BIN_ART = {
+  rice_cake: 'bin_rice_cake',
+  kimbap_roll: 'bin_kimbap',
 };
 
 // The six people you can be, in the order the chooser shows them.

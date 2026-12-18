@@ -591,3 +591,54 @@ Wide landscape image. No text, no UI, no frames, no borders, no watermark.
 ```
 
 받으시면 `bg-shop.png` 로 덮어써 주세요. 제가 스툴 좌표를 다시 재서 `src/data/looks.js` 의 `steel.bar` 를 맞춥니다.
+
+---
+
+## 프롬프트 13 — 재료통 11종 시트
+
+조리대 바로 뒤에 놓이는 재료통입니다. 떡과 김밥 두 개는 이미 `sheet-food.webp` 안에 있고, 나머지 11개가 아직 색칠한 네모로 그려집니다.
+
+**`sheet-food.webp` 를 반드시 첨부**하세요. 그 안의 떡 재료통·김밥 재료통이 맞춰야 할 본보기입니다 — 뚜껑 덮인 투명 플라스틱 통에 재료가 담긴 모습, 위에서 살짝 내려다본 각도.
+
+```
+Here is the art style to match (attached). Two of the containers on that sheet
+are the exact reference: a clear plastic storage tub with a lid, drawn from a
+three-quarter view slightly above, thick dark outline, the ingredient visible
+through the clear walls. Match them exactly — same tub, same lid, same
+outline weight, same colours and cel shading, same angle, same scale.
+
+A single 1024x1024 sprite sheet on a fully transparent background.
+
+Eleven identical clear plastic tubs, each holding a different ingredient.
+Rows 1 and 2 hold four tubs each, row 3 holds three tubs placed under the
+first three of the row above. Every tub is centred in its own cell, all at
+one consistent size, with equal margins. Draw only the eleven tubs.
+Absolutely no text, no letters, no numbers, no labels, no logos,
+no background, no shadows on the ground.
+
+Row 1
+1. Blocks of dried instant ramen noodles, pale wavy noodle bricks stacked
+   flat, four or five of them.
+2. Raw white pleated dumplings packed in neat rows.
+3. A dark coiled Korean blood sausage, thick glossy rings filling the tub.
+4. Chopped red cabbage kimchi, wet and glossy, deep red-orange.
+
+Row 2
+5. Prepared vegetable toppings for bibimbap, laid in separate coloured
+   strips: orange carrot, green spinach, pale bean sprouts, brown mushroom.
+6. Raw breaded pork cutlets stacked flat, pale golden crumb coating.
+7. Whole white eggs resting on a bed of cooked white rice.
+8. Raw sliced pork belly, pink meat with white fat layers, laid in rows.
+
+Row 3
+9.  Army-stew ingredients together: sliced pink sausage, cubed luncheon meat
+    and a folded slice of yellow processed cheese.
+10. Chilled glass bottles of cola standing upright, dark liquid, the label
+    area left completely blank and plain.
+11. Chilled glass bottles of clear lemon-lime soda standing upright, pale
+    liquid, the label area left completely blank and plain.
+```
+
+받으시면 `sheet-bins.png` 로 `assets/` 에 넣어주세요. 배경이 **투명**이어야 합니다 — 흰 배경이면 통마다 흰 네모가 따라붙습니다.
+
+넣은 뒤 제가 하는 일: `python tools/slice-sheet.py assets/sheet-bins.webp 4` 로 통 11개의 위치를 재서 `src/data/sprites.js` 의 `BIN_ART` 에 연결합니다. 좌표는 눈대중으로 찍지 않습니다.
