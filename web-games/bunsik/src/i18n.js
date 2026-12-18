@@ -62,7 +62,9 @@ const STRINGS = {
     'party.covered': 'covered',
     'party.unpaid': 'left unpaid',
 
-    'start.title': 'TTEOKBOKKI TYCOON',
+    'start.slogan': 'BRING ’EM ALL ON!',
+    'start.title': 'DINER MASTER',
+    'start.sub': '— BUNSIK —',
     'start.language': 'LANGUAGE',
     'start.owner': 'WHO ARE YOU',
     'start.size': 'WHAT YOU SIGNED FOR',
@@ -141,7 +143,9 @@ const STRINGS = {
     'party.covered': '대신 내줌',
     'party.unpaid': '안 내고 감',
 
-    'start.title': '떡볶이 타이쿤',
+    'start.slogan': '다 쳐내줄게!',
+    'start.title': '식당마스터',
+    'start.sub': '— 분식 —',
     'start.language': '언어',
     'start.owner': '당신은 누구인가',
     'start.size': '어떤 가게를 얻었나',

@@ -11,7 +11,7 @@
 // every morning, and the two numbers move while you choose, so the trade is
 // visible before anything is committed.
 
-import { fillRound, text } from './draw.js';
+import { fillRound, text, textWidth } from './draw.js';
 import { drawCharacter, makeLook } from './character.js';
 import { drawBackground } from './atlas.js';
 import { OWNER_CHOICES } from '../data/sprites.js';
@@ -181,6 +181,30 @@ function chosenRing(ctx, r) {
   ctx.restore();
 }
 
+// The name is three parts of one line: a slogan, the shop's name, and which
+// shop this one is. The slogan and the series both sit small beside the name
+// rather than above and below it, because the screen below is full and the
+// band left for the name is barely taller than the name itself.
+const TITLE_BIG = 38;
+const TITLE_SMALL = 19;
+const TITLE_GAP = 13;
+
+function drawTitle(ctx) {
+  const slogan = say('start.slogan');
+  const name = say('start.title');
+  const sub = say('start.sub');
+  const wSlogan = textWidth(ctx, slogan, TITLE_SMALL, 800);
+  const wName = textWidth(ctx, name, TITLE_BIG, 800);
+  const wSub = textWidth(ctx, sub, TITLE_SMALL, 800);
+  const total = wSlogan + wName + wSub + TITLE_GAP * 2;
+  let x = WORLD_W / 2 - total / 2;
+  text(ctx, slogan, x, 74, { size: TITLE_SMALL, color: MUTED, weight: 800 });
+  x += wSlogan + TITLE_GAP;
+  text(ctx, name, x, 78, { size: TITLE_BIG, color: ACCENT, weight: 800 });
+  x += wName + TITLE_GAP;
+  text(ctx, sub, x, 74, { size: TITLE_SMALL, color: MUTED, weight: 800 });
+}
+
 export function drawStart(ctx, choice, time) {
   if (!drawBackground(ctx, WORLD_W, WORLD_H, choice.look)) {
     ctx.fillStyle = '#efe6d8';
@@ -189,9 +213,7 @@ export function drawStart(ctx, choice, time) {
   ctx.fillStyle = 'rgba(253,246,234,.88)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-  text(ctx, say('start.title'), WORLD_W / 2, 78, {
-    size: 38, color: ACCENT, align: 'center', weight: 800,
-  });
+  drawTitle(ctx);
 
   drawLangs(ctx, choice.lang);
   drawLooks(ctx, choice.look);

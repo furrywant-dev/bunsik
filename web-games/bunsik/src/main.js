@@ -1,4 +1,4 @@
-// Tteokbokki Tycoon - core loop.
+// Diner Master - core loop.
 //
 // Fixed timestep so the simulation runs identically at 60, 144 or 165 Hz.
 // The world is a fixed 1280x720 and is letterboxed into whatever space the
