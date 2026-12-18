@@ -814,6 +814,13 @@ initInput(canvas, toWorld, unlockAudio);
 // does not need. Nothing in the game reads either.
 window.bunsikAudioState = audioState;
 window.bunsikAudioMuted = audioSilenced;
+// The preview video is recorded by a script that plays the shop through a real
+// pointer, and to play well it has to see who is waiting for what. Behind
+// ?dev, so the shop a player is served has no handle on its own state: the
+// money and the day are one assignment away for anyone who finds it.
+if (new URLSearchParams(location.search).has('dev')) {
+  window.bunsikDev = () => game;
+}
 // A tab in the background, or a portal advert over the top of the game, is a
 // room somebody has left.
 document.addEventListener('visibilitychange', () => {
