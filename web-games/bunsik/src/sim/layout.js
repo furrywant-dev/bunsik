@@ -15,6 +15,9 @@ export const WORLD_H = 720;
 // fixed, the takeaway hatch would be behind the counter in the small shop and
 // adrift in the middle of the floor in the large one.
 const REF_WORK_LINE = 355;
+// A floor this deep has room for two rows of tables. The twenty-pyeong room
+// has 365 pixels of it and the thirty 456, so only the thirty qualifies.
+const DEEP_FLOOR = 420;
 function onFloor(y, room) {
   const r = (WORLD_H - room.workLine) / (WORLD_H - REF_WORK_LINE);
   return Math.round(WORLD_H - (WORLD_H - y) * r);
@@ -133,19 +136,35 @@ export function useLook(lookId, sizeId) {
 
   BAR.seats = room.bar.map((s) => ({ ...s }));
 
-  // The wall bar takes the left edge, so the tables start clear of it.
-  const tableY = onFloor(505, room);
+  // The wall bar takes the left edge, so the tables start clear of it, and the
+  // door, the hatch and the kiosk take the right, so they stop short of it.
+  //
+  // A thirty-pyeong room has nearly twice the floor of a twenty, and four
+  // tables strung across it in one line left the whole front of the shop
+  // empty while the waiting was all done in one lane. With that much depth
+  // they stand two by two instead, which is how the room would actually be
+  // laid out and which puts a gangway between the kitchen and the near pair.
+  const depth = WORLD_H - room.workLine;
+  const rowY = (f) => Math.round(room.workLine + depth * f);
+  const spots = depth >= DEEP_FLOOR
+    ? [[400, 0.30], [780, 0.30], [400, 0.64], [780, 0.64]]
+    : [[330, 0.41], [540, 0.41], [750, 0.41], [960, 0.41]];
   TABLES.length = 0;
-  [330, 540, 750, 960].forEach((x, i) => TABLES.push({
-    id: i,
-    x,
-    y: tableY,
-    seats: [
-      { x: x - 54, y: tableY - 26 },
-      { x: x + 54, y: tableY - 26 },
-      { x,         y: tableY + 58 },
-    ],
-  }));
+  spots.forEach(([x, f], i) => {
+    const tableY = rowY(f);
+    TABLES.push({
+      id: i,
+      x,
+      y: tableY,
+      // Pushed out from the table with the furniture: three stools tucked
+      // 54 pixels from the middle of a table now 99 wide sat half under it.
+      seats: [
+        { x: x - 72, y: tableY - 30 },
+        { x: x + 72, y: tableY - 30 },
+        { x,         y: tableY + 72 },
+      ],
+    });
+  });
   TABLES_BY_DOOR = [...TABLES].sort(
     (a, b) => Math.hypot(a.x - ENTRANCE.x, a.y - ENTRANCE.y)
             - Math.hypot(b.x - ENTRANCE.x, b.y - ENTRANCE.y),

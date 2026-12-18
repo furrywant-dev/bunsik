@@ -72,7 +72,24 @@ export function drawFloor(ctx, room) {
   fillRound(ctx, ENTRANCE.x - 70, ENTRANCE.y - 34, 150, 70, 10, 'rgba(192,68,47,.18)');
 }
 
-export function drawKitchen(ctx, kitchen, d = FULL_SHOP) {
+// A ring drawn round something the shop has only just gained, so the one new
+// thing on a counter of sixteen tubs is the thing the eye lands on.
+function spotlight(ctx, x, y, w, h, t) {
+  const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,209,102,${0.55 + pulse * 0.4})`;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x - w / 2, y - h, w, h);
+  ctx.restore();
+}
+
+// What the shop gained last night: its dish, and for how long the rings stay
+// up. Nothing is drawn for it once the player has used it.
+function isNew(focus, dish) {
+  return !!focus && focus.dish === dish;
+}
+
+export function drawKitchen(ctx, kitchen, d = FULL_SHOP, focus = null, t = 0) {
   // The counter is painted into the shop once the background is up.
   if (!ready(PROPS_SHEET)) {
     fillRound(ctx, 200, 230, 950, 86, 14, '#b9c2c9');
@@ -84,7 +101,10 @@ export function drawKitchen(ctx, kitchen, d = FULL_SHOP) {
     // Where the bin meets the worktop, measured off the background: any lower
     // and it hangs over the front edge of the counter.
     const base = bin.y + 5;
-    if (!isOpen(d, bin.dish)) { drawShuttered(ctx, bin.x, base - 30, 68); continue; }
+    // A tub the shop has not bought is not drawn at all. A row of dashed grey
+    // boxes across the counter is the first thing a new player sees, and it
+    // pulls the eye away from the four tubs that actually hold anything.
+    if (!isOpen(d, bin.dish)) continue;
     groundShadow(ctx, bin.x, base, 30, 7);
     if (prop(ctx, BIN_ART[bin.ingredient], bin.x, base)) continue;
     fillRound(ctx, bin.x - 26, base - 50, 52, 50, 8, ing.bin);
@@ -94,15 +114,23 @@ export function drawKitchen(ctx, kitchen, d = FULL_SHOP) {
     fillRound(ctx, bin.x - 28, base - 56, 56, 11, 6, '#9aa6ae');
   }
 
-  for (const st of kitchen.stations) {
-    if (!stationOpen(d, st.id)) drawShuttered(ctx, st.x, st.y, 92);
+  // The rings and their labels go over every tub, so a neighbour drawn after
+  // the new one cannot cover them.
+  if (focus) {
+    for (const bin of kitchen.bins) {
+      if (!isOpen(d, bin.dish) || !isNew(focus, bin.dish)) continue;
+      spotlight(ctx, bin.x, bin.y + 5, 62, 60, t);
+      text(ctx, say('shop.newBin'), bin.x, bin.y - 60, {
+        size: 12, color: '#8c5a12', stroke: '#fff6e2', align: 'center', weight: 800,
+      });
+    }
   }
 }
 
 // One cooking station, drawn in its place among the people rather than behind
 // all of them. Standing at a stove used to put the cook on top of it, as if
 // they had climbed up, and nothing on screen said they had reached it.
-export function drawStation(ctx, st, d = FULL_SHOP) {
+export function drawStation(ctx, st, d = FULL_SHOP, focus = null, t = 0) {
   if (!stationOpen(d, st.id)) return;
   const busyWith = cooking(st);
   const dish = busyWith ? MENU[busyWith] : null;
@@ -150,12 +178,31 @@ export function drawStation(ctx, st, d = FULL_SHOP) {
     text(ctx, `+${st.queue.length - 1}`, st.x + 34, st.y - 30, { size: 15, color: '#fff', stroke: '#2b2b33', align: 'center' });
   }
 
-  // finished plates waiting on the pass
-  st.output.forEach((o, i) => {
-    drawDish(ctx, st.x - 26 + i * 26, st.y + 44, MENU[o.dish], 0.95);
-  });
+  // Finished plates, on a shelf across the front of the cart. They used to be
+  // drawn below its feet, at the cook's own ankle height, where a plate of
+  // tteokbokki read as something painted on the floor rather than as the thing
+  // you came to collect.
+  if (st.output.length) {
+    const w = 30 + st.output.length * 26;
+    fillRound(ctx, st.x - w / 2, st.y + 14, w, 9, 4, '#b7c0c7');
+    fillRound(ctx, st.x - w / 2, st.y + 14, w, 4, 2, '#dde4e9');
+    st.output.forEach((o, i) => {
+      const x = st.x - (st.output.length - 1) * 13 + i * 26;
+      drawDish(ctx, x, st.y + 4, MENU[o.dish], 0.95);
+    });
+  }
   if (st.output.length >= d.outputCap) {
     text(ctx, say('shop.full'), st.x, st.y - 36, { size: 14, color: '#ffd166', stroke: '#2b2b33', align: 'center' });
+  }
+
+  // Newly installed, and the dish it was bought for. A tub on the counter and
+  // a fridge on the floor arriving on the same morning is two new things and
+  // no order to do them in, so each says what it is for.
+  if (focus && focus.station === st.id) {
+    spotlight(ctx, st.x, st.y + 32, 86, 64, t);
+    text(ctx, say('shop.newStation'), st.x, st.y - 40, {
+      size: 12, color: '#8c5a12', stroke: '#fff6e2', align: 'center', weight: 800,
+    });
   }
 }
 
@@ -196,7 +243,7 @@ export function drawStationHeat(ctx, st, d = FULL_SHOP) {
 }
 
 export function drawTakeaway(ctx, d = FULL_SHOP) {
-  if (!d.takeaway) { drawShuttered(ctx, TAKEAWAY.x, TAKEAWAY.y, 108); return; }
+  if (!d.takeaway) return;
   groundShadow(ctx, TAKEAWAY.x, TAKEAWAY.y + 32, 48, 10);
   if (!prop(ctx, 'st_takeaway', TAKEAWAY.x, TAKEAWAY.y + 32)) {
     fillRound(ctx, TAKEAWAY.x - 52, TAKEAWAY.y - 30, 104, 64, 10, '#a8b4bd');
@@ -205,17 +252,6 @@ export function drawTakeaway(ctx, d = FULL_SHOP) {
   text(ctx, say('shop.takeaway'), TAKEAWAY.x, TAKEAWAY.y + 50, {
     size: 13, color: '#6b5a4a', align: 'center', weight: 700,
   });
-}
-
-// Equipment the shop has not bought yet: present, but shuttered.
-function drawShuttered(ctx, x, y, w) {
-  fillRound(ctx, x - w / 2, y - 28, w, 58, 9, 'rgba(120,112,100,.3)');
-  ctx.save();
-  ctx.strokeStyle = 'rgba(90,84,74,.45)';
-  ctx.lineWidth = 4;
-  ctx.setLineDash([9, 7]);
-  ctx.strokeRect(x - w / 2, y - 28, w, 58);
-  ctx.restore();
 }
 
 // Stools sit under everyone, so they are drawn before the depth-sorted pass.
@@ -230,19 +266,33 @@ export function drawStools(ctx, d = FULL_SHOP) {
   }
 }
 
+// The stools at the tables, drawn to match the ones painted along the wall
+// bar. They used to be set to 0.44, which put a 21-pixel seat in the same room
+// as a 47-pixel one, and a shop where the furniture at the tables is half the
+// size of the furniture at the wall reads as two shops photographed together.
+// Measured off the sheets: the seat of this drawing is 300 of its 346 pixels
+// wide, so this scale lands it at about 32 world pixels. Not the wall's 47 —
+// at that size the stool stands taller than the table it is pulled up to —
+// but near enough that the two read as furniture from the same shop.
+const STOOL_SCALE = 0.70;
+
 function drawStool(ctx, x, y) {
-  groundShadow(ctx, x, y + 4, 16, 5);
-  if (prop(ctx, lookProp('stool'), x, y + 4, 0.44)) return;
+  groundShadow(ctx, x, y + 4, 22, 7);
+  if (prop(ctx, lookProp('stool'), x, y + 4, STOOL_SCALE)) return;
   circle(ctx, x, y - 6, 15, '#c0442f');
   circle(ctx, x, y - 9, 15, '#d8543d');
 }
 
 // Table tops join the depth sort so people behind a table are partly hidden by
 // it and people in front of it are drawn over it.
+// The table grew with its stools: a four-seat table has to look like one next
+// to three of them, and at 0.92 it was the size of a side table.
+const TABLE_SCALE = 1.3;
+
 export function drawTableTop(ctx, t) {
-  if (prop(ctx, lookProp('table'), t.x, t.y + 34, 0.92)) return;
-  fillRound(ctx, t.x - 58, t.y - 30, 116, 62, 10, '#d9a05b');
-  fillRound(ctx, t.x - 58, t.y - 30, 116, 12, 6, '#e8b672');
+  if (prop(ctx, lookProp('table'), t.x, t.y + 34, TABLE_SCALE)) return;
+  fillRound(ctx, t.x - 72, t.y - 36, 144, 74, 10, '#d9a05b');
+  fillRound(ctx, t.x - 72, t.y - 36, 144, 14, 7, '#e8b672');
 }
 
 // The menu board painted on the wood room's wall.

@@ -64,7 +64,7 @@ export function hitUpgrade(x, y, offers) {
 }
 
 export function drawSettlement(ctx, record, offers, wallet, t, crew,
-                               adState = null, bought = null) {
+                               adState = null, bought = null, fixed = 0) {
   ctx.save();
   ctx.fillStyle = 'rgba(14,11,10,.72)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -80,7 +80,7 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
   drawCounts(ctx, record);
   if (crew && crew.staff > 0) drawCrew(ctx, crew);
   drawFaces(ctx, record);
-  drawUpgrades(ctx, offers, wallet);
+  drawUpgrades(ctx, offers, wallet, fixed);
   if (bought) drawBought(ctx, bought);
 
   drawButton(ctx, NEXT_BUTTON, say('settle.openTomorrow'), 0);
@@ -148,12 +148,12 @@ function drawBooks(ctx, record) {
 
   const net = record.net;
   const netColor = net > 0 ? '#1f6f52' : net < 0 ? '#c22a3f' : '#2b2b33';
-  circle(ctx, PX + 56, PY + 176, 15, net < 0 ? '#e8b4b4' : '#ffd166');
-  circle(ctx, PX + 56, PY + 176, 10, net < 0 ? '#d79595' : '#f2b749');
-  text(ctx, (net < 0 ? '-' : '') + Math.abs(net).toLocaleString(), PX + 82, PY + 188, {
+  circle(ctx, PX + 56, PY + 170, 15, net < 0 ? '#e8b4b4' : '#ffd166');
+  circle(ctx, PX + 56, PY + 170, 10, net < 0 ? '#d79595' : '#f2b749');
+  text(ctx, (net < 0 ? '-' : '') + Math.abs(net).toLocaleString(), PX + 82, PY + 182, {
     size: 38, color: netColor, weight: 800,
   });
-  text(ctx, say(net < 0 ? 'settle.lost' : 'settle.kept'), right, PY + 188, {
+  text(ctx, say(net < 0 ? 'settle.lost' : 'settle.kept'), right, PY + 182, {
     size: 14, color: '#8a8070', align: 'right', weight: 600,
   });
 }
@@ -166,10 +166,12 @@ function drawCrew(ctx, crew) {
   const flagging = crew.morale < MORALE.willTend;
   const word = say(keen ? 'crew.keen' : flagging ? 'crew.flagging' : 'crew.fine');
   const color = keen ? '#1f6f52' : flagging ? '#c22a3f' : '#8a8070';
-  text(ctx, say('crew.count', { n: crew.staff }), PX + 40, PY + 196, {
+  // Under the day's profit, not across it: the profit is set in 38 and a line
+  // eight pixels below its baseline sat inside it.
+  text(ctx, say('crew.count', { n: crew.staff }), PX + 40, PY + 205, {
     size: 13, color: '#8a8070', weight: 600,
   });
-  text(ctx, word, PX + 462, PY + 196, {
+  text(ctx, word, PX + 462, PY + 205, {
     size: 14, color, align: 'right', weight: 800,
   });
 }
@@ -282,7 +284,7 @@ function drawBought(ctx, bought) {
   });
 }
 
-function drawUpgrades(ctx, offers, wallet) {
+function drawUpgrades(ctx, offers, wallet, fixed = 0) {
   text(ctx, say('settle.runShop'), COL_R, PY + 92, { size: 14, color: '#8a8070', weight: 800 });
   circle(ctx, COL_R + ROW_W - 84, PY + 86, 11, '#ffd166');
   text(ctx, wallet.money.toLocaleString(), COL_R + ROW_W - 68, PY + 93, {
@@ -317,31 +319,45 @@ function drawUpgrades(ctx, offers, wallet) {
     ctx.restore();
 
     const title = afford ? (o.refund ? '#8d4a63' : '#1f6f52') : '#8a8070';
-    text(ctx, nameOf(o), r.x + 66, r.y + 25, {
-      size: fit(ctx, nameOf(o), 15, r.w - 66 - 98, 800), color: title, weight: 800,
-    });
-    text(ctx, hintOf(o), r.x + 66, r.y + 45, {
-      size: fit(ctx, hintOf(o), 12, r.w - 66 - 60, 600), color: '#9a9080', weight: 600,
-    });
-
+    const name = nameOf(o);
+    const nameSize = fit(ctx, name, 15, r.w - 66 - 130, 800);
+    text(ctx, name, r.x + 66, r.y + 25, { size: nameSize, color: title, weight: 800 });
+    // How many of this one the shop already has, read as part of its name
+    // rather than parked in a corner the price and the daily bill both want.
     if (o.max > 1) {
-      text(ctx, `${o.level}/${o.max}`, r.x + r.w - 14, r.y + 45, {
-        size: 11, color: '#b5ab99', align: 'right', weight: 700,
-      });
+      text(ctx, `${o.level}/${o.max}`,
+        r.x + 66 + textWidth(ctx, name, nameSize, 800) + 8, r.y + 25, {
+          size: 11, color: '#b5ab99', weight: 700,
+        });
     }
+    // The right-hand column holds the price, what is left after it, and what
+    // tomorrow costs. The hint stops short of all three.
+    text(ctx, hintOf(o), r.x + 66, r.y + 45, {
+      size: fit(ctx, hintOf(o), 12, r.w - 66 - 104, 600), color: '#9a9080', weight: 600,
+    });
 
     if (!free) {
       circle(ctx, r.x + r.w - 88, r.y + 21, 8, afford ? '#ffd166' : '#ded5c4');
-      text(ctx, o.price.toLocaleString(), r.x + r.w - 14, r.y + 27, {
+      text(ctx, o.price.toLocaleString(), r.x + r.w - 14, r.y + 25, {
         size: 16, color: afford ? '#2b2b33' : '#b5ab99', align: 'right', weight: 800,
       });
+      // What is left in the till if this is taken. The price alone leaves the
+      // player doing the subtraction on the one screen where the whole point
+      // is deciding what the money can stand.
+      if (afford) {
+        text(ctx, `→ ${(wallet.money - o.price).toLocaleString()}`, r.x + r.w - 14, r.y + 40, {
+          size: 11, color: '#8a8070', align: 'right', weight: 700,
+        });
+      }
     }
 
-    // What this choice costs every day from now on.
+    // What this choice costs every day from now on, said as tomorrow's bill
+    // rather than as a change to a number nobody has in front of them.
     if (o.daily) {
-      const sign = o.daily > 0 ? '+' : '';
-      text(ctx, `${sign}${o.daily.toLocaleString()}${say('settle.perDay')}`, r.x + r.w - 14, free ? r.y + 27 : r.y + 45, {
-        size: 12, color: o.daily > 0 ? '#c2593f' : '#1f6f52', align: 'right', weight: 700,
+      const line = say('settle.tomorrow', { n: (fixed + o.daily).toLocaleString() });
+      text(ctx, line, r.x + r.w - 14, free ? r.y + 27 : r.y + 54, {
+        size: fit(ctx, line, 11, r.w - 150, 700),
+        color: o.daily > 0 ? '#c2593f' : '#1f6f52', align: 'right', weight: 700,
       });
     }
   });

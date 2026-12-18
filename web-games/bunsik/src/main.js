@@ -9,7 +9,7 @@ import {
 } from './sim/layout.js';
 import { createKitchen, updateKitchen, tryPickup, tryDeposit, tryPutBack, tryDiscard, BESIDE } from './sim/kitchen.js';
 import { coaching, nextStep } from './sim/coach.js';
-import { createWallet } from './sim/economy.js';
+import { createWallet, dailyCostOf } from './sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, anyoneWants,
   needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect,
@@ -141,6 +141,8 @@ const game = {
   savedRecord: null,
   // The last thing bought on the settlement screen, shown there until morning.
   bought: null,
+  // What to point at in the shop on the morning after a purchase.
+  focus: null,
   spawnTimer: 2,
   pending: [],
   actionCooldown: 0,
@@ -171,6 +173,20 @@ const game = {
 // cover a double tap, short enough that nobody deliberately buying two things
 // in a row notices the wait.
 const BUY_LOCK = 0.4;
+
+// What to ring in the shop: the new tub until it has been picked up, then the
+// machine it goes into. One at a time, in the order the hands do it, because
+// two rings on the same morning is the problem they were meant to solve.
+function shopFocus() {
+  const f = game.focus;
+  if (!f) return null;
+  if (!MENU[f.dish] || game.day.number > f.day) { game.focus = null; return null; }
+  // Bought at last night's books: the shop it belongs to opens in the morning.
+  if (game.day.number < f.day) return null;
+  const c = game.player.carry;
+  const holding = c && c.kind === 'ingredient' && c.id === MENU[f.dish].ingredient;
+  return holding ? { station: f.station } : { dish: f.dish };
+}
 
 // The small shop, run by hand, nobody hired: the shape the game teaches in.
 function quickStart() {
@@ -642,6 +658,12 @@ function update(dt) {
         if (buy(game.progress, id, game.wallet)) {
           cue('upgrade');
           game.bought = { name: nameOf(offer), price: offer.price, at: game.elapsed };
+          // A dish bought at the books arrives in the shop tomorrow as a tub
+          // on the counter and, often, a machine on the floor. Both are new,
+          // and nothing says which to touch first.
+          game.focus = MENU[id]
+            ? { dish: id, station: MENU[id].station, day: game.day.number + 1 }
+            : null;
           refreshShop();
           saveGame(game, game.store);
         }
@@ -881,7 +903,9 @@ function render() {
     const step = nextStep(game);
     if (step.x !== undefined) coachRing(ctx, step.x, step.y, game.elapsed);
   }
-  drawKitchen(ctx, game.kitchen, game.derived);
+  const focus = shopFocus();
+  drawKitchen(ctx, game.kitchen, game.derived, focus && focus.dish ? focus : null,
+    game.elapsed);
   drawStools(ctx, game.derived);
 
   // Show who is quietly covering whose bill.
@@ -923,7 +947,8 @@ function render() {
     if (d.table) {
       drawTableTop(ctx, d.table);
     } else if (d.station) {
-      drawStation(ctx, d.station, game.derived);
+      drawStation(ctx, d.station, game.derived,
+        focus && focus.station ? focus : null, game.elapsed);
     } else if (d.takeaway) {
       drawTakeaway(ctx, game.derived);
     } else if (d.kiosk) {
@@ -973,7 +998,7 @@ function render() {
   if (game.day.phase === 'settlement') {
     drawSettlement(ctx, game.day.record, game.offers, game.wallet, game.elapsed,
       { staff: game.progress.ops.staff, morale: moraleOf(game.progress) }, game.ad,
-      game.bought);
+      game.bought, dailyCostOf(game.derived));
   }
   // Over everything, including the settlement: while this is up, nothing
   // underneath it can be pressed.
