@@ -10,10 +10,13 @@ export const WORLD_H = 720;
 export const ENTRANCE = { x: 1215, y: 668 };
 export const EXIT = { x: 1320, y: 700 };
 export const TAKEAWAY = { x: 1090, y: 300 };
-// Self-order screen, just inside the door.
-// Where people go to order from a machine. It stands on the floor, so they
-// can queue at it.
-export const KIOSK = { x: 1110, y: 598 };
+// Self-order screen. It stands on the floor beside the door, where a real one
+// stands, so the queue forms as people come in instead of partway across the
+// room. It used to sit further in and small enough to miss.
+export const KIOSK = { x: 1150, y: 604 };
+// Where a customer stands to use it: beside the screen, not on it. Standing on
+// the spot the machine occupies hid the machine behind the person entirely.
+export const KIOSK_STAND = { x: 1098, y: 640 };
 
 // The card reader. Nobody queues at it — with one fitted people pay where
 // they sit and walk out — so it lives on the end of the counter, where a card

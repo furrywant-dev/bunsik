@@ -56,15 +56,17 @@ export function drawSprite(ctx, name, frame, x, y, scale, opts = {}) {
 
   const [fx, fy, fw, fh] = frame;
   const w = fw * scale;
-  const h = fh * scale;
   const dx = -w / 2;
 
-  // Sitting down: only the top of the drawing is used, and the cut lands on
-  // (x, y). The legs are not hidden by the table so much as never drawn,
-  // which works whatever the table happens to be.
-  const keep = opts.crop === undefined ? 1 : opts.crop;
-  const useH = fh * keep;
-  const drawH = h * keep;
+  // Which band of the drawing to use, measured top to bottom as fractions of
+  // its height, and how tall to draw that band. The bottom of the band lands
+  // on (x, y). Sitting down takes a body in two bands: the top of it down to
+  // the hip at its own height, and the legs below that drawn short, because
+  // legs seen from in front fold away when somebody sits.
+  const [from, to] = opts.band || [0, opts.crop === undefined ? 1 : opts.crop];
+  const srcY = fy + fh * from;
+  const useH = fh * (to - from);
+  const drawH = opts.bandH === undefined ? useH * scale : opts.bandH;
 
   const facing = opts.turn !== undefined ? opts.turn : (opts.flip ? -1 : 1);
   const sx = facing * (opts.sx === undefined ? 1 : opts.sx);
@@ -77,7 +79,7 @@ export function drawSprite(ctx, name, frame, x, y, scale, opts = {}) {
   if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
   if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
   const dy = opts.anchor === 'center' ? -drawH / 2 : -drawH;
-  ctx.drawImage(s.img, fx, fy, fw, useH, dx, dy, w, drawH);
+  ctx.drawImage(s.img, fx, srcY, fw, useH, dx, dy, w, drawH);
   ctx.restore();
   return true;
 }

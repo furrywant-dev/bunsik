@@ -203,10 +203,15 @@ export function poseOf(c) {
   return pose;
 }
 
-// How much of a person is drawn once they sit down. The rest is not hidden
-// behind the furniture, it is never drawn: that works whatever they are
-// sitting at, a table or the bar along the wall.
-const SEATED_CROP = 0.64;
+// Where a body folds when it sits: the hip, as a fraction of the drawing's
+// height from the top. These are big-headed drawings, so the hip is lower down
+// the picture than it would be on a real person.
+const SEAT_HIP = 0.66;
+// How much of their length the legs keep below the hip. Seen from in front
+// and slightly above, a sitting person's thighs come towards us and all but
+// disappear; the shins stay. Cutting the legs off instead left a torso
+// sticking out of the floor.
+const LEG_FOLD = 0.68;
 // Cutting the drawing off at the seat left people hovering just above it,
 // because a seat is a disc seen from in front and above: its middle is where
 // somebody's weight goes, and the front lip belongs in front of them. Dropping
@@ -238,15 +243,29 @@ function drawDrawnCharacter(ctx, c, baseArt) {
   }
 
   const sit = c.seated ? (SEAT_SINK[c.seatKind] || SEAT_SINK.table) : 0;
-  drawSprite(ctx, art.sheet, art.frame, c.x + pose.sway, c.y - pose.lift + sit, art.scale, {
+  const x = c.x + pose.sway;
+  const bottom = c.y - pose.lift + sit;
+  if (c.seated) {
+    // The hip goes on the seat and the legs hang off the front of it, down to
+    // the floor, drawn short. Two bands of the one drawing, so everyone in the
+    // cast sits down without any seated art being drawn for them.
+    const legs = art.frame[3] * art.scale * (1 - SEAT_HIP) * LEG_FOLD;
+    drawSprite(ctx, art.sheet, art.frame, x, bottom + legs, art.scale, {
+      turn, band: [SEAT_HIP, 1], bandH: legs,
+    });
+  }
+  drawSprite(ctx, art.sheet, art.frame, x, bottom, art.scale, {
     turn, tilt: pose.tilt, sx: pose.sx, sy: pose.sy,
-    crop: c.seated ? SEATED_CROP : undefined,
+    crop: c.seated ? SEAT_HIP : undefined,
   });
 
   if (c.carry) {
     // Held out in front, and lagging behind the body: the hands catch up.
-    const hands = c.y - CHARACTER_HEIGHT * 0.52 - pose.lift * 1.35 + sit;
-    drawCarried(ctx, c.carry, c.x + pose.sway + turn * 7, hands);
+    // Held at chest height. Any higher and the plate covered the face, which
+    // is the one part of these drawings that carries the mood.
+    const base = c.seated ? bottom : c.y;
+    const hands = base - CHARACTER_HEIGHT * (c.seated ? 0.3 : 0.42) - pose.lift * 1.35;
+    drawCarried(ctx, c.carry, x + turn * 7, hands);
   }
 }
 

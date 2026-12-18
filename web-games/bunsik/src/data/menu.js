@@ -157,3 +157,12 @@ export function dishesAt(stationId) {
 // The dish an ingredient turns into.
 export const DISH_BY_INGREDIENT = {};
 for (const dish of Object.values(MENU)) DISH_BY_INGREDIENT[dish.ingredient] = dish.id;
+
+// What the wood room's wall advertises. The painted board has ten cards and
+// the shop sells thirteen things, so the two drinks and the army stew are not
+// up there; the ten that are keep a fixed order, so a name never moves from
+// one card to another as the shop unlocks its way down the list.
+export const SIGN_DISHES = [
+  'tteokbokki', 'kimbap', 'ramen', 'mandu', 'sundae',
+  'kimchi_rice', 'bibimbap', 'omurice', 'jeyuk', 'donkatsu',
+].map((id) => MENU[id]);

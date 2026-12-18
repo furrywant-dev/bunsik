@@ -271,6 +271,7 @@ function drawSizes(ctx, size) {
 
 function drawOps(ctx, choice) {
   const groups = opsGroups(choice);
+  let anyLocked = false;
   groups.forEach((group, g) => {
     fillRound(ctx, opsX(g), OPS.y, OPS.w, OPS.h, 14, '#f2e9da');
     text(ctx, group.label, opsX(g) + 14, OPS.y + 28, { size: 13, color: MUTED, weight: 800 });
@@ -280,6 +281,7 @@ function drawOps(ctx, choice) {
       const on = choice[group.key] === opt.value;
       // Something you cannot pay for today is drawn as what it is.
       const ok = on || canAfford(choice, { [group.key]: opt.value });
+      if (!ok) anyLocked = true;
       fillRound(ctx, r.x, r.y, r.w, r.h, 9,
         on ? ACCENT : ok ? '#fff' : 'rgba(255,255,255,.45)');
       text(ctx, opt.label, r.x + r.w / 2, r.y + r.h / 2 + 5, {
@@ -287,6 +289,13 @@ function drawOps(ctx, choice) {
       });
     });
   });
+  // Greying a choice out says it is shut, not why. Nobody should have to work
+  // out that the money ran out, or think the machine is gone for good.
+  if (anyLocked) {
+    text(ctx, say('start.locked'), WORLD_W / 2, OPEN_BUTTON.y - 10, {
+      size: 12, color: MUTED, align: 'center',
+    });
+  }
 }
 
 // The two numbers every choice above moves.

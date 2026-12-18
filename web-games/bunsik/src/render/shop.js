@@ -4,16 +4,16 @@
 // when it has not, so the shop is playable from the first frame and never
 // half-drawn.
 
-import { fillRound, circle, groundShadow, text, meter } from './draw.js';
+import { fillRound, circle, groundShadow, text, textWidth, meter } from './draw.js';
 import {
   TABLES, BAR, TAKEAWAY, ENTRANCE, WORLD_W, WORLD_H, openTables, openBarSeats,
 } from '../sim/layout.js';
-import { INGREDIENTS, MENU } from '../data/menu.js';
+import { INGREDIENTS, MENU, SIGN_DISHES } from '../data/menu.js';
 import { FULL_SHOP, isOpen, stationOpen, cooking, cookTimeOf } from '../sim/kitchen.js';
 import { drawDish } from './character.js';
 import { ready, drawSprite, drawBackground } from './atlas.js';
 import { PROPS, FOOD, BINS, STATION_ART, BIN_ART, PROPS_SHEET } from '../data/sprites.js';
-import { say } from '../i18n.js';
+import { say, nameOf } from '../i18n.js';
 
 // Draws a prop by name. Returns false if that drawing is not available, so
 // the caller can fall back to shapes. Ingredient bins are looked up too: most
@@ -29,10 +29,12 @@ function prop(ctx, key, x, y, scale = 1, opts = {}) {
 // this the shop took the money and put nothing in the room: people queued at
 // a patch of empty floor.
 export function drawKiosk(ctx, kind, x, y) {
-  groundShadow(ctx, x, y + 2, 20, 7);
-  if (prop(ctx, kind, x, y + 2, 0.62)) return;
-  fillRound(ctx, x - 17, y - 76, 34, 76, 7, '#59646f');
-  fillRound(ctx, x - 13, y - 68, 26, 34, 4, '#8fd0ff');
+  groundShadow(ctx, x, y + 2, 26, 9);
+  // Drawn at full size. At 0.62 it came up to a customer's waist and read as
+  // a bin, which is a poor look for the shop's most expensive purchase.
+  if (prop(ctx, kind, x, y + 2)) return;
+  fillRound(ctx, x - 22, y - 98, 44, 98, 8, '#59646f');
+  fillRound(ctx, x - 17, y - 88, 34, 44, 5, '#8fd0ff');
 }
 
 export function drawFloor(ctx, look) {
@@ -81,50 +83,58 @@ export function drawKitchen(ctx, kitchen, d = FULL_SHOP) {
   }
 
   for (const st of kitchen.stations) {
-    if (!stationOpen(d, st.id)) { drawShuttered(ctx, st.x, st.y, 92); continue; }
-    const busyWith = cooking(st);
-    const dish = busyWith ? MENU[busyWith] : null;
-    groundShadow(ctx, st.x, st.y + 30, 42, 9);
-    if (!prop(ctx, STATION_ART[st.id], st.x, st.y + 30)) {
-      fillRound(ctx, st.x - 44, st.y - 28, 88, 60, 9, '#8e9aa3');
-      fillRound(ctx, st.x - 38, st.y - 24, 76, 40, 6, dish ? dish.sauce : '#3f4750');
-    }
+    if (!stationOpen(d, st.id)) drawShuttered(ctx, st.x, st.y, 92);
+  }
+}
 
-    if (dish) {
-      // A pan nobody is holding is a pan not cooking, and the player has to be
-      // able to see that from across the shop. The bar goes cold and the steam
-      // stops; what is left is a stove sitting there with food on it.
-      const stalled = st.rate !== undefined && st.rate < 1;
-      const dead = st.rate === 0;
-      const t = st.progress / cookTimeOf(busyWith, d);
-      meter(ctx, st.x - 34, st.y + 20, 68, 7, t, dead ? '#9a8f84' : stalled ? '#e9a13b' : '#ffd166');
-      if (dead) {
-        text(ctx, say('kitchen.comeHere'), st.x, st.y - 46,
-          { size: 14, color: '#fff', stroke: '#8c3b1e', align: 'center', weight: 700 });
-      } else {
-        ctx.fillStyle = 'rgba(255,255,255,.5)';
-        for (let i = 0; i < 3; i++) {
-          const p = (performance.now() / 700 + i * 0.33) % 1;
-          ctx.globalAlpha = (1 - p) * 0.5 * (stalled ? 0.4 : 1);
-          circle(ctx, st.x - 16 + i * 16, st.y - 30 - p * 26, 5 + p * 4, 'rgba(255,255,255,.7)');
-        }
-        ctx.globalAlpha = 1;
-      }
-    }
-    if (st.queue.length > 1) {
-      text(ctx, `+${st.queue.length - 1}`, st.x + 34, st.y - 30, { size: 15, color: '#fff', stroke: '#2b2b33', align: 'center' });
-    }
-
-    // finished plates waiting on the pass
-    st.output.forEach((o, i) => {
-      drawDish(ctx, st.x - 26 + i * 26, st.y + 44, MENU[o.dish], 0.95);
-    });
-    if (st.output.length >= d.outputCap) {
-      text(ctx, say('shop.full'), st.x, st.y - 36, { size: 14, color: '#ffd166', stroke: '#2b2b33', align: 'center' });
-    }
+// One cooking station, drawn in its place among the people rather than behind
+// all of them. Standing at a stove used to put the cook on top of it, as if
+// they had climbed up, and nothing on screen said they had reached it.
+export function drawStation(ctx, st, d = FULL_SHOP) {
+  if (!stationOpen(d, st.id)) return;
+  const busyWith = cooking(st);
+  const dish = busyWith ? MENU[busyWith] : null;
+  groundShadow(ctx, st.x, st.y + 30, 42, 9);
+  if (!prop(ctx, STATION_ART[st.id], st.x, st.y + 30)) {
+    fillRound(ctx, st.x - 44, st.y - 28, 88, 60, 9, '#8e9aa3');
+    fillRound(ctx, st.x - 38, st.y - 24, 76, 40, 6, dish ? dish.sauce : '#3f4750');
   }
 
-  // takeaway counter
+  if (dish) {
+    // A pan nobody is holding is a pan not cooking, and the player has to be
+    // able to see that from across the shop. The bar goes cold and the steam
+    // stops; what is left is a stove sitting there with food on it.
+    const stalled = st.rate !== undefined && st.rate < 1;
+    const dead = st.rate === 0;
+    const t = st.progress / cookTimeOf(busyWith, d);
+    meter(ctx, st.x - 34, st.y + 20, 68, 7, t, dead ? '#9a8f84' : stalled ? '#e9a13b' : '#ffd166');
+    if (dead) {
+      text(ctx, say('kitchen.comeHere'), st.x, st.y - 46,
+        { size: 14, color: '#fff', stroke: '#8c3b1e', align: 'center', weight: 700 });
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      for (let i = 0; i < 3; i++) {
+        const p = (performance.now() / 700 + i * 0.33) % 1;
+        ctx.globalAlpha = (1 - p) * 0.5 * (stalled ? 0.4 : 1);
+        circle(ctx, st.x - 16 + i * 16, st.y - 30 - p * 26, 5 + p * 4, 'rgba(255,255,255,.7)');
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+  if (st.queue.length > 1) {
+    text(ctx, `+${st.queue.length - 1}`, st.x + 34, st.y - 30, { size: 15, color: '#fff', stroke: '#2b2b33', align: 'center' });
+  }
+
+  // finished plates waiting on the pass
+  st.output.forEach((o, i) => {
+    drawDish(ctx, st.x - 26 + i * 26, st.y + 44, MENU[o.dish], 0.95);
+  });
+  if (st.output.length >= d.outputCap) {
+    text(ctx, say('shop.full'), st.x, st.y - 36, { size: 14, color: '#ffd166', stroke: '#2b2b33', align: 'center' });
+  }
+}
+
+export function drawTakeaway(ctx, d = FULL_SHOP) {
   if (!d.takeaway) { drawShuttered(ctx, TAKEAWAY.x, TAKEAWAY.y, 108); return; }
   groundShadow(ctx, TAKEAWAY.x, TAKEAWAY.y + 32, 48, 10);
   if (!prop(ctx, 'st_takeaway', TAKEAWAY.x, TAKEAWAY.y + 32)) {
@@ -172,4 +182,89 @@ export function drawTableTop(ctx, t) {
   if (prop(ctx, 'table', t.x, t.y + 34, 0.92)) return;
   fillRound(ctx, t.x - 58, t.y - 30, 116, 62, 10, '#d9a05b');
   fillRound(ctx, t.x - 58, t.y - 30, 116, 12, 6, '#e8b672');
+}
+
+// The menu board painted on the wood room's wall.
+//
+// The ten cards are part of the picture, and the names on them were painted
+// before the menu settled: they advertise 오뎅, 튀김 and 쫄면, which the shop
+// does not sell, miss five dishes it does, are only in Korean, and two of
+// them are misspelt. So the card fronts are repainted here and the real names
+// written on them, in whichever language the player is reading.
+//
+// Measured off bg-shop-wood.webp: each pair is a card's left and right edge,
+// and the glyphs on it sit between y 24 and y 64.
+const SIGN_CARDS = [
+  [327, 403], [416, 474], [486, 543], [556, 612], [625, 681],
+  [693, 750], [762, 818], [831, 888], [901, 958], [971, 1028],
+];
+const SIGN_TOP = 24;
+const SIGN_BOTTOM = 65;
+const SIGN_PAPER = '#fde1a0';
+const SIGN_INK = '#6b4a2a';
+const SIGN_MAX = 17;
+// Below this a name on one line is a smudge from across the room, so it wraps.
+const SIGN_ONE_MIN = 13;
+const SIGN_MIN = 9;
+const HANGUL = /[\uac00-\ud7a3]/;
+
+// Fits a dish name onto a card. One line as large as it will go, and if that
+// would come out too small to read across the room, two lines instead: broken
+// at the space nearest the middle, or, for a Korean name written without
+// spaces, in the middle. The array carries the size to draw it at.
+function signLines(ctx, name, room) {
+  let size = SIGN_MAX;
+  while (size > SIGN_ONE_MIN && textWidth(ctx, name, size, 800) > room) size -= 1;
+  if (textWidth(ctx, name, size, 800) <= room) {
+    const one = [name];
+    one.size = size;
+    return one;
+  }
+  const spaces = [];
+  for (let i = 0; i < name.length; i++) if (name[i] === ' ') spaces.push(i);
+  let cut = Math.floor(name.length / 2);
+  let skip = 0;
+  if (spaces.length) {
+    cut = spaces.reduce((best, i) =>
+      Math.abs(i - name.length / 2) < Math.abs(best - name.length / 2) ? i : best);
+    skip = 1;
+  } else if (!HANGUL.test(name)) {
+    // A Korean name breaks cleanly anywhere, an English word does not:
+    // 'Tteok bokki' reads worse small than 'Tteokbokki' reads smaller.
+    while (size > SIGN_MIN && textWidth(ctx, name, size, 800) > room) size -= 1;
+    const one = [name];
+    one.size = size;
+    return one;
+  }
+  const two = [name.slice(0, cut), name.slice(cut + skip)];
+  let s2 = SIGN_MAX;
+  const widest = () => Math.max(textWidth(ctx, two[0], s2, 800), textWidth(ctx, two[1], s2, 800));
+  while (s2 > SIGN_MIN && widest() > room) s2 -= 1;
+  two.size = s2;
+  return two;
+}
+
+export function drawMenuSigns(ctx, look, d = FULL_SHOP) {
+  if (look !== 'wood') return;              // the steel room hangs no cards
+  SIGN_CARDS.forEach(([x0, x1], i) => {
+    ctx.fillStyle = SIGN_PAPER;
+    ctx.fillRect(x0 + 2, SIGN_TOP, x1 - x0 - 4, SIGN_BOTTOM - SIGN_TOP);
+
+    const dish = SIGN_DISHES[i];
+    if (!dish) return;
+    const room = x1 - x0 - 12;
+    const lines = signLines(ctx, nameOf(dish), room);
+    const size = lines.size;
+    ctx.save();
+    if (!isOpen(d, dish.id)) ctx.globalAlpha = 0.34;
+    const mid = (SIGN_TOP + SIGN_BOTTOM) / 2;
+    const step = size + 3;
+    const first = mid + size * 0.35 - (lines.length - 1) * step / 2;
+    lines.forEach((line, n) => {
+      text(ctx, line, (x0 + x1) / 2, first + n * step, {
+        size, color: SIGN_INK, align: 'center', weight: 800,
+      });
+    });
+    ctx.restore();
+  });
 }

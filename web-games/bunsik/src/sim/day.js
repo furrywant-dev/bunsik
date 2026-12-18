@@ -54,6 +54,16 @@ export function updateDay(day, dt, world) {
   }
 }
 
+// Shutting the doors early, from the pause menu. The grace period is kept so
+// the people already eating are not thrown out mid-bite, and so the shop
+// closes the same way it closes at the end of a full day.
+export function closeEarly(day) {
+  if (day.phase !== 'service') return;
+  day.clock = 0;
+  day.phase = 'closing';
+  day.closing = CLOSING_GRACE;
+}
+
 function closeDay(day, world) {
   // Anyone left is shown out; nobody is charged on the way.
   for (const p of world.parties) {

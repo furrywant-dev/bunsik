@@ -33,12 +33,22 @@ export function groundShadow(ctx, x, y, rx, ry, alpha = 0.22) {
   ctx.restore();
 }
 
+const FACE = "'Segoe UI', 'Apple SD Gothic Neo', sans-serif";
+
+// How wide a string will be drawn, for laying out a box around it. Korean
+// dish names run from three letters to five, and English ones are longer
+// again, so a box sized by eye fits in one language and crops in the other.
+export function textWidth(ctx, str, size = 18, weight = 600) {
+  ctx.font = `${weight} ${size}px ${FACE}`;
+  return ctx.measureText(str).width;
+}
+
 export function text(ctx, str, x, y, opt = {}) {
   const {
     size = 18, color = '#fff', align = 'left', baseline = 'alphabetic',
     weight = 600, stroke = null, strokeWidth = 4,
   } = opt;
-  ctx.font = `${weight} ${size}px 'Segoe UI', 'Apple SD Gothic Neo', sans-serif`;
+  ctx.font = `${weight} ${size}px ${FACE}`;
   ctx.textAlign = align;
   ctx.textBaseline = baseline;
   if (stroke) {

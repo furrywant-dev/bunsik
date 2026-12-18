@@ -10,7 +10,7 @@
 import { CUSTOMER_TYPES, rollCustomerType, canServe } from '../data/customers.js';
 import { MENU } from '../data/menu.js';
 import { makeLook } from '../render/character.js';
-import { ENTRANCE, EXIT, TAKEAWAY, KIOSK, claimSeats, seatPos, seatKind } from './layout.js';
+import { ENTRANCE, EXIT, TAKEAWAY, KIOSK, KIOSK_STAND, claimSeats, seatPos, seatKind } from './layout.js';
 import {
   roomPressureFor, settleBill, registerWalkout, registerUnpaid,
 } from './economy.js';
@@ -87,8 +87,8 @@ export function spawnInto(parties, occupancy, rand = Math.random, forcedType = n
     // With a kiosk they order before they sit down.
     if (!d.orderMode?.needsVisit) {
       party.state = 'to_kiosk';
-      party.tx = KIOSK.x;
-      party.ty = KIOSK.y;
+      party.tx = KIOSK_STAND.x;
+      party.ty = KIOSK_STAND.y;
     } else {
       const first = seatPos(keys[0]);
       party.tx = first.x;

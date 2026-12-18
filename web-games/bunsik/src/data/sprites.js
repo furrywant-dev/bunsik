@@ -142,8 +142,14 @@ const REF = {
 export const CHARACTER_HEIGHT = 86;
 // How tall the largest piece of food is served.
 export const FOOD_HEIGHT = 52;
-// How wide a station unit sits on the counter.
+// How tall the shop's furniture stands: tables, stools, counters, machines.
 export const STATION_HEIGHT = 104;
+// How tall a stove stands. Kept apart from the furniture, which is sized to
+// the seats measured off the background and must not move. A stove used to
+// take the same 104 and so stood taller than the 86 of the person working it,
+// which made the cook look like a child beside the pan. A work cart comes to
+// about chest height.
+export const STOVE_HEIGHT = 70;
 // An ingredient bin is drawn this wide on the counter. The bins stand 56
 // world pixels apart, so a wider one would bury its neighbour. Set by width
 // rather than by height like everything else: the two sheets that carry bins
@@ -221,8 +227,8 @@ export const FOOD = {
 };
 
 export const PROPS = {
-  st_pan: { sheet: PROPS_SHEET, frame: [21, 114, 283, 254], scale: STATION_HEIGHT / REF.props },
-  st_prep: { sheet: PROPS_SHEET, frame: [327, 114, 283, 253], scale: STATION_HEIGHT / REF.props },
+  st_pan: { sheet: PROPS_SHEET, frame: [21, 114, 283, 254], scale: STOVE_HEIGHT / REF.props },
+  st_prep: { sheet: PROPS_SHEET, frame: [327, 114, 283, 253], scale: STOVE_HEIGHT / REF.props },
   st_pass: { sheet: PROPS_SHEET, frame: [639, 120, 281, 247], scale: STATION_HEIGHT / REF.props },
   st_takeaway: { sheet: PROPS_SHEET, frame: [949, 95, 284, 274], scale: STATION_HEIGHT / REF.props },
   table: { sheet: PROPS_SHEET, frame: [28, 508, 277, 280], scale: STATION_HEIGHT / REF.props },
@@ -233,10 +239,10 @@ export const PROPS = {
   kiosk_pay: { sheet: PROPS_SHEET, frame: [368, 925, 198, 258], scale: STATION_HEIGHT / REF.props },
   robot: { sheet: PROPS_SHEET, frame: [667, 867, 213, 349], scale: STATION_HEIGHT / REF.props },
   plant: { sheet: PROPS_SHEET, frame: [969, 892, 239, 315], scale: STATION_HEIGHT / REF.props },
-  st_pot: { sheet: STATION_SHEET, frame: [111, 15, 427, 534], scale: STATION_HEIGHT / REF.stations },
-  st_fryer: { sheet: STATION_SHEET, frame: [692, 63, 445, 489], scale: STATION_HEIGHT / REF.stations },
-  st_steamer: { sheet: STATION_SHEET, frame: [111, 620, 434, 576], scale: STATION_HEIGHT / REF.stations },
-  st_fridge: { sheet: STATION_SHEET, frame: [740, 602, 346, 621], scale: STATION_HEIGHT / REF.stations },
+  st_pot: { sheet: STATION_SHEET, frame: [111, 15, 427, 534], scale: STOVE_HEIGHT / REF.stations },
+  st_fryer: { sheet: STATION_SHEET, frame: [692, 63, 445, 489], scale: STOVE_HEIGHT / REF.stations },
+  st_steamer: { sheet: STATION_SHEET, frame: [111, 620, 434, 576], scale: STOVE_HEIGHT / REF.stations },
+  st_fridge: { sheet: STATION_SHEET, frame: [740, 602, 346, 621], scale: STOVE_HEIGHT / REF.stations },
 };
 
 // Which drawing each cooking station uses.

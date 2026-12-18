@@ -1,11 +1,12 @@
 // Draws the people and what they want.
-// Numbers are never shown to the player: only faces, colour and bars.
+// Numbers are never shown to the player: only faces, colour, bars and the
+// name of what somebody ordered.
 
 import { drawCharacter, drawDish } from './character.js';
-import { bubble, meter, text, circle } from './draw.js';
+import { bubble, meter, text, textWidth, circle } from './draw.js';
 import { TEMPERS } from '../data/customers.js';
 import { MENU } from '../data/menu.js';
-import { say } from '../i18n.js';
+import { say, nameOf } from '../i18n.js';
 
 // Once they have a seat and have stopped walking, they are sitting in it.
 // A restless child never is, which is the point of them.
@@ -72,16 +73,31 @@ export function drawMember(ctx, p, m) {
 // Bubbles, patience and payout. Drawn after everything else so furniture never
 // covers the one thing the player has to read.
 // What this party still wants, and how long they will go on wanting it.
+const ORDER_NAME = 11;
+
 function wantsBubble(ctx, p, hx, hy, alpha) {
   const left = p.ordered.slice(p.servedCount);
   if (!left.length) return;
-  const w = 28 + left.length * 34;
-  bubble(ctx, hx, hy, w, 46);
 
+  // Each dish gets its picture and its name underneath. The picture alone
+  // read well enough for tteokbokki, but not for telling three fried things
+  // apart across the shop, and it said nothing at all to a player who had not
+  // met the dish yet. The cell is as wide as the longest name it has to hold.
+  const names = left.map((id) => nameOf(MENU[id]));
+  const cell = Math.max(34, ...names.map((n) => textWidth(ctx, n, ORDER_NAME, 700) + 10));
+  const w = 20 + left.length * cell;
+  const h = 62;
+  bubble(ctx, hx, hy, w, h);
+
+  const first = hx - (left.length - 1) * cell / 2;
   ctx.save();
   ctx.globalAlpha = alpha;
   left.forEach((id, i) => {
-    drawDish(ctx, hx - (left.length - 1) * 17 + i * 34, hy - 46 + 24, MENU[id], 0.95);
+    const cx = first + i * cell;
+    drawDish(ctx, cx, hy - h + 22, MENU[id], 0.95);
+    text(ctx, names[i], cx, hy - h + 48, {
+      size: ORDER_NAME, color: '#5a4a3c', align: 'center', weight: 700,
+    });
   });
   ctx.restore();
 

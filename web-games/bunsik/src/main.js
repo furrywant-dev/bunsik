@@ -4,7 +4,9 @@
 // The world is a fixed 1280x720 and is letterboxed into whatever space the
 // portal iframe gives us.
 
-import { WORLD_W, WORLD_H, openTables, useLook, KIOSK, PAY_POINT } from './sim/layout.js';
+import {
+  WORLD_W, WORLD_H, openTables, useLook, KIOSK, PAY_POINT, TAKEAWAY,
+} from './sim/layout.js';
 import { createKitchen, updateKitchen, tryPickup, tryDeposit } from './sim/kitchen.js';
 import { createWallet } from './sim/economy.js';
 import {
@@ -15,22 +17,26 @@ import { createHelpers, updateHelpers } from './sim/helper.js';
 import { CUSTOMER_TYPES } from './data/customers.js';
 import { MENU } from './data/menu.js';
 import { makeLook, drawCharacter, drawRobot } from './render/character.js';
-import { drawFloor, drawKitchen, drawStools, drawTableTop, drawKiosk } from './render/shop.js';
+import {
+  drawFloor, drawMenuSigns, drawKitchen, drawStation, drawTakeaway, drawStools,
+  drawTableTop, drawKiosk,
+} from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
 import { text, circle, clamp, meter } from './render/draw.js';
 import { initInput, readMove, input, consumePress } from './input.js';
 import {
   createDay, updateDay, startNextDay, snapshotWallet, noteArrival,
-  spawnIntervalFor, DAY_LENGTH,
+  spawnIntervalFor, closeEarly, DAY_LENGTH,
 } from './sim/day.js';
 import {
   drawSettlement, drawClosingBanner, hitNextButton, hitUpgrade,
 } from './render/settlement.js';
 import { createProgress, derive, offers, buy, restDay, moraleOf } from './sim/progress.js';
-import { pickStore, loadGame, saveGame, applySave } from './save.js';
+import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
 import { loadSheets } from './render/atlas.js';
 import { gameplayStart, gameplayStop } from './sdk.js';
-import { drawStart, hitStart, settle, inHandOf } from './render/start.js';
+import { drawStart, hitStart, settle, inHandOf, canAfford } from './render/start.js';
+import { drawPause, drawPauseButton, hitPause, hitPauseButton } from './render/pause.js';
 import { shopSize, DEFAULT_SHOP_SIZE } from './data/shops.js';
 import { DEFAULT_LOOK, shopLook } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
@@ -90,6 +96,9 @@ const game = {
   // 'start' until the shop is opened for the first time. A returning player
   // never sees it: their shop is already chosen and already running.
   phase: 'start',
+  paused: false,
+  // Giving the shop up takes two presses, because it cannot be undone.
+  giveUpArmed: false,
   choice: {
     lang: 'en', owner: OWNER_CHOICES[0], size: DEFAULT_SHOP_SIZE, look: DEFAULT_LOOK,
     staff: 0, order: 'inperson', pay: 'inperson',
@@ -116,6 +125,41 @@ function openShop() {
   snapshotWallet(game.day, game.wallet);
   saveGame(game, game.store);
   gameplayStart();
+}
+
+// Giving the shop up: the save goes and the game is put back the way it was
+// before anybody opened anything, so the opening screen is a real choice
+// again rather than the old shop wearing a new front.
+function giveUpShop() {
+  clearSave(game.store);
+  Object.assign(game.wallet, createWallet());
+  const fresh = createProgress();
+  game.progress.levels = fresh.levels;
+  game.progress.ops = fresh.ops;
+  game.progress.morale = fresh.morale;
+  game.progress.shop = fresh.shop;
+  Object.assign(game.day, createDay());
+  for (const p of game.parties) {
+    for (const k of p.seatKeys) game.occupancy.delete(k);
+  }
+  game.parties.length = 0;
+  game.pending.length = 0;
+  game.helpers.length = 0;
+  game.player.carry = null;
+  game.player.x = 500;
+  game.player.y = 350;
+  game.choice = {
+    lang: getLang(), ...fresh.shop, order: fresh.ops.order, pay: fresh.ops.pay, staff: 0,
+  };
+  useLook(fresh.shop.look);
+  game.kitchen = createKitchen();
+  game.player.look.sprite = fresh.shop.owner;
+  game.paused = false;
+  game.giveUpArmed = false;
+  game.phase = 'start';
+  refreshShop();
+  snapshotWallet(game.day, game.wallet);
+  gameplayStop();
 }
 
 function nearestParty(x, y, radius) {
@@ -215,6 +259,28 @@ function updateSpawns(dt) {
   if (res.companion) game.pending.push(res.companion);
 }
 
+// The pause menu. Resuming and closing up are ordinary; giving the shop up
+// is not, so the first press only arms it and the second one does it.
+function takePausePress(press) {
+  const row = press.confirm ? 'resume' : hitPause(press.x, press.y);
+  if (row !== 'home') game.giveUpArmed = false;
+  if (row === 'resume' || press.confirm) {
+    game.paused = false;
+    gameplayStart();
+    return;
+  }
+  if (row === 'close') {
+    game.paused = false;
+    closeEarly(game.day);
+    gameplayStart();
+    return;
+  }
+  if (row === 'home') {
+    if (!game.giveUpArmed) { game.giveUpArmed = true; return; }
+    giveUpShop();
+  }
+}
+
 function update(dt) {
   game.elapsed += dt;
   const world = game.world;
@@ -227,8 +293,14 @@ function update(dt) {
     if (!hit || hit.refused) return;
     if (hit.open) { openShop(); return; }
     if (hit.lang) { game.choice.lang = setLang(hit.lang); return; }
-    // A smaller shop can make the rest of the setup unaffordable, so the
-    // setup gives way to the shop rather than the other way round.
+    // A way of running the shop that the money will not stretch to is drawn
+    // greyed out, and tapping it now does nothing. It used to be taken, and
+    // settle quietly gave up whichever other choice cost most to pay for it:
+    // you pressed the pay kiosk and the ordering kiosk you had already picked
+    // let go, with nothing on screen to say why.
+    if (hit.size === undefined && !canAfford(game.choice, hit)) return;
+    // Picking a smaller shop is different: it is allowed to make the rest
+    // unaffordable, and then the setup gives way to the shop.
     game.choice = settle({ ...game.choice, ...hit });
     return;
   }
@@ -261,7 +333,19 @@ function update(dt) {
     }
     return;
   }
-  consumePress();   // presses in the shop are movement, not UI
+  // Presses in the shop are movement, with one exception: the pause button,
+  // and then the menu it opens, which take the press before the player moves.
+  const shopPress = consumePress();
+  if (game.paused) {
+    if (shopPress) takePausePress(shopPress);
+    return;
+  }
+  if (shopPress && !shopPress.confirm && hitPauseButton(shopPress.x, shopPress.y)) {
+    game.paused = true;
+    game.giveUpArmed = false;
+    gameplayStop();
+    return;
+  }
 
   updatePlayer(dt);
   // Who is actually standing at a stove. A serving robot carries plates; it
@@ -334,15 +418,17 @@ function drawHud() {
   text(ctx, '!', warnX, 49, { size: 22, color: '#ef476f', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
   text(ctx, String(game.wallet.walkouts), warnX + 12, 48, { size: 22, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
 
-  // day and remaining service time, on the wall to the right of the signs
+  // day and remaining service time, on the wall to the right of the signs,
+  // with the pause button on the end of the row
   const d = game.day;
-  const barX = WORLD_W - 128;
+  const barX = WORLD_W - 134;
   text(ctx, say('hud.day', { n: d.number }), barX - 12, 48, {
     size: 20, color: '#fff', weight: 800, align: 'right', stroke: HUD_SHADOW, strokeWidth: 3,
   });
   const t01 = d.phase === 'service' ? d.clock / DAY_LENGTH : 0;
-  meter(ctx, barX, 34, 104, 12, t01,
+  meter(ctx, barX, 34, 70, 12, t01,
     d.phase === 'service' ? '#ffd166' : '#ef476f', 'rgba(0,0,0,.45)');
+  drawPauseButton(ctx);
 
   if (!input.anyInputSeen && game.elapsed < 14) {
     const a = 0.55 + Math.sin(game.elapsed * 3) * 0.2;
@@ -373,6 +459,7 @@ function render() {
   }
 
   drawFloor(ctx, game.progress.shop.look);
+  drawMenuSigns(ctx, game.progress.shop.look, game.derived);
   drawKitchen(ctx, game.kitchen, game.derived);
   drawStools(ctx, game.derived);
 
@@ -398,6 +485,10 @@ function render() {
     for (const m of p.members) drawables.push({ y: p.y + m.oy, p, member: m });
   }
   for (const h of game.helpers) drawables.push({ y: h.y, helper: h });
+  // The stoves stand on the floor too, so a cook who has walked up to one is
+  // drawn behind it and reads as standing at it.
+  for (const st of game.kitchen.stations) drawables.push({ y: st.y, station: st });
+  drawables.push({ y: TAKEAWAY.y, takeaway: true });
   // The machines stand on the floor like everything else, so people walk in
   // front of them and behind them properly.
   if (game.derived.orderMode.id === 'kiosk') {
@@ -410,6 +501,10 @@ function render() {
   for (const d of drawables) {
     if (d.table) {
       drawTableTop(ctx, d.table);
+    } else if (d.station) {
+      drawStation(ctx, d.station, game.derived);
+    } else if (d.takeaway) {
+      drawTakeaway(ctx, game.derived);
     } else if (d.kiosk) {
       drawKiosk(ctx, d.kiosk, d.x, d.y);
     } else if (d.helper) {
@@ -445,6 +540,7 @@ function render() {
   for (const p of game.parties) drawPartyOverlay(ctx, p);
 
   drawHud();
+  if (game.paused) drawPause(ctx, game.giveUpArmed);
   if (game.day.phase === 'closing') drawClosingBanner(ctx, game.day.closing);
   if (game.day.phase === 'settlement') {
     drawSettlement(ctx, game.day.record, game.offers, game.wallet, game.elapsed,

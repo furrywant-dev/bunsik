@@ -25,6 +25,13 @@ const STRINGS = {
     'crew.flagging': 'Dragging their feet',
     'kitchen.comeHere': 'Needs you',
     'day.lastOrders': 'LAST ORDERS',
+    'pause.title': 'PAUSED',
+    'pause.resume': 'Back to it',
+    'pause.close': 'Close up for today',
+    'pause.closeNote': 'Today is settled and tomorrow opens',
+    'pause.home': 'Start a new shop',
+    'pause.homeNote': 'This shop and everything in it is gone',
+    'pause.homeSure': 'Tap again to give it up',
 
     'settle.closed': 'DAY {n} CLOSED',
     'settle.takings': 'takings',
@@ -63,6 +70,7 @@ const STRINGS = {
     'start.byKiosk': 'Kiosk',
     'start.none': 'None',
     'start.inHand': 'in hand on day one',
+    'start.locked': 'Greyed out is what today\u2019s money will not stretch to. Trade a day and fit it from the settlement.',
     'start.fixed': 'a day, before you sell anything',
   },
   ko: {
@@ -76,6 +84,13 @@ const STRINGS = {
     'crew.flagging': '기운이 없다',
     'kitchen.comeHere': '손이 필요해',
     'day.lastOrders': '마감 준비',
+    'pause.title': '잠깐 멈춤',
+    'pause.resume': '이어서 하기',
+    'pause.close': '오늘 영업 끝내기',
+    'pause.closeNote': '오늘 정산하고 내일 아침으로',
+    'pause.home': '새 가게로 다시 시작',
+    'pause.homeNote': '지금 가게와 번 돈이 모두 사라짐',
+    'pause.homeSure': '한 번 더 누르면 지워짐',
 
     'settle.closed': '{n}일차 영업 종료',
     'settle.takings': '판 돈',
@@ -114,6 +129,7 @@ const STRINGS = {
     'start.byKiosk': '키오스크',
     'start.none': '안 씀',
     'start.inHand': '1일차에 쥐고 있는 돈',
+    'start.locked': '흐린 항목은 지금 자금으로 못 들입니다. 하루 영업하고 정산 화면에서 들이면 됩니다.',
     'start.fixed': '하루 고정비, 한 그릇 팔기 전에',
   },
 };
