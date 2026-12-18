@@ -52,6 +52,11 @@ const A = {
   music: prefs.music,
   sizzle: null,          // { src, gain } once the griddle bed is running
   sizzleWant: 0,
+  // Two reasons to be silent that are nobody's switch to flip: the portal
+  // muted the whole page, and an advert is playing. Both outrank the pause
+  // menu — a player who silenced the page did not ask the shop's opinion.
+  forced: false,
+  adPlaying: false,
   musicNext: 0,          // when the next music bar is due, in context time
   musicBar: 0,
   last: new Map(),       // cue name -> when it last played, for throttling
@@ -60,6 +65,32 @@ const A = {
 
 export function sfxOn() { return A.sfx; }
 export function musicOn() { return A.music; }
+
+function applyMaster() {
+  if (!A.master) return;
+  try {
+    A.master.gain.value = (A.forced || A.adPlaying) ? 0 : 0.85;
+  } catch { /* context gone */ }
+}
+
+// The portal's own mute setting. It is checked once the SDK is up and again
+// whenever the player changes it there.
+export function setForcedMute(on) {
+  A.forced = !!on;
+  applyMaster();
+}
+
+// An advert is on screen. Muted only once it actually starts playing, never
+// when one is merely asked for: an ad that never arrives would otherwise dip
+// the music for no reason the player can see.
+export function setAdMute(on) {
+  A.adPlaying = !!on;
+  applyMaster();
+}
+
+// Whether anything can be heard at all, whatever the pause menu says: the
+// portal's mute, or an advert on screen. Only the checks read this.
+export function audioSilenced() { return A.forced || A.adPlaying; }
 
 // 'none' before the first press, then whatever the browser says. Only the
 // checks read this; the game itself never asks.
@@ -104,7 +135,7 @@ export function unlockAudio(into = null) {
     limiter.oversample = '2x';
     limiter.connect(ctx.destination);
     A.master = ctx.createGain();
-    A.master.gain.value = 0.85;
+    A.master.gain.value = (A.forced || A.adPlaying) ? 0 : 0.85;
     A.master.connect(limiter);
     A.sfxBus = ctx.createGain();
     A.sfxBus.gain.value = A.sfx ? SFX_LEVEL : 0;

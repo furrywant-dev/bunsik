@@ -30,12 +30,13 @@ import {
   spawnIntervalFor, closeEarly, DAY_LENGTH,
 } from './sim/day.js';
 import {
-  drawSettlement, drawClosingBanner, hitNextButton, hitUpgrade,
+  drawSettlement, drawClosingBanner, hitNextButton, hitRewardButton, hitUpgrade,
 } from './render/settlement.js';
 import { createProgress, derive, offers, buy, restDay, moraleOf } from './sim/progress.js';
 import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
 import { loadSheets } from './render/atlas.js';
-import { gameplayStart, gameplayStop } from './sdk.js';
+import { gameplayStart, gameplayStop, initSdk, requestAd } from './sdk.js';
+import { drawAdWait } from './render/adwait.js';
 import { drawStart, hitStart, settle, inHandOf, canAfford } from './render/start.js';
 import {
   drawPause, drawPauseButton, hitPause, hitPauseButton,
@@ -43,7 +44,8 @@ import {
 } from './render/pause.js';
 import {
   unlockAudio, suspendAudio, resumeAudio, cue, setSizzle, tickMusic,
-  setSfx, setMusic, sfxOn, musicOn, audioState,
+  setSfx, setMusic, sfxOn, musicOn, audioState, audioSilenced,
+  setForcedMute, setAdMute,
 } from './audio.js';
 import { shopSize, DEFAULT_SHOP_SIZE } from './data/shops.js';
 import { DEFAULT_LOOK, shopLook } from './data/looks.js';
@@ -120,6 +122,11 @@ const game = {
   paused: false,
   // Giving the shop up takes two presses, because it cannot be undone.
   giveUpArmed: false,
+  // Advertising. `busy` freezes the screen from the moment one is asked for
+  // until the portal has either shown it or given up; `rewardedUsed` keeps the
+  // nightly offer to one a night; `note` is what to tell the player about the
+  // last one. Everything but the note is cleared when a new day's books open.
+  ad: { busy: false, rewardedUsed: false, note: null },
   choice: {
     lang: 'en', owner: OWNER_CHOICES[0], size: DEFAULT_SHOP_SIZE, look: DEFAULT_LOOK,
     staff: 0, order: 'inperson', pay: 'inperson',
@@ -311,9 +318,97 @@ function takePausePress(press) {
   }
 }
 
+// The first days are the player learning what the shop is. The portal asks
+// that nothing interrupt before somebody has had a proper go, and three days
+// is about where a run stops being a tutorial.
+const FIRST_AD_DAY = 3;
+
+// Starting tomorrow. The ad, if there is one, goes here: the end of a day is
+// the shop's own curtain, nobody is mid-anything, and the portal decides for
+// itself whether one is actually due. A player who has just watched a rewarded
+// ad for the bonus is left alone — two adverts in one breath is the thing that
+// makes people close the tab.
+function openTomorrow() {
+  if (game.day.number >= FIRST_AD_DAY && !game.ad.rewardedUsed) {
+    // Both ways out open tomorrow. An ad that was never filled, or one an
+    // adblocker stopped, must not leave somebody stuck on last night's books
+    // pressing a button that does nothing.
+    showAd('midgame', nextDay, nextDay);
+  } else {
+    nextDay();
+  }
+}
+
+function nextDay() {
+  // Last night's bonus is felt from this morning; the day itself then takes
+  // its own bite out of them.
+  restDay(game.progress);
+  refreshShop();
+  startNextDay(game.day, game.world);
+  game.ad.rewardedUsed = false;
+  game.ad.note = null;
+  game.player.carry = null;
+  game.spawnTimer = 1.4;
+  game.pending.length = 0;
+  cue('dayStart');
+  saveGame(game, game.store);
+  gameplayStart();
+}
+
+// Doubling the day's profit, in exchange for watching something. Offered once
+// a night and only on a night there is a profit to double; the reward is paid
+// in the finished callback and nowhere else, so an ad that never ran never
+// pays.
+function watchForBonus() {
+  const record = game.day.record;
+  const bonus = record ? record.net : 0;
+  if (bonus <= 0) return;
+  game.ad.rewardedUsed = true;
+  game.ad.note = null;
+  showAd('rewarded', () => {
+    game.wallet.money += bonus;
+    record.bonus = bonus;
+    game.ad.note = 'settle.adDone';
+    cue('coin');
+    saveGame(game, game.store);
+  }, () => {
+    // No ad, an adblocker, or the portal saying not yet. No reward, and the
+    // offer does not come back tonight: a button that can be pressed again and
+    // again until one lands is a button that teaches people to press it.
+    game.ad.note = 'settle.adNone';
+  });
+}
+
+// Everything an advert touches, in one place. The screen is frozen from the
+// request until the portal answers, the sound goes only when an advert really
+// starts, and both callbacks are guaranteed to run exactly once.
+function showAd(type, onFinish, onFail) {
+  if (game.ad.busy) return;
+  game.ad.busy = true;
+  gameplayStop();
+  const done = () => {
+    game.ad.busy = false;
+    setAdMute(false);
+    resumeAudio();
+  };
+  requestAd(type, {
+    onStart: () => { setAdMute(true); },
+    onFinish: () => { done(); onFinish?.(); },
+    onFail: () => { done(); onFail?.(); },
+  });
+}
+
 function update(dt) {
   game.elapsed += dt;
   const world = game.world;
+
+  // An advert is being fetched or is on screen. Nothing in the shop answers a
+  // press until the portal has said how it went.
+  if (game.ad.busy) {
+    setSizzle(0);
+    consumePress();
+    return;
+  }
 
   // Held upright: the clock stops with everything else, and whatever press
   // turned the phone does not also walk the cook across the room.
@@ -350,6 +445,10 @@ function update(dt) {
     const press = consumePress();
     if (!press) return;
 
+    if (!press.confirm && hitRewardButton(press.x, press.y, game.day.record, game.ad)) {
+      watchForBonus();
+      return;
+    }
     if (!press.confirm) {
       const bought = hitUpgrade(press.x, press.y, game.offers);
       if (bought) {
@@ -362,17 +461,8 @@ function update(dt) {
       }
     }
     if (press.confirm || hitNextButton(press.x, press.y)) {
-      // Last night's bonus is felt from this morning; the day itself then
-      // takes its own bite out of them.
-      restDay(game.progress);
-      refreshShop();
-      startNextDay(game.day, world);
-      game.player.carry = null;
-      game.spawnTimer = 1.4;
-      game.pending.length = 0;
-      cue('dayStart');
-      saveGame(game, game.store);
-      gameplayStart();
+      cue('button');
+      openTomorrow();
     }
     return;
   }
@@ -660,8 +750,11 @@ function render() {
   if (game.day.phase === 'closing') drawClosingBanner(ctx, game.day.closing);
   if (game.day.phase === 'settlement') {
     drawSettlement(ctx, game.day.record, game.offers, game.wallet, game.elapsed,
-      { staff: game.progress.ops.staff, morale: moraleOf(game.progress) });
+      { staff: game.progress.ops.staff, morale: moraleOf(game.progress) }, game.ad);
   }
+  // Over everything, including the settlement: while this is up, nothing
+  // underneath it can be pressed.
+  if (game.ad.busy) drawAdWait(ctx, game.elapsed);
   ctx.restore();
 }
 
@@ -712,10 +805,15 @@ if (applySave(game, loadGame(game.store))) {
   snapshotWallet(game.day, game.wallet);
 }
 resize();
+// The portal joins in when it is ready, or never. Nothing waits for it.
+initSdk((settings) => setForcedMute(!!settings.muteAudio));
+
 initInput(canvas, toWorld, unlockAudio);
-// So a browser check can see whether the sound ever started, without the game
-// keeping a handle on anything it does not need.
+// So a browser check can see whether the sound ever started and whether
+// anything is silencing it, without the game keeping a handle on anything it
+// does not need. Nothing in the game reads either.
 window.bunsikAudioState = audioState;
+window.bunsikAudioMuted = audioSilenced;
 // A tab in the background, or a portal advert over the top of the game, is a
 // room somebody has left.
 document.addEventListener('visibilitychange', () => {

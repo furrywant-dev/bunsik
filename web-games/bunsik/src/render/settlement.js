@@ -18,12 +18,26 @@ const ROW_H = 62;
 const ROW_TOP = PY + 112;
 const ROW_GAP = 8;
 
-export const NEXT_BUTTON = {
-  x: WORLD_W / 2 - 130,
-  y: PY + PANEL.h - 62,
-  w: 260,
-  h: 48,
+// Two buttons, side by side, drawn exactly alike on purpose. The portal's
+// rules say the way out of a rewarded ad offer has to look the same as the way
+// into it — same size, same font, same colour — so that taking the ad is never
+// the only button that looks like a button. Both stay where they are whether
+// or not the offer is on, because an offer that appears and shoves the next-day
+// button sideways is an offer that gets pressed by accident.
+const BTN = { w: 260, h: 48 };
+export const REWARD_BUTTON = {
+  x: WORLD_W / 2 - BTN.w - 12, y: PY + PANEL.h - 62, w: BTN.w, h: BTN.h,
 };
+export const NEXT_BUTTON = {
+  x: WORLD_W / 2 + 12, y: PY + PANEL.h - 62, w: BTN.w, h: BTN.h,
+};
+
+// Whether there is anything to offer tonight: a profit to double, and the
+// offer not already taken. A losing day has nothing to double, and the portal
+// asks that an offer already used be hidden rather than greyed out.
+export function rewardOffered(record, adState) {
+  return !!record && record.net > 0 && !!adState && !adState.rewardedUsed;
+}
 
 export function upgradeRowRect(i) {
   return { x: COL_R, y: ROW_TOP + i * (ROW_H + ROW_GAP), w: ROW_W, h: ROW_H };
@@ -35,6 +49,10 @@ function inside(r, x, y) {
 
 export function hitNextButton(x, y) { return inside(NEXT_BUTTON, x, y); }
 
+export function hitRewardButton(x, y, record, adState) {
+  return rewardOffered(record, adState) && inside(REWARD_BUTTON, x, y);
+}
+
 export function hitUpgrade(x, y, offers) {
   for (let i = 0; i < offers.length; i++) {
     if (inside(upgradeRowRect(i), x, y)) return offers[i].id;
@@ -42,7 +60,7 @@ export function hitUpgrade(x, y, offers) {
   return null;
 }
 
-export function drawSettlement(ctx, record, offers, wallet, t, crew) {
+export function drawSettlement(ctx, record, offers, wallet, t, crew, adState = null) {
   ctx.save();
   ctx.fillStyle = 'rgba(14,11,10,.72)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -67,7 +85,41 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew) {
   fillRound(ctx, -NEXT_BUTTON.w / 2, -NEXT_BUTTON.h / 2, NEXT_BUTTON.w, NEXT_BUTTON.h, 13, '#2dbd8a');
   text(ctx, say('settle.openTomorrow'), 0, 7, { size: 20, color: '#fff', align: 'center', weight: 800 });
   ctx.restore();
+
+  if (rewardOffered(record, adState)) drawRewardButton(ctx, record);
+  // What came of the last offer, said where the offer was, so the answer lands
+  // where the player was looking.
+  if (adState && adState.note) {
+    text(ctx, say(adState.note), REWARD_BUTTON.x + REWARD_BUTTON.w / 2,
+      REWARD_BUTTON.y - 14, {
+        size: 14, color: adState.note === 'settle.adDone' ? '#1f6f52' : '#8a8070',
+        align: 'center', weight: 700,
+      });
+  }
   ctx.restore();
+}
+
+// The offer. A play triangle says plainly that this is a video, which the
+// portal asks for: nobody should press it and be surprised by an advert.
+function drawRewardButton(ctx, record) {
+  const r = REWARD_BUTTON;
+  fillRound(ctx, r.x, r.y, r.w, r.h, 13, '#2dbd8a');
+  const cx = r.x + 26;
+  const cy = r.y + r.h / 2;
+  ctx.fillStyle = 'rgba(255,255,255,.22)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(cx - 4, cy - 6);
+  ctx.lineTo(cx + 6, cy);
+  ctx.lineTo(cx - 4, cy + 6);
+  ctx.closePath();
+  ctx.fill();
+  text(ctx, say('settle.adBonus'), r.x + r.w / 2 + 16, r.y + 30, {
+    size: 17, color: '#fff', align: 'center', weight: 800,
+  });
 }
 
 // Takings, then what it cost to be open, then what is actually left.

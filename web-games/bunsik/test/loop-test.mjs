@@ -18,7 +18,10 @@ import {
   createDay, updateDay, startNextDay, snapshotWallet, noteArrival,
   spawnIntervalFor, DAY_LENGTH, CLOSING_GRACE,
 } from '../src/sim/day.js';
-import { hitNextButton, NEXT_BUTTON, hitUpgrade, upgradeRowRect } from '../src/render/settlement.js';
+import {
+  hitNextButton, NEXT_BUTTON, REWARD_BUTTON, hitRewardButton, rewardOffered,
+  hitUpgrade, upgradeRowRect,
+} from '../src/render/settlement.js';
 import { createProgress, derive, offers, buy, priceOf } from '../src/sim/progress.js';
 import { SHOP_SIZE_IDS } from '../src/data/shops.js';
 import { OWNER_CHOICES } from '../src/data/sprites.js';
@@ -1124,6 +1127,94 @@ function fullService(w, p) {
   // And the two corner buttons must not sit on top of each other.
   check('the mute button is clear of the pause button',
     !hitPauseButton(SOUND_BTN.x, SOUND_BTN.y) && hitSoundButton(SOUND_BTN.x, SOUND_BTN.y));
+}
+
+// Advertising ---------------------------------------------------------------
+//
+// The one that matters: a rewarded ad that did not play must not pay. The
+// portal's own docs warn that an SDK given no error callback calls the finish
+// callback instead, so the wrapper is the only thing standing between a failed
+// ad and a free bonus.
+{
+  const fake = (behave) => {
+    globalThis.window = {
+      CrazyGames: {
+        SDK: {
+          init: async () => {},
+          game: { settings: {}, addSettingsChangeListener: () => {} },
+          ad: { requestAd: (type, cb) => behave(type, cb) },
+        },
+      },
+    };
+  };
+  const run = async (behave) => {
+    fake(behave);
+    const sdkmod = await import(`../src/sdk.js?v=${Math.random()}`);
+    await sdkmod.initSdk(() => {});
+    const seen = { start: 0, finish: 0, fail: 0, type: null };
+    sdkmod.requestAd('rewarded', {
+      onStart: () => { seen.start += 1; },
+      onFinish: () => { seen.finish += 1; },
+      onFail: () => { seen.fail += 1; },
+    });
+    seen.type = behave.type;
+    return seen;
+  };
+
+  const ok = await run((type, cb) => { cb.adStarted(); cb.adFinished(); });
+  check('an ad that played reports finished, once', ok.finish === 1 && ok.fail === 0);
+  check('and reports that it started', ok.start === 1);
+
+  const bad = await run((type, cb) => { cb.adStarted(); cb.adError({ code: 'unfilled' }); });
+  check('an ad that failed never reports finished', bad.finish === 0 && bad.fail === 1);
+
+  const cool = await run((type, cb) => cb.adError({ code: 'adCooldown' }));
+  check('being told it is too soon is a failure, not a reward', cool.finish === 0 && cool.fail === 1);
+
+  const twice = await run((type, cb) => { cb.adFinished(); cb.adFinished(); cb.adError({}); });
+  check('an SDK that calls back twice still pays once', twice.finish === 1 && twice.fail === 0);
+
+  let askedFor = null;
+  await run((type, cb) => { askedFor = type; cb.adFinished(); });
+  check('the ad asked for is the one requested', askedFor === 'rewarded');
+
+  // No portal in the page at all, which is every play outside CrazyGames.
+  globalThis.window = {};
+  const bare = await import(`../src/sdk.js?v=${Math.random()}`);
+  let failed = 0;
+  bare.requestAd('midgame', { onFinish: () => { failed -= 99; }, onFail: () => { failed += 1; } });
+  check('with no portal the request fails at once and never pays', failed === 1);
+  delete globalThis.window;
+}
+
+// The nightly offer --------------------------------------------------------
+{
+  const used = { rewardedUsed: true };
+  const fresh = { rewardedUsed: false };
+  check('a profitable day is worth doubling', rewardOffered({ net: 4000 }, fresh));
+  check('a day that lost money is not', !rewardOffered({ net: -200 }, fresh));
+  check('a day that broke even is not', !rewardOffered({ net: 0 }, fresh));
+  check('and the offer only comes once a night', !rewardOffered({ net: 4000 }, used));
+
+  // The portal requires the way out to look like the way in: same size, and
+  // neither button may sit on top of the other.
+  check('both buttons are the same size',
+    REWARD_BUTTON.w === NEXT_BUTTON.w && REWARD_BUTTON.h === NEXT_BUTTON.h);
+  check('and they do not overlap',
+    REWARD_BUTTON.x + REWARD_BUTTON.w < NEXT_BUTTON.x);
+  check('the offer is only pressable when it is on',
+    hitRewardButton(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4, { net: 4000 }, fresh)
+    && !hitRewardButton(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4, { net: 4000 }, used));
+  check('pressing where the offer is never starts tomorrow',
+    !hitNextButton(REWARD_BUTTON.x + REWARD_BUTTON.w / 2, REWARD_BUTTON.y + 4));
+
+  for (const lang of ['en', 'ko']) {
+    setLang(lang);
+    check(`every word the ads need reads in ${lang}`,
+      ['ad.wait', 'settle.adBonus', 'settle.adDone', 'settle.adNone']
+        .every((k) => say(k) !== k));
+  }
+  setLang('en');
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
