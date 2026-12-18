@@ -17,6 +17,9 @@ export const SHOP_LOOKS = {
     workLine: 312,
     backWall: 215,
     counterTop: 206,
+    // Where the painted counter begins and ends along the wall.
+    counterFrom: 150,
+    counterTo: 1160,
     // Its bar was rebuilt at sitting height; the stools moved a little when it
     // was, so these were measured again off the new picture.
     bar: [{ x: 153, y: 412 }, { x: 120, y: 514 }, { x: 86, y: 622 }],
@@ -35,10 +38,17 @@ export const SHOP_LOOKS = {
     workLine: 357,
     backWall: 268,
     counterTop: 259,
+    counterFrom: 172,
+    counterTo: 1125,
     // Three stools that a person can actually be told apart on. The old bar
     // ran them 92 apart down a wall drawn small; at 86 pixels a person that
-    // was three customers in a heap. These are 158 and 130 apart.
-    bar: [{ x: 180, y: 295 }, { x: 125, y: 453 }, { x: 75, y: 583 }],
+    // was three customers in a heap. These are 112 and 145 apart.
+    //
+    // Each one is the middle of its own seat, found by picking the red of the
+    // cushions out of the picture rather than by eye: the first was set 38
+    // pixels high at first, which sat its customer on the wall behind the
+    // stool.
+    bar: [{ x: 178, y: 333 }, { x: 130, y: 445 }, { x: 72, y: 590 }],
   },
 };
 
@@ -47,4 +57,13 @@ export const DEFAULT_LOOK = 'wood';
 
 export function shopLook(id) {
   return SHOP_LOOKS[id] || SHOP_LOOKS[DEFAULT_LOOK];
+}
+
+// How far back somebody on foot can stand at a given x. The counter is a solid
+// thing, not a line painted on the floor: in front of it the floor stops at
+// the work line, and anyone allowed past that line was drawn standing on the
+// counter top with their legs behind its face. Off either end of it — the wall
+// bar at one end, the door at the other — the floor runs back to the wall.
+export function floorTop(look, x) {
+  return x > look.counterFrom && x < look.counterTo ? look.workLine : look.backWall;
 }

@@ -205,9 +205,12 @@ export const STATION_HEIGHT = 104;
 // How tall a stove stands. Kept apart from the furniture, which is sized to
 // the seats measured off the background and must not move. A stove used to
 // take the same 104 and so stood taller than the 86 of the person working it,
-// which made the cook look like a child beside the pan. A work cart comes to
-// about chest height.
-export const STOVE_HEIGHT = 70;
+// which made the cook look like a child beside the pan. Cut to 70 that went
+// the other way: a cart and its pan together came up to the cook's knee, and
+// the kitchen read as a row of toys. These drawings are a cart with the
+// equipment already on it, so the whole thing standing as tall as the cook
+// puts its work surface at about the cook's waist, which is where one is.
+export const STOVE_HEIGHT = 86;
 // An ingredient bin is drawn this wide on the counter. The bins stand 56
 // world pixels apart, so a wider one would bury its neighbour. Set by width
 // rather than by height like everything else: the two sheets that carry bins
@@ -429,15 +432,17 @@ export const STATION_ART = {
   steamer: 'st_steamer', fryer: 'st_fryer', fridge: 'st_fridge',
 };
 
-// The same six stoves with something in them.
+// What each of the six has in it while it is working: a pot of ramen, a basket
+// in the oil, a steamer of dumplings. These are drawings of the equipment on
+// its own, with no cart under them, so they go on top of the cold cart rather
+// than in its place.
 //
 // Every frame here was measured off the sheet's own alpha channel rather than
 // read off the picture by eye. A working stove takes up exactly as much of the
-// counter as the cold one it stands in for, because the two are swapped the
-// instant cooking starts and stops. Matched on width, not height: these are
-// drawn far wider for their height than the props they replace, and matching
-// heights made the griddle twice as wide as its own stretch of counter and
-// put the cook standing in the middle of the pan.
+// counter as the cold one it stands on, matched on width, not height: these
+// are drawn far wider for their height than the props they sit on, and
+// matching heights made the griddle twice as wide as its own stretch of
+// counter and put the cook standing in the middle of the pan.
 const STOVE_BUSY = {
   pan: { sheet: TTEOK_SHEET, frame: [1098, 264, 516, 261] },
   pot: { sheet: COOKING_SHEET, frame: [19, 218, 432, 353] },
@@ -449,10 +454,22 @@ const STOVE_BUSY = {
   fridge: { sheet: FRIDGE_SHEET, frame: [0, 0, 280, 700] },
 };
 
+// How far up each cold prop its own work surface is, as a share of the
+// drawing's height, read off the front lip of the cart in each picture. The
+// busy drawings above are of the pot, the basket and the pan by themselves,
+// with no cart under them, so they have to be stood on the cart rather than
+// put in its place: swapping them in outright took the cart away and left the
+// pan cooking at the cook's knee, on the floor.
+const DECK = { pan: 0.50, prep: 0.50, pot: 0.44, fryer: 0.41, steamer: 0.48, fridge: 0 };
+
 export const STATION_BUSY = {};
 for (const [id, art] of Object.entries(STOVE_BUSY)) {
   const idle = PROPS[STATION_ART[id]];
-  STATION_BUSY[id] = { ...art, scale: (idle.frame[2] * idle.scale) / art.frame[2] };
+  STATION_BUSY[id] = {
+    ...art,
+    scale: (idle.frame[2] * idle.scale) / art.frame[2],
+    deck: Math.round(idle.frame[3] * idle.scale * DECK[id]),
+  };
 }
 
 // What a customer is waiting for, as a picture. The bubble used to say it in

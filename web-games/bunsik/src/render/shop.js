@@ -95,16 +95,18 @@ export function drawStation(ctx, st, d = FULL_SHOP) {
   const busyWith = cooking(st);
   const dish = busyWith ? MENU[busyWith] : null;
   groundShadow(ctx, st.x, st.y + 30, 42, 9);
-  // A stove with something in it is drawn with that something in it. The cold
-  // stove and the working one are the same object at the same height, so the
-  // swap reads as the pan filling rather than as the furniture changing.
-  const working = busyWith && st.rate !== 0 && STATION_BUSY[st.id];
-  if (working && ready(working.sheet)
-    && drawSprite(ctx, working.sheet, working.frame, st.x, st.y + 30, working.scale)) {
-    // drawn
-  } else if (!prop(ctx, STATION_ART[st.id], st.x, st.y + 30)) {
+  // A stove with something in it is drawn with that something in it. The cart
+  // stays where it is and the cooking goes on top of it: the busy drawings are
+  // of the pan and the pot alone, so standing one in the cart's place took the
+  // cart away and left the food cooking on the floor at the cook's knee.
+  if (!prop(ctx, STATION_ART[st.id], st.x, st.y + 30)) {
     fillRound(ctx, st.x - 44, st.y - 28, 88, 60, 9, '#8e9aa3');
     fillRound(ctx, st.x - 38, st.y - 24, 76, 40, 6, dish ? dish.sauce : '#3f4750');
+  }
+  const working = busyWith && st.rate !== 0 && STATION_BUSY[st.id];
+  if (working && ready(working.sheet)) {
+    drawSprite(ctx, working.sheet, working.frame,
+      st.x, st.y + 30 - working.deck, working.scale);
   }
 
   if (dish) {

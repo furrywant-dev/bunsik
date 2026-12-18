@@ -48,7 +48,7 @@ import {
   setForcedMute, setAdMute,
 } from './audio.js';
 import { shopSize, DEFAULT_SHOP_SIZE } from './data/shops.js';
-import { DEFAULT_LOOK, shopLook } from './data/looks.js';
+import { DEFAULT_LOOK, shopLook, floorTop } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { drawRotate } from './render/rotate.js';
 import { setLang, detectLang, getLang } from './i18n.js';
@@ -236,6 +236,26 @@ function goalFor(x, y) {
 // spot against the fixed step.
 const ARRIVED = 7;
 
+// The counter is furniture, and the cook walks round it rather than over it.
+// Without this the cook could walk up to the back wall anywhere, which at the
+// counter meant standing on the counter top among the ingredient bins with
+// both legs hidden behind its face.
+//
+// Pushed out along whichever edge is nearest, not simply dropped to the work
+// line: coming at the counter from the end of the bar, a drop would teleport
+// the cook most of the way down the room, where sliding along the end of the
+// counter is what walking into it should feel like.
+function keepOffCounter(pl, look) {
+  if (pl.y >= look.workLine) return;
+  if (pl.x <= look.counterFrom || pl.x >= look.counterTo) return;
+  const down = look.workLine - pl.y;
+  const left = pl.x - look.counterFrom;
+  const right = look.counterTo - pl.x;
+  if (down <= left && down <= right) pl.y = look.workLine;
+  else if (left < right) pl.x = look.counterFrom;
+  else pl.x = look.counterTo;
+}
+
 function updatePlayer(dt) {
   const pl = game.player;
   const dir = readMove(pl.x, pl.y);
@@ -274,7 +294,9 @@ function updatePlayer(dt) {
     if (dir.x > 0.1) pl.facing = 1;
   }
   pl.x = clamp(pl.x, 40, WORLD_W - 40);
-  pl.y = clamp(pl.y, shopLook(game.progress.shop.look).backWall, WORLD_H - 30);
+  const room = shopLook(game.progress.shop.look);
+  pl.y = clamp(pl.y, room.backWall, WORLD_H - 30);
+  keepOffCounter(pl, room);
 
   game.actionCooldown = Math.max(0, game.actionCooldown - dt);
   if (game.actionCooldown > 0) return;
@@ -597,10 +619,11 @@ function update(dt) {
   const tap = consumeTap();
   if (tap) {
     const g = goalFor(tap.x, tap.y);
-    game.player.goal = {
-      x: clamp(g.x, 40, WORLD_W - 40),
-      y: clamp(g.y, shopLook(game.progress.shop.look).backWall, WORLD_H - 30),
-    };
+    const room = shopLook(game.progress.shop.look);
+    const x = clamp(g.x, 40, WORLD_W - 40);
+    // A tap on the counter itself is a tap on the floor in front of it, so
+    // the walk ends somewhere the cook can actually stand.
+    game.player.goal = { x, y: clamp(g.y, floorTop(room, x), WORLD_H - 30) };
   }
 
   updatePlayer(dt);
