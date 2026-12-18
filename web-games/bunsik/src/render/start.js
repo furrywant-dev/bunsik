@@ -387,20 +387,30 @@ function drawSizes(ctx, size) {
     text(ctx, pyeong, r.x + col, r.y + 31, {
       size: 16, color: ACCENT, align: 'right', weight: 800,
     });
-    text(ctx, blurbOf(s), r.x + 18, r.y + 54, {
-      size: fit(ctx, blurbOf(s), 13, col - 18, 400), color: MUTED,
+    // How many days the shop could stand still and still pay its rent. On the
+    // thirty pyeong card that number is one, and a player who finds that out
+    // on the evening of day one has already spent their only day on it, so
+    // the card says it instead of the blurb.
+    const runway = Math.floor(s.startingMoney / s.dailyRent);
+    const tight = runway <= 1;
+    const note = tight ? say('start.tight') : blurbOf(s);
+    text(ctx, note, r.x + 18, r.y + 54, {
+      size: fit(ctx, note, 13, col - 18, 400), color: tight ? ACCENT : MUTED,
     });
 
     const stats = [
       [say('start.money'), s.startingMoney.toLocaleString()],
       [say('start.rent'), s.dailyRent.toLocaleString() + say('settle.perDay')],
+      [say('start.runway'), say('start.days', { n: runway }), tight],
       [say('start.seats'), String(seatsOf(s))],
       [say('start.staff'), String(s.staffMax)],
     ];
-    stats.forEach(([label, value], n) => {
-      const y = r.y + 84 + n * 25;
-      text(ctx, label, r.x + 18, y, { size: 13, color: MUTED });
-      text(ctx, value, r.x + col, y, { size: 14, color: INK, align: 'right', weight: 700 });
+    stats.forEach(([label, value, warn], n) => {
+      const y = r.y + 80 + n * 22;
+      text(ctx, label, r.x + 18, y, { size: 13, color: warn ? ACCENT : MUTED });
+      text(ctx, value, r.x + col, y, {
+        size: 14, color: warn ? ACCENT : INK, align: 'right', weight: 700,
+      });
     });
 
     const art = ROOM_ART[s.id];
