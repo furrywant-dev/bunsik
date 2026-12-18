@@ -23,7 +23,7 @@ import {
   drawTableTop, drawKiosk,
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
-import { text, circle, clamp, meter } from './render/draw.js';
+import { text, textWidth, circle, clamp, meter } from './render/draw.js';
 import { initInput, readMove, input, consumePress } from './input.js';
 import {
   createDay, updateDay, startNextDay, snapshotWallet, noteArrival,
@@ -460,28 +460,45 @@ function hudScrim() {
 const HUD_SCRIM_H = 96;
 const HUD_SHADOW = 'rgba(0,0,0,.55)';
 
+// From the left edge of the coin to the first menu sign, with a little air.
+const HUD_LEFT_ROOM = 296;
+
+// How wide the money, the served count and the walkouts come to at a given
+// scale, measured the same way they are drawn.
+function hudRowWidth(money, served, walkouts, s) {
+  return 35 * s + textWidth(ctx, money, 26 * s, 800) + 22 * s
+    + 14 * s + textWidth(ctx, served, 22 * s, 700) + 26 * s
+    + 12 * s + textWidth(ctx, walkouts, 22 * s, 700);
+}
+
 function drawHud() {
   hudScrim();
 
-  circle(ctx, 36, 41, 13, '#ffd166');
-  circle(ctx, 36, 41, 9, '#f2b749');
   const money = game.wallet.money.toLocaleString();
-  text(ctx, money, 58, 49, {
-    size: 26, color: '#fff', weight: 800, stroke: HUD_SHADOW, strokeWidth: 3,
+  const served = String(game.wallet.served);
+  const walkouts = String(game.wallet.walkouts);
+
+  // Everything on the left has to be finished before the menu signs painted on
+  // the wall start at x 328. All three numbers grow a digit at a time over a
+  // long run, and a shop that has taken a million and served four figures ran
+  // the row straight over the first sign. So the row is measured and shrunk to
+  // fit rather than wrapped or rounded off: the money is the one number a
+  // player checks to the won, and 1.2M is not that number.
+  const need = hudRowWidth(money, served, walkouts, 1);
+  const s = Math.max(0.6, Math.min(1, HUD_LEFT_ROOM / need));
+
+  circle(ctx, 23 + 13 * s, 41, 13 * s, '#ffd166');
+  circle(ctx, 23 + 13 * s, 41, 9 * s, '#f2b749');
+  text(ctx, money, 23 + 35 * s, 49, {
+    size: 26 * s, color: '#fff', weight: 800, stroke: HUD_SHADOW, strokeWidth: 3,
   });
 
-  // The menu signs are painted on the wall from x 328 to x 1040, so the HUD
-  // keeps to the bare wall on either side of them. Both counters run on from
-  // the money rather than sitting at fixed marks, because all three grow a
-  // digit at a time over a long run. text() leaves the font it drew with on
-  // the context, so each measure here reads the string just drawn.
-  const served = String(game.wallet.served);
-  const statsX = Math.max(190, 58 + ctx.measureText(money).width + 22);
-  text(ctx, '\u2665', statsX, 49, { size: 22, color: '#2dbd8a', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
-  text(ctx, served, statsX + 14, 48, { size: 22, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
-  const warnX = statsX + 14 + ctx.measureText(served).width + 26;
-  text(ctx, '!', warnX, 49, { size: 22, color: '#ef476f', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
-  text(ctx, String(game.wallet.walkouts), warnX + 12, 48, { size: 22, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
+  const statsX = 23 + 35 * s + textWidth(ctx, money, 26 * s, 800) + 22 * s;
+  text(ctx, '\u2665', statsX, 49, { size: 22 * s, color: '#2dbd8a', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
+  text(ctx, served, statsX + 14 * s, 48, { size: 22 * s, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
+  const warnX = statsX + 14 * s + textWidth(ctx, served, 22 * s, 700) + 26 * s;
+  text(ctx, '!', warnX, 49, { size: 22 * s, color: '#ef476f', align: 'center', stroke: HUD_SHADOW, strokeWidth: 3 });
+  text(ctx, walkouts, warnX + 12 * s, 48, { size: 22 * s, color: '#fff', weight: 700, stroke: HUD_SHADOW, strokeWidth: 3 });
 
   // day and remaining service time, on the wall to the right of the signs,
   // with the pause button on the end of the row
