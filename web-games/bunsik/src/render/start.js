@@ -13,8 +13,8 @@
 
 import { fillRound, text, textWidth } from './draw.js';
 import { drawCharacter, makeLook } from './character.js';
-import { drawBackground } from './atlas.js';
-import { OWNER_CHOICES } from '../data/sprites.js';
+import { drawBackground, ready, drawSprite } from './atlas.js';
+import { OWNER_CHOICES, LOGO_ART, ROOM_ART } from '../data/sprites.js';
 import { SHOP_SIZE_IDS, SHOP_SIZES, shopSize, seatsOf } from '../data/shops.js';
 import { SHOP_LOOKS, LOOK_IDS } from '../data/looks.js';
 import { ORDER_MODES, PAY_MODES, STAFF } from '../data/operations.js';
@@ -30,8 +30,15 @@ const LANG = { w: 104, h: 34, y: 24, gap: 8, right: 26 };
 // Mirrored across from the languages. The room you pick is the one already
 // painted behind this screen, so the choice shows itself as you make it.
 const LOOK = { w: 104, h: 34, y: 24, gap: 8, left: 26 };
-const OWNER = { w: 96, h: 116, gap: 12, y: 116 };
-const SIZE = { w: 300, h: 186, gap: 24, y: 262 };
+const OWNER = { w: 96, h: 104, gap: 12, y: 142 };
+const SIZE = { w: 380, h: 180, gap: 22, y: 268 };
+// The name of the game, as lettering. It sits between the two rows of pills
+// at the top, which are far enough out to either side to leave it the middle.
+const LOGO = { y: 18, h: 100 };
+// The room drawn inside each shop card. One scale for all three, so the thirty
+// pyeong room is visibly a bigger room than the ten, which is the whole reason
+// the pictures are there.
+const ROOM = { w: 124, cx: 300, cy: 92 };
 const OPS = { w: 300, h: 92, gap: 24, y: 480 };
 const PILL = { h: 30, gap: 6 };
 export const OPEN_BUTTON = { x: WORLD_W / 2 - 170, y: 628, w: 340, h: 58 };
@@ -173,6 +180,14 @@ function heading(ctx, str, y) {
   text(ctx, str, WORLD_W / 2, y, { size: 14, color: MUTED, align: 'center', weight: 800 });
 }
 
+// The largest size at or below `size` that fits `max` pixels, down to a floor
+// where shrinking further would be worse than the overlap it avoids.
+function fit(ctx, str, size, max, weight) {
+  let n = size;
+  while (n > 11 && textWidth(ctx, str, n, weight) > max) n -= 1;
+  return n;
+}
+
 function chosenRing(ctx, r) {
   ctx.save();
   ctx.strokeStyle = ACCENT;
@@ -189,7 +204,17 @@ const TITLE_BIG = 38;
 const TITLE_SMALL = 19;
 const TITLE_GAP = 13;
 
-function drawTitle(ctx) {
+function drawTitle(ctx, lang) {
+  const art = LOGO_ART[lang] || LOGO_ART.en;
+  if (ready(art.sheet)
+    && drawSprite(ctx, art.sheet, art.frame, WORLD_W / 2, LOGO.y + LOGO.h,
+      LOGO.h / art.frame[3])) return;
+  // Until the lettering has loaded, the name is set in type rather than
+  // missing: a title that pops in late is better than a screen with no name.
+  drawTitleText(ctx);
+}
+
+function drawTitleText(ctx) {
   const slogan = say('start.slogan');
   const name = say('start.title');
   const sub = say('start.sub');
@@ -213,13 +238,13 @@ export function drawStart(ctx, choice, time) {
   ctx.fillStyle = 'rgba(253,246,234,.88)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-  drawTitle(ctx);
+  drawTitle(ctx, choice.lang);
 
   drawLangs(ctx, choice.lang);
   drawLooks(ctx, choice.look);
-  heading(ctx, say('start.owner'), 102);
+  heading(ctx, say('start.owner'), 132);
   drawOwners(ctx, choice.owner, time);
-  heading(ctx, say('start.size'), 246);
+  heading(ctx, say('start.size'), 254);
   drawSizes(ctx, choice.size);
   heading(ctx, say('start.ops'), 464);
   drawOps(ctx, choice);
@@ -271,11 +296,23 @@ function drawSizes(ctx, size) {
     fillRound(ctx, r.x, r.y, r.w, r.h, 14, on ? '#fff' : '#f2e9da');
     if (on) chosenRing(ctx, r);
 
-    text(ctx, nameOf(s), r.x + 18, r.y + 32, { size: 20, color: INK, weight: 800 });
-    text(ctx, say('start.pyeong', { n: s.pyeong }), r.x + r.w - 18, r.y + 31, {
+    // The numbers live in the left column; the room has the right.
+    const col = ROOM.cx - ROOM.w / 2 - 14;
+
+    const pyeong = say('start.pyeong', { n: s.pyeong });
+    const wPyeong = textWidth(ctx, pyeong, 16, 800);
+    // The name shrinks to leave the floor area room rather than running under
+    // it: shop names are translated, and one of them will always be the long
+    // one in some language.
+    text(ctx, nameOf(s), r.x + 18, r.y + 32, {
+      size: fit(ctx, nameOf(s), 20, col - 18 - wPyeong - 12, 800), color: INK, weight: 800,
+    });
+    text(ctx, pyeong, r.x + col, r.y + 31, {
       size: 16, color: ACCENT, align: 'right', weight: 800,
     });
-    text(ctx, blurbOf(s), r.x + 18, r.y + 54, { size: 13, color: MUTED });
+    text(ctx, blurbOf(s), r.x + 18, r.y + 54, {
+      size: fit(ctx, blurbOf(s), 13, col - 18, 400), color: MUTED,
+    });
 
     const stats = [
       [say('start.money'), s.startingMoney.toLocaleString()],
@@ -286,8 +323,14 @@ function drawSizes(ctx, size) {
     stats.forEach(([label, value], n) => {
       const y = r.y + 84 + n * 25;
       text(ctx, label, r.x + 18, y, { size: 13, color: MUTED });
-      text(ctx, value, r.x + r.w - 18, y, { size: 14, color: INK, align: 'right', weight: 700 });
+      text(ctx, value, r.x + col, y, { size: 14, color: INK, align: 'right', weight: 700 });
     });
+
+    const art = ROOM_ART[s.id];
+    if (art) {
+      drawSprite(ctx, art.sheet, art.frame, r.x + ROOM.cx, r.y + ROOM.cy,
+        ROOM.w / ROOM_ART.large.frame[2], { anchor: 'center' });
+    }
   }
 }
 

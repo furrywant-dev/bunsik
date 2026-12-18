@@ -1,9 +1,12 @@
 // End of day. What came in, what went out, who came through the door, and
 // what the takings could be spent on.
 
-import { fillRound, text, circle } from './draw.js';
-import { drawCharacter, makeLook } from './character.js';
+import { fillRound, text, circle, textWidth } from './draw.js';
+import { drawCharacter, makeLook, drawDish } from './character.js';
+import { ready, drawSprite } from './atlas.js';
+import { PROPS, UPGRADE_ART } from '../data/sprites.js';
 import { CUSTOMER_TYPES, TEMPERS } from '../data/customers.js';
+import { MENU } from '../data/menu.js';
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import { say, nameOf, hintOf } from '../i18n.js';
 import { MORALE } from '../data/operations.js';
@@ -221,6 +224,45 @@ function drawFaces(ctx, record) {
   });
 }
 
+// A row of money with no picture on it is a line of a receipt. Most of what
+// is for sale is already drawn somewhere in the shop, so the row shows the
+// thing itself: the machine, the table, the plate of food it puts on the menu.
+const OFFER_ART = {
+  order_kiosk: PROPS.kiosk_order,
+  pay_kiosk: PROPS.kiosk_pay,
+  robot: PROPS.robot,
+  tables: PROPS.table,
+  pass: PROPS.st_pass,
+  takeaway: PROPS.st_takeaway,
+  griddle: PROPS.st_pan,
+  staff: UPGRADE_ART.staff,
+  staff_fire: UPGRADE_ART.staff,
+  bonus: UPGRADE_ART.bonus,
+};
+const ICON = 46;
+// A row is a fixed width and its text is translated, so the longest hint in
+// some language will always be too long for it. It shrinks rather than runs
+// out past the edge of its own row.
+function fit(ctx, str, size, max, weight) {
+  let n = size;
+  while (n > 9 && textWidth(ctx, str, n, weight) > max) n -= 1;
+  return n;
+}
+
+// Fitted to the box rather than drawn at its shop size: these sit side by side
+// in a list, where a tall machine and a small plate have to read as one row.
+function offerIcon(ctx, o, cx, cy) {
+  if (MENU[o.id]) {
+    drawDish(ctx, cx, cy, MENU[o.id], 0.9);
+    return;
+  }
+  const art = OFFER_ART[o.id];
+  if (!art || !ready(art.sheet)) return;
+  const [, , fw, fh] = art.frame;
+  drawSprite(ctx, art.sheet, art.frame, cx, cy, ICON / Math.max(fw, fh),
+    { anchor: 'center' });
+}
+
 function drawUpgrades(ctx, offers, wallet) {
   text(ctx, say('settle.runShop'), COL_R, PY + 92, { size: 14, color: '#8a8070', weight: 800 });
   circle(ctx, COL_R + ROW_W - 84, PY + 86, 11, '#ffd166');
@@ -250,9 +292,18 @@ function drawUpgrades(ctx, offers, wallet) {
       ctx.restore();
     }
 
+    ctx.save();
+    if (!afford) ctx.globalAlpha = 0.45;
+    offerIcon(ctx, o, r.x + 36, r.y + 31);
+    ctx.restore();
+
     const title = afford ? (o.refund ? '#8d4a63' : '#1f6f52') : '#8a8070';
-    text(ctx, nameOf(o), r.x + 14, r.y + 25, { size: 15, color: title, weight: 800 });
-    text(ctx, hintOf(o), r.x + 14, r.y + 45, { size: 12, color: '#9a9080', weight: 600 });
+    text(ctx, nameOf(o), r.x + 66, r.y + 25, {
+      size: fit(ctx, nameOf(o), 15, r.w - 66 - 98, 800), color: title, weight: 800,
+    });
+    text(ctx, hintOf(o), r.x + 66, r.y + 45, {
+      size: fit(ctx, hintOf(o), 12, r.w - 66 - 60, 600), color: '#9a9080', weight: 600,
+    });
 
     if (o.max > 1) {
       text(ctx, `${o.level}/${o.max}`, r.x + r.w - 14, r.y + 45, {

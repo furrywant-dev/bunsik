@@ -27,6 +27,17 @@ export const TTEOK_SHEET = 'tteok';
 // than built out of circles and letters, because a ring and a dot said the
 // same thing whichever of the four it meant.
 export const STATUS_SHEET = 'status';
+// The name of the game, drawn rather than set in a system font. Two files,
+// because a logo is lettering: the Korean one is not the English one scaled.
+export const LOGO_SHEETS = { en: 'logoEn', ko: 'logoKo' };
+// The three shops as rooms you can look into, for the screen where you pick
+// one. Drawn at three different sizes on purpose, and drawn at one scale here,
+// so the big shop looks big next to the small one.
+export const ROOMS_SHEET = 'rooms';
+// What the money buys, for the screen where you spend it.
+export const UPGRADE_SHEET = 'upgrades';
+// The drinks fridge, open, with a glass being poured.
+export const FRIDGE_SHEET = 'fridge';
 export const SEATED_SHEET = 'peopleSeated';
 
 // The same cast drawn again with a different face.
@@ -147,6 +158,11 @@ export const SHEET_FILES = {
   [COOKING_SHEET]: 'sheet-cooking.webp',
   [TTEOK_SHEET]: 'sheet-tteok.webp',
   [STATUS_SHEET]: 'sheet-status.webp',
+  [LOGO_SHEETS.en]: 'logo-en.webp',
+  [LOGO_SHEETS.ko]: 'logo-ko.webp',
+  [ROOMS_SHEET]: 'sheet-rooms.webp',
+  [UPGRADE_SHEET]: 'sheet-upgrades.webp',
+  [FRIDGE_SHEET]: 'sheet-fridge.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
   [MOOD_SHEETS.cross]: 'sheet-characters-cross.webp',
@@ -166,6 +182,7 @@ const REF = {
   cooking: 417,
   tteok: 303,
   status: 513,
+  upgrades: 545,
 };
 
 // How tall the tallest person stands in the shop, in world pixels.
@@ -411,10 +428,9 @@ const STOVE_BUSY = {
   prep: { sheet: COOKING_SHEET, frame: [464, 258, 472, 310] },
   steamer: { sheet: COOKING_SHEET, frame: [956, 154, 359, 417] },
   fryer: { sheet: COOKING_SHEET, frame: [1345, 227, 416, 341] },
-  // The drinks fridge is not here on purpose. Nothing cooks in it — a bottle
-  // is out in under a second — and the drawing of it is a squat cabinet where
-  // the one already in the shop is a tall one, so swapping them would be a
-  // piece of furniture changing shape for no reason anybody could read.
+  // The fridge is its own file: a cabinet with its door open is far taller
+  // for its width than anything that fits on a strip beside a griddle.
+  fridge: { sheet: FRIDGE_SHEET, frame: [0, 0, 280, 700] },
 };
 
 export const STATION_BUSY = {};
@@ -435,6 +451,33 @@ export const STATUS_ART = {
 };
 for (const art of Object.values(STATUS_ART)) {
   art.scale = STATUS_HEIGHT / REF.status;
+}
+
+// The title, by language. Nothing is scaled here: the start screen fits it to
+// the band it has, and the two files are different shapes.
+export const LOGO_ART = {
+  en: { sheet: LOGO_SHEETS.en, frame: [0, 0, 1175, 400] },
+  ko: { sheet: LOGO_SHEETS.ko, frame: [0, 0, 863, 400] },
+};
+
+// The three shops, measured off the sheet's alpha. One scale for all three,
+// set by the caller, because the sizes relative to each other are the point.
+export const ROOM_ART = {
+  small: { sheet: ROOMS_SHEET, frame: [79, 138, 459, 469] },
+  mid: { sheet: ROOMS_SHEET, frame: [681, 106, 559, 532] },
+  large: { sheet: ROOMS_SHEET, frame: [1398, 56, 683, 604] },
+};
+
+// What each way of running the shop looks like.
+export const UPGRADE_HEIGHT = 44;
+export const UPGRADE_ART = {
+  order_inperson: { sheet: UPGRADE_SHEET, frame: [42, 94, 465, 545] },
+  pay_inperson: { sheet: UPGRADE_SHEET, frame: [562, 151, 474, 469] },
+  staff: { sheet: UPGRADE_SHEET, frame: [1091, 145, 496, 476] },
+  bonus: { sheet: UPGRADE_SHEET, frame: [1647, 232, 490, 315] },
+};
+for (const art of Object.values(UPGRADE_ART)) {
+  art.scale = UPGRADE_HEIGHT / REF.upgrades;
 }
 
 // The eleven bins that came on a sheet of their own, in the order the slicer
