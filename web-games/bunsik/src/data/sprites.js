@@ -50,6 +50,12 @@ export const SHOES_SHEET = 'shoes';
 // inside each one was punched out after it arrived, so the kitchen behind
 // shows through and the heat lamps still hang in front of it.
 export const PASS_SHEET = 'pass';
+// An arm coming down through the hatch with a plate, and going back empty.
+export const PASS_HAND_SHEET = 'passHand';
+// The head cook, seen through the hatch, in the four moods the kitchen has.
+export const CHEF_FACE_SHEET = 'chefFace';
+// The five people a kitchen can hold. A small shop has only the first.
+export const KITCHEN_CREW_SHEET = 'kitchenCrew';
 export const SEATED_SHEET = 'peopleSeated';
 
 // The same cast drawn again with a different face.
@@ -180,6 +186,9 @@ export const SHEET_FILES = {
   [FEELING_SHEET]: 'sheet-mood.webp',
   [SHOES_SHEET]: 'icon-shoes.webp',
   [PASS_SHEET]: 'sheet-pass.webp',
+  [PASS_HAND_SHEET]: 'sheet-pass-hand.webp',
+  [CHEF_FACE_SHEET]: 'sheet-chef-face.webp',
+  [KITCHEN_CREW_SHEET]: 'sheet-kitchen-crew.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
   [MOOD_SHEETS.cross]: 'sheet-characters-cross.webp',
@@ -206,6 +215,7 @@ const REF = {
   upgrades: 545,
   food3: 358,
   mood: 682,
+  kitchenCrew: 549,
 };
 
 // How tall the tallest person stands in the shop, in world pixels.
@@ -527,6 +537,36 @@ export const ROOM_ART = {
 export const PASS_ART = {
   wood: { sheet: PASS_SHEET, frame: [28, 127, 845, 414], opening: [88, 65, 670, 286] },
   steel: { sheet: PASS_SHEET, frame: [1124, 127, 847, 414], opening: [83, 59, 683, 298] },
+};
+
+// The hand coming through the hatch. The three drawings do not share a box,
+// because the arm reaches further on the middle one, so each carries `entry`:
+// where the arm crosses the top of its own frame. Line that up with the top of
+// the hatch and the arm stays put while the plate moves.
+export const PASS_HAND = [
+  { sheet: PASS_HAND_SHEET, frame: [155, 0, 356, 407], entry: 174 },
+  { sheet: PASS_HAND_SHEET, frame: [822, 0, 356, 595], entry: 207 },
+  { sheet: PASS_HAND_SHEET, frame: [1576, 0, 194, 411], entry: 133 },
+];
+
+// The head cook's four moods. Same box every time, so they swap in place.
+export const CHEF_FACE = {
+  calm: { sheet: CHEF_FACE_SHEET, frame: [84, 55, 345, 389] },
+  busy: { sheet: CHEF_FACE_SHEET, frame: [584, 55, 345, 389] },
+  glad: { sheet: CHEF_FACE_SHEET, frame: [1084, 55, 345, 389] },
+  cross: { sheet: CHEF_FACE_SHEET, frame: [1584, 55, 345, 389] },
+};
+
+// The kitchen's five, drawn standing on one line, so one scale fits all five
+// and nobody floats. Heights are their real ones: the chef is the tallest and
+// the prep hand the shortest, which is what the drawing was asked for.
+const CREW_SCALE = CHARACTER_HEIGHT / REF.kitchenCrew;
+export const KITCHEN_CREW = {
+  chef: { sheet: KITCHEN_CREW_SHEET, frame: [62, 26, 277, 549], scale: CREW_SCALE },
+  prep: { sheet: KITCHEN_CREW_SHEET, frame: [445, 98, 311, 478], scale: CREW_SCALE },
+  dish: { sheet: KITCHEN_CREW_SHEET, frame: [877, 53, 245, 523], scale: CREW_SCALE },
+  cook: { sheet: KITCHEN_CREW_SHEET, frame: [1273, 75, 254, 500], scale: CREW_SCALE },
+  fry: { sheet: KITCHEN_CREW_SHEET, frame: [1701, 63, 200, 512], scale: CREW_SCALE },
 };
 
 // What is behind the hatch. A bigger shop has a bigger kitchen, and the three
