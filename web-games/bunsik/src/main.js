@@ -68,7 +68,7 @@ import {
   createKitchenView, updateKitchenView, kitchenGoal, wayIn, wayOut, roleAt,
   canGoThrough, WAY_IN,
 } from './sim/kitchenroom.js';
-import { drawKitchenRoom, drawWayIn } from './render/kitchenroom.js';
+import { drawKitchenRoom, drawWayIn, drawWayMark } from './render/kitchenroom.js';
 import {
   pushLift, rushOf, breakRate, BREAKAGE,
 } from './data/kitchen-crew.js';
@@ -315,10 +315,19 @@ function goalFor(x, y) {
   const p = nearestParty(x, y, 64);
   if (p) return { x: p.x, y: p.y + STAND_AT_SEAT };
   // The hatch is worked from the floor in front of it. Tapping the window, the
-  // shelf or a plate standing on it all mean the same thing: go and take it.
-  if (x > PASS.x - PASS.w / 2 && x < PASS.x + PASS.w / 2
+  // sill or a plate standing on it all mean the same thing: go and take it.
+  // The sill runs well wider than the hole, so a tap follows the sill and
+  // stops in front of whatever was tapped: tapping the sixth plate used to
+  // walk him to the middle of the hatch, three quarters of a metre short of
+  // the plate, where he stood doing nothing.
+  if (x > PASS.sillFrom - 24 && x < PASS.sillTo + 24
       && y > PASS.y && y < PASS.shelfY + 40) {
-    return { x: PASS.stand.x, y: PASS.stand.y };
+    const keep = PASS.w / 2;
+    const stand = Math.min(PASS.sillTo, Math.max(PASS.sillFrom, x));
+    // Inside the hole itself he stands dead centre, because that is the spot
+    // the way into the kitchen reads from.
+    const at = Math.abs(stand - PASS.x) < keep ? PASS.x : stand;
+    return { x: at, y: PASS.stand.y };
   }
   return { x, y };
 }
@@ -1006,6 +1015,10 @@ function render() {
   drawPass(ctx, game.kitchen, game.derived);
   drawSelfBar(ctx, game.derived, game.selfbar);
   drawStools(ctx, game.derived);
+  // The floor mark for the way into the kitchen, under everybody's feet.
+  if (game.day.phase === 'service' && !game.player.carry && !game.kitchen.shelf.length) {
+    drawWayMark(ctx, PASS.stand.x, PASS.stand.y, PASS.w, game.elapsed);
+  }
 
   // Show who is quietly covering whose bill.
   for (const payer of game.parties) {

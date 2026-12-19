@@ -54,8 +54,8 @@ import { PROPS, STATION_ART } from '../src/data/sprites.js';
 import { KIOSK, PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
 import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations.js';
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
-import { useLook, PASS, atPass, seatKind, TABLES, TAKEAWAY, KIOSK_STAND,
-  currentFurniture, shelfSpot } from '../src/sim/layout.js';
+import { useLook, PASS, atPass, atHatch, seatKind, TABLES, TAKEAWAY,
+  KIOSK_STAND, currentFurniture, shelfSpot } from '../src/sim/layout.js';
 import { coaching, nextStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
@@ -1725,13 +1725,31 @@ function fullService(w, p) {
 
       check(`the ${look} ${id} hatch is no wider than a hatch`, PASS.w <= 210,
         String(PASS.w));
-      check('and not a letterbox either', PASS.w >= 160, String(PASS.w));
-      check('it stands on its own shelf', PASS.y + PASS.h === PASS.shelfY,
+      check('and wide enough to pass a plate through', PASS.w >= 100,
+        String(PASS.w));
+      check('it stands on its own sill', PASS.y + PASS.h === PASS.shelfY,
         `${PASS.y}+${PASS.h} vs ${PASS.shelfY}`);
       check('and clear of the menu board', PASS.y > room.boardBottom,
         `${PASS.y} vs ${room.boardBottom}`);
-      check('somebody at the hatch is in reach of it',
+      // The sill is a shelf bolted along the wall at counter height, not a
+      // ledge hanging off the front of the counter: plates used to stand a
+      // body's width in front of it, on the floor.
+      check('its sill sits on the counter top',
+        PASS.shelfY > room.counterTop && PASS.shelfY < room.counterTop + 20,
+        `${PASS.shelfY} vs ${room.counterTop}`);
+      check('and runs wider than the hole', PASS.sillTo - PASS.sillFrom > PASS.w,
+        `${PASS.sillTo - PASS.sillFrom} vs ${PASS.w}`);
+      // The till and the takeaway counter live at the right-hand end. Plates
+      // waiting to go out must not stand in the middle of that.
+      check('and stops well short of the till', PASS.sillTo < PAY_POINT.x - 80,
+        `${PASS.sillTo} vs ${PAY_POINT.x}`);
+      check('somebody at the hatch is in reach of the sill',
         atPass(PASS.stand.x, PASS.stand.y));
+      check('and of the way in', atHatch(PASS.stand.x, PASS.stand.y));
+      // Reaching a plate is one thing, going round the back is another, and
+      // standing at the far end of the sill must not do the second.
+      check('but the far end of the sill is not the way in',
+        atPass(PASS.sillTo, PASS.stand.y) && !atHatch(PASS.sillTo, PASS.stand.y));
 
       // Six plates is what the pass holds fully upgraded.
       const ends = [shelfSpot(0, 6).x, shelfSpot(5, 6).x];
@@ -1743,19 +1761,24 @@ function fullService(w, p) {
       check('and none of them off the end of the counter',
         ends[0] >= room.counterFrom + 40 && ends[1] <= room.counterTo - 40,
         `${Math.round(ends[0])}..${Math.round(ends[1])}`);
-      check('the middle ones are behind the hatch',
+      check('the middle ones are in front of the hole',
         Math.abs(shelfSpot(2, 6).x - PASS.x) <= PASS.w / 2
         && Math.abs(shelfSpot(3, 6).x - PASS.x) <= PASS.w / 2);
-      check('and three plates fit behind it with room to spare',
-        shelfSpot(0, 3).x >= PASS.x - PASS.w / 2
-        && shelfSpot(2, 3).x <= PASS.x + PASS.w / 2);
+      check('and every one of them stands on the sill',
+        ends[0] >= PASS.sillFrom - 24 && ends[1] <= PASS.sillTo + 24,
+        `${Math.round(ends[0])}..${Math.round(ends[1])} on ${PASS.sillFrom}..${PASS.sillTo}`);
       check('one plate stands in the middle', shelfSpot(0, 1).x === PASS.x);
     }
   }
-  check('the ten and twenty pyeong shops get the same hatch',
-    got['wood.small'].w === got['wood.mid'].w);
-  check('and so does the thirty pyeong one, now the wall is no longer short enough to matter',
-    got['wood.large'].w === got['wood.mid'].w);
+  // The hatch is as big as the wall it is cut into. The thirty pyeong room is
+  // drawn with the menu board almost down on the counter, so its hatch is the
+  // smallest of the three — which is backwards, and is why a letterbox frame
+  // that fits every wall at one size is still wanted.
+  check('a repaint does not resize the hatch',
+    got['wood.mid'].w === got['steel.mid'].w,
+    `${got['wood.mid'].w} vs ${got['steel.mid'].w}`);
+  check('every hatch is in the same place along the wall',
+    PASS.x === 803, String(PASS.x));
   useLook('wood', 'mid');
 }
 

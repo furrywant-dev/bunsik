@@ -159,6 +159,45 @@ export function drawKitchenRoom(ctx, game) {
 }
 
 // The ring that fills while somebody stands at the hatch on their way through.
+// A mark on the floor in front of the hole, shown whenever going round the
+// back is a thing that could happen: hands empty, nothing waiting on the sill.
+// The sill is wide and stainless and about plates; this is narrow, lit and
+// only ever under the hole, so the two readings of the hatch do not run
+// together. Without it the way in is invisible until you are already on it.
+export function drawWayMark(ctx, x, y, w, t) {
+  const half = Math.max(26, w / 2 - 6);
+  const puff = 0.5 + 0.5 * Math.sin(t * 2.2);
+  ctx.save();
+  ctx.globalAlpha = 0.26 + 0.14 * puff;
+  ctx.fillStyle = '#7fd4ff';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2, half, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.65 + 0.2 * puff;
+  ctx.strokeStyle = '#d8f2ff';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([9, 7]);
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2, half, 15, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // An arrow pointing back through the wall, so it reads as a way in and not
+  // as one more place to stand.
+  ctx.globalAlpha = 0.8 + 0.2 * puff;
+  ctx.fillStyle = '#eaf8ff';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 12);
+  ctx.lineTo(x - 8, y - 2);
+  ctx.lineTo(x - 3, y - 2);
+  ctx.lineTo(x - 3, y + 8);
+  ctx.lineTo(x + 3, y + 8);
+  ctx.lineTo(x + 3, y - 2);
+  ctx.lineTo(x + 8, y - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawWayIn(ctx, x, y, p) {
   if (p <= 0) return;
   ctx.save();

@@ -74,41 +74,65 @@ export const TOTAL_SEATS = 4 * 3 + 3;
 // and the room is about the floor: taking orders, carrying plates, taking the
 // money.
 
+// Where along the counter the hatch is.
+//
+// Not the middle. A real 분식집 puts the kitchen door and the window beside
+// it towards one end of the back wall, and keeps the other end for the till,
+// the card reader and the bags going out: a plate handed over in the middle
+// of the counter is handed into the middle of everyone's way. Two thirds
+// along from the left puts it at about x 800 in every room, because the
+// painted counter is the same run of wood in all three.
+const PASS_ALONG = 2 / 3;
+
 // How much of the wall the hatch may take. The top stops clear of the painted
-// menu board so the dish names stay readable, and the bottom dips onto the
-// front of the counter, which is where a shelf handing food over would be.
-const PASS_GAP = 10;
-// A thirty-pyeong room is drawn with its back wall further off, so the strip of
-// wall between the menu board and the counter is barely fifty pixels of it. A
-// hatch sized to that strip is a letterbox nobody can read a plate on, so it
-// comes down the front of the counter nearly to the floor the cook stands on,
-// which is also where a shelf handing food over would be.
-const PASS_DROP = 0.82;
+// menu board so the dish names stay readable.
+const PASS_GAP = 8;
 // The drawing's own shape, from the sheet: 845 across by 414 down.
 const PASS_RATIO = 414 / 845;
 // How wide a serving hatch is.
 //
 // It used to be whatever the wall would take, which meant a ten pyeong shop —
 // the one with the most bare wall between its menu board and its counter —
-// had a hatch half the width of the room: a picture window onto a kitchen,
-// with the head cook the size of a customer and three plates strung out along
-// a ledge too long for them. A hatch is a hatch. It is the same hole in a
-// ten pyeong shop and a thirty pyeong one, and what the room decides is how
-// much wall there is around it, not how big it is.
+// had a hatch half the width of the room. A hatch is a hatch. It is the same
+// hole in a ten pyeong shop and a thirty pyeong one, and what the room
+// decides is how much wall there is around it, not how big it is.
+const PASS_WIDTH = 192;
+const PASS_STEP = 12;
+
+// Where the plates stand, measured down from the top of the counter.
 //
-// A hatch is as wide as two people leaning in to hand a plate through, and no
-// wider. Two hundred pixels is about a head and a half of the art, which is
-// what a real pass is: a hole you talk through, not a window you watch the
-// kitchen from. The plates no longer have to fit inside it — the ledge they
-// stand on is the counter, which runs the width of the room.
-const PASS_WIDTH = 195;
+// On the counter, which sounds obvious and was not what the shop did. The
+// hatch used to be hung so that its ledge came most of the way down the front
+// of the counter — past the panelling and onto the floorboards — because that
+// was the only way to find enough wall to draw a hatch of any size on. What
+// it looked like from the room was six plates stuck to the front of the
+// counter at shin height with nothing underneath them, which is the one thing
+// a serving hatch must never look like. The sill is the counter top now and
+// the hatch is sized to whatever wall is left above it.
+const SILL_DROP = 8;
+
+// The stainless sill, and how far it runs either side of the hole.
+//
+// A hole cut in a wall with a steel lip and nothing else reads as a picture
+// frame. What makes it a serving window is that the lip carries on into the
+// counter on both sides: that is the bit plates are actually put down on, and
+// it is the bit that says the kitchen and the room are one piece of joinery.
+const SILL_OVER = 96;
+const SILL_H = 11;
+
+// The right-hand end of the counter belongs to the till, the card reader and
+// the bags going out, and nothing the kitchen hands over may spill into it.
+// Measured back from the card reader, which is the leftmost of the three.
+const PASS_KEEP_RIGHT = 110;
 
 // Where the hatch is, and where a plate stands on it. Rebuilt by useLook
 // rather than replaced, so anything holding a reference keeps working.
 export const PASS = {
   x: 0, y: 0, w: 0, h: 0,     // the whole frame; y is its top edge
   shelfY: 0,                  // the line a plate stands on
-  ledge: 0,                   // how far plates may spread along the counter
+  ledge: 0,                   // how far plates may spread along the sill
+  sillFrom: 0, sillTo: 0,     // the stainless lip, in world x
+  sillH: SILL_H,
   stand: { x: 0, y: 0 },      // the floor somebody works it from
 };
 
@@ -121,10 +145,9 @@ const PLATE_PITCH = 58;
 
 export function shelfSpot(i, of) {
   if (of <= 1) return { x: PASS.x, y: PASS.shelfY };
-  // Bounded by the counter, not by the hatch. Plates stand on the front of the
-  // counter, so a sixth plate sits along the counter beside the hatch rather
-  // than on top of the fifth — which is where the plates go in a real shop
-  // once the pass itself is full.
+  // Bounded by the sill, which is the thing they are standing on. They used
+  // to be bounded by the whole counter, so a sixth plate stood a third of the
+  // way towards the till with nothing under it.
   const span = Math.min(PASS.ledge, PLATE_PITCH * (of - 1));
   const step = span / (of - 1);
   return { x: PASS.x - span / 2 + i * step, y: PASS.shelfY };
@@ -170,28 +193,53 @@ function layOutSelfBar(room) {
   SELF_BAR.stand.y = room.workLine;
 }
 
-// How close somebody has to stand to take a plate off the shelf.
+// How far from the counter somebody has to be to reach what is on it.
 export const PASS_REACH = 96;
 
+// Within reach of a plate. Plates stand along the whole sill, so this follows
+// the sill rather than the hole: the sixth plate is three quarters of a metre
+// from the hatch and nobody has to go back to the middle to pick it up.
 export function atPass(x, y) {
-  return Math.abs(x - PASS.stand.x) <= PASS_REACH
-    && Math.abs(y - PASS.stand.y) <= PASS_REACH;
+  if (Math.abs(y - PASS.stand.y) > PASS_REACH) return false;
+  return x >= PASS.sillFrom - 30 && x <= PASS.sillTo + 30;
+}
+
+// Within reach of the hatch itself, which is a different thing and the one
+// that takes you round the back. Going into the kitchen is not a thing that
+// should happen because somebody was standing at the far end of the sill
+// waiting for a plate, so the way in is the hole and only the hole.
+export function atHatch(x, y) {
+  return Math.abs(x - PASS.x) <= PASS.w / 2
+    && Math.abs(y - PASS.stand.y) <= PASS_REACH * 0.75;
 }
 
 function layOutPass(room) {
-  // The shelf is the fixed point: it sits on the front of the counter, where
-  // a hand reaching out of a kitchen would put a plate down, and the hatch is
-  // hung above it. A narrow room simply gets more wall over the top.
-  const bottom = Math.round(room.counterTop + (room.workLine - room.counterTop) * PASS_DROP);
-  const headroom = bottom - (room.boardBottom + PASS_GAP);
-  PASS.w = Math.round(Math.min(PASS_WIDTH, headroom / PASS_RATIO));
+  // The sill is the fixed point and it is the counter top. The hatch is a
+  // hole cut in the wall above it, and how big that hole may be is whatever
+  // wall the painted menu board has left over.
+  const sill = Math.round(room.counterTop + SILL_DROP);
+  const headroom = sill - (room.boardBottom + PASS_GAP);
+  // Snapped to a step, because the two looks draw their counters three pixels
+  // apart and an unsnapped fit made repainting the shop resize the hatch.
+  const fits = Math.min(PASS_WIDTH, Math.max(0, headroom) / PASS_RATIO);
+  PASS.w = Math.max(96, Math.floor(fits / PASS_STEP) * PASS_STEP);
   PASS.h = Math.round(PASS.w * PASS_RATIO);
-  PASS.x = Math.round((room.counterFrom + room.counterTo) / 2);
-  PASS.y = bottom - PASS.h;
-  PASS.shelfY = bottom;
-  // The counter it stands on, less a plate's width at each end so nothing
-  // hangs off the corner.
-  PASS.ledge = Math.max(PASS.w, (room.counterTo - room.counterFrom) - 120);
+  PASS.x = Math.round(room.counterFrom + (room.counterTo - room.counterFrom) * PASS_ALONG);
+  PASS.y = sill - PASS.h;
+  PASS.shelfY = sill;
+
+  // The stainless lip, running on into the counter either side of the hole,
+  // and stopping well short of the till end.
+  const want = PASS.w / 2 + SILL_OVER;
+  const right = Math.min(PASS.x + want, PAY_POINT.x - PASS_KEEP_RIGHT);
+  const left = Math.max(PASS.x - want, room.counterFrom + 30);
+  // Kept square about the hole, so the hole is in the middle of its own sill
+  // and the plates do not drift off to one side of it.
+  const half = Math.max(PASS.w / 2 + 24, Math.min(PASS.x - left, right - PASS.x));
+  PASS.sillFrom = Math.round(PASS.x - half);
+  PASS.sillTo = Math.round(PASS.x + half);
+  // Less a plate's width at each end, so nothing hangs off the lip.
+  PASS.ledge = Math.max(PASS.w * 0.5, (PASS.sillTo - PASS.sillFrom) - 52);
   PASS.stand.x = PASS.x;
   PASS.stand.y = room.workLine;
 }

@@ -8,7 +8,7 @@
 // What you get for it is the kitchen moving faster, and how much faster
 // depends on who you stand over, which is the whole of the decision.
 
-import { WORLD_W, WORLD_H, atPass } from './layout.js';
+import { WORLD_W, WORLD_H, atHatch } from './layout.js';
 
 // Where the crew stand, and the strip of floor the owner has to move in.
 // Measured off the kitchen drawings: their own tiled floor starts a little
@@ -87,7 +87,7 @@ export function canGoThrough(game) {
   // back in. Without this the way in starts filling the instant he is out and
   // takes him straight back through, with nothing touched.
   if (game.throughHeld) return false;
-  return atPass(game.player.x, game.player.y);
+  return atHatch(game.player.x, game.player.y);
 }
 
 // Standing at the hatch with nothing to do there for long enough. Returns the
@@ -96,7 +96,7 @@ export function wayIn(game, dt) {
   // The latch comes off the moment he is anywhere but the hatch. Stepping
   // away and coming back is the only thing that arms it again, which is what
   // going in is meant to take.
-  if (game.throughHeld && !atPass(game.player.x, game.player.y)) game.throughHeld = false;
+  if (game.throughHeld && !atHatch(game.player.x, game.player.y)) game.throughHeld = false;
   if (!canGoThrough(game)) { game.throughT = 0; return 0; }
   game.throughT = Math.min(WAY_IN, (game.throughT || 0) + dt);
   return game.throughT / WAY_IN;

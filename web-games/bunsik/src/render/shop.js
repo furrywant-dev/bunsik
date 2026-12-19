@@ -202,10 +202,11 @@ const COAST_LIT = '#5fe08a';
 
 function drawPassBoard(ctx, kitchen) {
   const behind = kitchen.orders.length + kitchen.hobs.length;
-  const top = PASS.y - BOARD.gap - BOARD.h;
-  // In a thirty pyeong room the wall over the hatch is nearly all menu board.
-  if (top < 4) return;
-  const x = PASS.x + PASS.w / 2 - BOARD.w;
+  // Hung on the wall beside the hatch rather than over it. Over it, it sat on
+  // the painted menu and blacked out a dish name, and in a thirty pyeong room
+  // there is no wall over the hatch at all to hang it on.
+  const top = PASS.y + BOARD.gap;
+  const x = PASS.x + PASS.w / 2 + BOARD.gap;
   fillRound(ctx, x, top, BOARD.w, BOARD.h, 4, '#15181d');
   ctx.save();
   ctx.strokeStyle = 'rgba(255,255,255,.14)';
@@ -333,8 +334,51 @@ function drawHand(ctx, kitchen, cap, o) {
 // drawn before anybody in the room, because the hatch is set in the back wall
 // and the floor somebody works it from is nearer the camera: a cook who walks
 // up to collect stands in front of the shelf, not behind it.
+// The stainless lip the plates stand on, running on into the counter either
+// side of the hole. Drawn before the frame, so the frame's own steel ledge
+// lands on top of it and the two read as one piece of metal.
+const SILL = {
+  wood: {
+    top: '#eef2f5', face: '#aeb8c0', lip: '#7d8891', line: '#5d666e', cast: '#8d7250',
+  },
+  steel: {
+    top: '#f2f7fa', face: '#b4bfc7', lip: '#86919a', line: '#656f77', cast: '#8d969c',
+  },
+};
+// The stainless shelf bolted along the bottom of the hatch, which the plates
+// stand on. It has to read as a separate shelf and not as a pale streak on the
+// counter, so it gets a lit top lip, a shaded face and a shadow cast down onto
+// the counter top under it: without the shadow the eye puts the plates on the
+// counter and the hatch floats above them.
+function drawSill(ctx) {
+  const skin = SILL[currentFurniture()] || SILL.wood;
+  const from = PASS.sillFrom;
+  const w = PASS.sillTo - from;
+  if (w <= 0) return;
+  const h = PASS.sillH;
+  const y = PASS.shelfY - h;
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = skin.cast;
+  ctx.fillRect(from + 3, PASS.shelfY, w - 6, 5);
+  ctx.restore();
+  ctx.fillStyle = skin.face;
+  ctx.fillRect(from, y, w, h);
+  ctx.fillStyle = skin.top;
+  ctx.fillRect(from, y, w, 3);
+  ctx.fillStyle = skin.lip;
+  ctx.fillRect(from, y + h - 3, w, 3);
+  ctx.fillStyle = skin.line;
+  ctx.fillRect(from, PASS.shelfY - 1, w, 1);
+  // Rounded-off ends, so the shelf stops rather than running out of paint.
+  ctx.fillStyle = skin.lip;
+  ctx.fillRect(from, y, 2, h);
+  ctx.fillRect(PASS.sillTo - 2, y, 2, h);
+}
+
 export function drawPass(ctx, kitchen, d = FULL_SHOP) {
   const o = opening();
+  drawSill(ctx);
   if (!drawThroughPass(ctx, d.size?.id || 'mid', o.x, o.y, o.w, o.h)) {
     ctx.fillStyle = '#2a2320';
     ctx.fillRect(o.x, o.y, o.w, o.h);
