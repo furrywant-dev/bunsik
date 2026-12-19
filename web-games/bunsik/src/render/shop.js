@@ -4,7 +4,7 @@
 // when it has not, so the shop is playable from the first frame and never
 // half-drawn.
 
-import { fillRound, circle, groundShadow, text, meter } from './draw.js';
+import { fillRound, circle, groundShadow, text, textWidth, meter } from './draw.js';
 import {
   TABLES, BAR, TAKEAWAY, ENTRANCE, WORLD_W, WORLD_H, openTables, openBarSeats,
   currentFurniture, PASS, shelfSpot,
@@ -102,6 +102,70 @@ function opening() {
   };
 }
 
+// The cloth over the top of the hatch, and the words on the wall above it.
+//
+// Every real pass has both. Photographs of a dozen Korean shops all show the
+// same two things and neither of them is the hole: "음식 나오는 곳" painted on
+// the wall over it, and a noren hung across the top so the room sees the
+// counter and the hands and not the kitchen. The hole itself is the part
+// nobody bothers to make interesting.
+//
+// Ours hangs over the top third only. A full-length one would be right and
+// would also hide the head cook, who is the kitchen's only way of answering
+// back, so this one is cut to the length that leaves him looking out from
+// under it — which is what a cook under a noren looks like anyway.
+const NOREN_DROP = 0.34;
+const NOREN = {
+  wood: { cloth: '#2d2016', hem: '#120c08', band: '#c6a35e' },
+  steel: { cloth: '#1b1f24', hem: '#0a0d10', band: '#7d8a96' },
+};
+const NOREN_PANELS = 5;
+
+function drawNoren(ctx, o) {
+  const skin = NOREN[currentFurniture()] || NOREN.wood;
+  const h = Math.round(o.h * NOREN_DROP);
+  if (h < 4) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(o.x, o.y, o.w, o.h);
+  ctx.clip();
+  ctx.fillStyle = skin.cloth;
+  ctx.fillRect(o.x, o.y, o.w, h);
+  // The rod it hangs from, and the weighted hem that keeps it hanging.
+  ctx.fillStyle = skin.band;
+  ctx.fillRect(o.x, o.y, o.w, Math.max(1, Math.round(h * 0.14)));
+  ctx.fillStyle = skin.hem;
+  ctx.fillRect(o.x, o.y + h - Math.max(1, h * 0.16), o.w, Math.max(1, h * 0.16));
+  // It is not one sheet: it is panels, slit from the hem up, which is how a
+  // hand gets through one without taking it down.
+  ctx.strokeStyle = 'rgba(0,0,0,.55)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < NOREN_PANELS; i++) {
+    const x = Math.round(o.x + (o.w * i) / NOREN_PANELS) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x, o.y + h * 0.22);
+    ctx.lineTo(x, o.y + h);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Painted on the wall over the hatch, where a shop paints it. Drawn with the
+// hatch rather than over the room, because it is on the wall and anybody in
+// the room is in front of the wall.
+function drawPassSign(ctx) {
+  const str = say('shop.passSign');
+  // Sized to the hatch, not to the wall. The English line is three times the
+  // length of the Korean one, and set at one size it either shouts across the
+  // room or disappears, depending which language the player opened it in.
+  let size = Math.max(9, Math.round(PASS.w * 0.085));
+  while (size > 8 && textWidth(ctx, str, size, 800) > PASS.w * 1.12) size -= 1;
+  text(ctx, str, PASS.x, PASS.y - Math.round(size * 0.55), {
+    size, color: '#4a3a2c', stroke: 'rgba(255,250,240,.8)', strokeWidth: 3,
+    align: 'center', weight: 800,
+  });
+}
+
 // The head cook, leaning into the hatch from behind his own counter. He is
 // drawn into the hole and clipped to it, so he rises out of the kitchen rather
 // than appearing on the wall.
@@ -117,7 +181,9 @@ function drawChef(ctx, kitchen, o) {
   const p = Math.min(1, (CHEF_HOLD - chef.hold) / 0.22, chef.hold / 0.22);
   const h = o.h * 0.52;
   const scale = h / face.frame[3];
-  const foot = o.y + o.h * 0.64 + h * (1 - p);
+  // Low enough that the noren clears his face. He used to come up to a fifth
+  // from the top of the hole, which the cloth now covers.
+  const foot = o.y + o.h * 0.84 + h * (1 - p);
   ctx.save();
   ctx.beginPath();
   ctx.rect(o.x, o.y, o.w, o.h);
@@ -217,6 +283,10 @@ export function drawPass(ctx, kitchen, d = FULL_SHOP) {
   if (!drawSprite(ctx, o.art.sheet, o.art.frame, PASS.x, PASS.shelfY, o.k, { anchor: 'feet' })) {
     fillRound(ctx, PASS.x - PASS.w / 2, PASS.y, PASS.w, PASS.h, 10, 'rgba(60,48,40,.9)');
   }
+  // After the frame: a noren hangs on the room's side of the opening, in front
+  // of the lamps the hatch has inside it.
+  drawNoren(ctx, o);
+  drawPassSign(ctx);
 
   // What is ready, standing on the shelf. The kitchen holds a finished plate
   // on the heat until there is room here, so a full shelf is the shop telling
