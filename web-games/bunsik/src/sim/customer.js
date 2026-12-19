@@ -14,6 +14,7 @@ import { ENTRANCE, EXIT, TAKEAWAY, KIOSK, KIOSK_STAND, claimSeats, seatPos, seat
 import {
   roomPressureFor, settleBill, registerWalkout, registerUnpaid,
 } from './economy.js';
+import { noteServed } from './day.js';
 import { FULL_SHOP } from './kitchen.js';
 import { selfBarCalm } from './selfbar.js';
 import { cue } from './cues.js';
@@ -252,6 +253,7 @@ export function updateParty(p, dt, world) {
           p.billTimer = d.payMode.unpaidAfter;
         } else {
           p.payout = settleBill(world.wallet, p, world.parties, d);
+          noteServed(world.day, p.payout.satisfaction);
           cue(world, 'coin');
           p.flash = 1.4;
           leave(p, world.occupancy, false);
@@ -295,6 +297,7 @@ export function tryCollect(p, world) {
   if (p.state !== 'billing') return false;
   const d = world.derived || FULL_SHOP;
   p.payout = settleBill(world.wallet, p, world.parties, d);
+  noteServed(world.day, p.payout.satisfaction);
   p.flash = 1.4;
   leave(p, world.occupancy, false);
   return true;

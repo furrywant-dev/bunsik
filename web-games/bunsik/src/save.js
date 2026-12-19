@@ -11,7 +11,9 @@
 import { dataModule } from './sdk.js';
 import { UPGRADE_IDS } from './data/upgrades.js';
 import { maxLevel } from './data/upgrades.js';
-import { ORDER_MODES, PAY_MODES, STAFF, ROBOT, MORALE } from './data/operations.js';
+import {
+  ORDER_MODES, PAY_MODES, STAFF, ROBOT, MORALE, REPUTATION,
+} from './data/operations.js';
 import { SHOP_SIZES, DEFAULT_SHOP_SIZE } from './data/shops.js';
 import { KITCHEN_ROLES, KITCHEN_ROLE_IDS } from './data/kitchen-crew.js';
 import { SHOP_LOOKS, DEFAULT_LOOK } from './data/looks.js';
@@ -124,6 +126,7 @@ export function serialize(game) {
     levels: { ...p.levels },
     ops: { ...p.ops },
     morale: p.morale,
+    reputation: p.reputation,
     shop: { ...p.shop },
     // What to point at in the shop tomorrow. Bought at the books and shown the
     // morning after, so closing the tab in between is exactly when it is
@@ -158,6 +161,15 @@ function readSettling(raw, day) {
   // The doubled profit, if the ad paid out before the tab was closed.
   const bonus = moneyIn(r.bonus);
   if (bonus !== null) record.bonus = bonus;
+  // Where the word of mouth stood last night and where the day left it. Both
+  // or neither: the books show which way it moved, and half of that is worse
+  // than none of it. A save from before the shop had a name to lose simply
+  // leaves the box blank, which is what an unknown shop deserves.
+  const inRange = (v) => (typeof v === 'number' && v >= 0 && v <= 1);
+  if (inRange(r.reputation) && inRange(r.repWas)) {
+    record.reputation = r.reputation;
+    record.repWas = r.repWas;
+  }
   if (r.met && typeof r.met === 'object') {
     for (const [id, n] of Object.entries(r.met)) {
       const v = intIn(n, 0, 1e6);
@@ -232,6 +244,11 @@ export function deserialize(text) {
   // A save from before the crew had a mood starts them where everyone starts.
   const morale = typeof raw.morale === 'number' && raw.morale >= 0 && raw.morale <= 1
     ? raw.morale : MORALE.start;
+  // A save from before the shop had a name to lose opens on the same footing
+  // a new shop does, rather than being punished or rewarded for a past this
+  // build cannot read.
+  const reputation = typeof raw.reputation === 'number'
+    && raw.reputation >= 0 && raw.reputation <= 1 ? raw.reputation : REPUTATION.start;
   const staff = intIn(ro.staff, 0, STAFF.max);
   const robots = intIn(ro.robots, 0, ROBOT.max);
   if (staff === null || robots === null) return null;
@@ -250,6 +267,7 @@ export function deserialize(text) {
     levels,
     ops: { order: ro.order, pay: ro.pay, staff, robots, kitchen },
     morale,
+    reputation,
     shop,
     focus,
     lang,
@@ -290,6 +308,7 @@ export function applySave(game, state) {
   game.progress.levels = { ...game.progress.levels, ...state.levels };
   game.progress.ops = { ...game.progress.ops, ...state.ops };
   game.progress.morale = state.morale;
+  game.progress.reputation = state.reputation;
   game.progress.shop = { ...game.progress.shop, ...state.shop };
   game.focus = state.focus || null;
   if (state.lang) setLang(state.lang);

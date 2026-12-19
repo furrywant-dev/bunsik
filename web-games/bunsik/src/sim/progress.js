@@ -5,7 +5,9 @@
 //  - people and machines are decisions you keep paying for (ops)
 
 import { UPGRADES, UPGRADE_IDS, costAt, maxLevel, valueAt } from '../data/upgrades.js';
-import { ORDER_MODES, PAY_MODES, STAFF, ROBOT, BONUS, MORALE } from '../data/operations.js';
+import {
+  ORDER_MODES, PAY_MODES, STAFF, ROBOT, BONUS, MORALE, REPUTATION,
+} from '../data/operations.js';
 import { MENU } from '../data/menu.js';
 import { shopSize, DEFAULT_SHOP_SIZE } from '../data/shops.js';
 import {
@@ -23,6 +25,7 @@ export function createProgress() {
     // shop came with. Never the head cook: he is the shop.
     ops: { order: 'inperson', pay: 'inperson', staff: 0, robots: 0, kitchen: [] },
     morale: MORALE.start,
+    reputation: REPUTATION.start,
     // Chosen before the first customer, and never changed after.
     shop: { size: DEFAULT_SHOP_SIZE, owner: OWNER_CHOICES[0], look: DEFAULT_LOOK },
   };
@@ -48,6 +51,13 @@ export function canHireKitchen(progress, id) {
   const hired = hiredKitchen(progress);
   if (size.kitchenCrew.includes(id) || hired.includes(id)) return false;
   return crewOf(size, hired).length < size.kitchenMax;
+}
+
+// What the room says about the place, 0 to 1. Carried between days: it is the
+// only thing besides the money that a day leaves behind.
+export function reputationOf(progress) {
+  const r = progress.reputation;
+  return typeof r === 'number' ? Math.max(0, Math.min(1, r)) : REPUTATION.start;
 }
 
 export function moraleOf(progress) {
@@ -91,6 +101,7 @@ export function derive(progress) {
     size,
     owner: progress.shop?.owner || OWNER_CHOICES[0],
     morale: moraleOf(progress),
+    reputation: reputationOf(progress),
     // The shop came with tables; the upgrade adds to them, up to what the
     // floor can physically hold.
     tableCount: Math.min(size.tables + valueAt('tables', levelOf(progress, 'tables')),

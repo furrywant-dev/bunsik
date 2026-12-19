@@ -66,7 +66,10 @@ function build(size, ops, seed) {
   // readable: the push is on the whole time and the owner's hands are off.
   g.inKitchen = !!ops.inKitchen;
   g.kitchen.push = g.inKitchen ? pushLift(SHOP_SIZES[size], d.kitchenCrew, 'chef') : 1;
-  g.world = { parties: g.parties, wallet, occupancy: g.occupancy, derived: d, cues: [] };
+  g.world = {
+    parties: g.parties, wallet, occupancy: g.occupancy, derived: d, cues: [],
+    day: g.day, progress,
+  };
   g.room = shopRoom('wood', size);
   snapshotWallet(g.day, wallet);
   return g;

@@ -176,20 +176,38 @@ function drawCrew(ctx, crew) {
   });
 }
 
+// Four counts and, last, what the town now thinks of the place. The word of
+// mouth box is the only one that carries yesterday with it, so it shows which
+// way it moved: a number alone would say nothing about whether the day helped.
 function drawCounts(ctx, record) {
+  const rep = typeof record.reputation === 'number' ? record.reputation : null;
+  const was = typeof record.repWas === 'number' ? record.repWas : rep;
+  const step = rep === null ? 0 : rep - was;
   const stats = [
-    { label: say('settle.served'),  value: record.served,   color: '#2dbd8a' },
-    { label: say('settle.left'),    value: record.walkouts, color: '#ef476f' },
-    { label: say('settle.unpaid'),  value: record.unpaid,   color: '#e08b00' },
-    { label: say('settle.covered'), value: record.covered,  color: '#3d8bfd' },
+    { label: say('settle.served'),  value: String(record.served),   color: '#2dbd8a' },
+    { label: say('settle.left'),    value: String(record.walkouts), color: '#ef476f' },
+    { label: say('settle.unpaid'),  value: String(record.unpaid),   color: '#e08b00' },
+    { label: say('settle.covered'), value: String(record.covered),  color: '#3d8bfd' },
+    {
+      label: say('settle.word'),
+      value: rep === null ? '-' : `${Math.round(rep * 100)}%`,
+      color: rep === null ? '#b5ab99'
+        : step > 0.004 ? '#1f6f52' : step < -0.004 ? '#c22a3f' : '#8a8070',
+      mark: rep === null || Math.abs(step) <= 0.004 ? '' : step > 0 ? '\u25b2' : '\u25bc',
+    },
   ];
   stats.forEach((s, i) => {
-    const sx = PX + 40 + i * 108;
-    fillRound(ctx, sx, PY + 214, 98, 62, 10, '#f1e8d8');
-    text(ctx, String(s.value), sx + 49, PY + 250, {
+    const sx = PX + 40 + i * 94;
+    fillRound(ctx, sx, PY + 214, 86, 62, 10, '#f1e8d8');
+    text(ctx, s.value, sx + 43, PY + 250, {
       size: 24, color: s.color, align: 'center', weight: 800,
     });
-    text(ctx, s.label, sx + 49, PY + 268, {
+    if (s.mark) {
+      text(ctx, s.mark, sx + 78, PY + 232, {
+        size: 11, color: s.color, align: 'right', weight: 800,
+      });
+    }
+    text(ctx, s.label, sx + 43, PY + 268, {
       size: 11, color: '#8a8070', align: 'center', weight: 600,
     });
   });

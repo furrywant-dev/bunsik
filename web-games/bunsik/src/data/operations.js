@@ -96,6 +96,46 @@ export function moraleRate(morale, [low, high]) {
   return low + (high - low) * m;
 }
 
+// What the room says about the place afterwards.
+//
+// A restaurant is not judged a day at a time and forgotten. Before this, it
+// was: a shop could turn twenty-three parties out of the door hungry and the
+// same crowd arrived the next morning, so nothing the owner did to people
+// mattered past the bill in front of him, and a shop too big for its staff
+// cost money without ever costing customers.
+//
+// `settle` is how much of a day's verdict the reputation takes on, so one bad
+// service is a dent and a bad week is a quiet shop. `crowd` is what it is
+// worth: the interval between arrivals at nothing, and at everything.
+export const REPUTATION = {
+  start: 0.5,
+  settle: 0.34,
+  crowd: [1.85, 0.68],
+  // Satisfaction on its own cannot empty the shop; being turned out hungry
+  // can. This is the share of the day's verdict that how they were treated
+  // accounts for, against whether they were served at all.
+  careShare: 0.5,
+  // A day nobody came to is not a verdict on anything.
+  quietDay: 4,
+};
+
+// The verdict on one day's service, 0 to 1, or null if too few people came
+// through for it to mean anything.
+export function dayVerdict(record) {
+  const lost = (record.walkouts || 0) + (record.unpaid || 0);
+  const seen = (record.served || 0) + lost;
+  if (seen < REPUTATION.quietDay) return null;
+  const kept = record.served / seen;
+  const care = record.satCount ? record.satSum / record.satCount : 0.7;
+  return kept * (1 - REPUTATION.careShare + REPUTATION.careShare * care);
+}
+
+export function reputationAfter(rep, record) {
+  const v = dayVerdict(record);
+  if (v === null) return rep;
+  return Math.max(0, Math.min(1, rep + (v - rep) * REPUTATION.settle));
+}
+
 export const STAFF = {
   id: 'staff',
   label: 'Hire A Part-Timer',

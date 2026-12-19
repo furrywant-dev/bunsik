@@ -3,6 +3,7 @@
 // entering it is kept as a single clear hook.
 
 import { payWages } from './economy.js';
+import { REPUTATION, reputationAfter, moraleRate } from '../data/operations.js';
 
 export const DAY_LENGTH = 150;     // seconds of service
 export const CLOSING_GRACE = 28;   // time for the people already inside to finish
@@ -13,7 +14,9 @@ export function createDay() {
     phase: 'service',              // 'service' | 'closing' | 'settlement'
     clock: DAY_LENGTH,
     closing: 0,
-    met: {},                       // customer type id -> how many came today
+    met: {},
+    satSum: 0,
+    satCount: 0,                       // customer type id -> how many came today
     record: null,
     snapshot: null,
   };
@@ -61,7 +64,11 @@ export function spawnIntervalFor(day, d = null) {
   // The floor was 0.86, which the fifteen-seat shop already sat above: a
   // bigger room drew no bigger crowd, so seats added to it stood empty. It is
   // now low enough to let a twenty-one seat shop fill.
-  return base * Math.max(0.72, Math.min(1.45, Math.sqrt(12 / Math.max(1, seats))));
+  const room = Math.max(0.72, Math.min(1.45, Math.sqrt(12 / Math.max(1, seats))));
+  // Word of mouth. A shop people queue for is a shop more people come to, and
+  // one that turns them out hungry is one fewer people bother with.
+  const rep = typeof d.reputation === 'number' ? d.reputation : REPUTATION.start;
+  return base * room * moraleRate(rep, REPUTATION.crowd);
 }
 
 export function updateDay(day, dt, world) {
@@ -115,7 +122,19 @@ function closeDay(day, world) {
     covered: world.wallet.covered - s.covered,
     unpaid: world.wallet.unpaid - (s.unpaid || 0),
     met: day.met,
+    satSum: day.satSum || 0,
+    satCount: day.satCount || 0,
   };
+  // What the day did to the shop's name. Kept on progress, because it is the
+  // one thing a day leaves behind besides the money.
+  if (world.progress) {
+    const was = typeof world.progress.reputation === 'number'
+      ? world.progress.reputation : REPUTATION.start;
+    const now = reputationAfter(was, day.record);
+    world.progress.reputation = now;
+    day.record.repWas = was;
+    day.record.reputation = now;
+  }
   day.phase = 'settlement';
 }
 
@@ -125,6 +144,15 @@ export function startNextDay(day, world) {
   day.clock = DAY_LENGTH;
   day.closing = 0;
   day.met = {};
+  day.satSum = 0;
+  day.satCount = 0;
   day.record = null;
   snapshotWallet(day, world.wallet);
+}
+
+// How a table felt about the place, added to today's verdict as they pay.
+export function noteServed(day, satisfaction) {
+  if (!day || typeof satisfaction !== 'number') return;
+  day.satSum = (day.satSum || 0) + satisfaction;
+  day.satCount = (day.satCount || 0) + 1;
 }

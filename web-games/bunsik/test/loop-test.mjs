@@ -2211,5 +2211,50 @@ function fullService(w, p) {
   check('and the morning wipes it', overnight.coast === 0 && overnight.push === 1);
 }
 
+// --- word of mouth ---------------------------------------------------------
+//
+// The point of the thing: a shop that turns people away gets fewer people
+// through the door tomorrow, and one that looks after them gets more. Without
+// that loop a bigger room is free money, which is the opposite of the game.
+{
+  const { REPUTATION, dayVerdict, reputationAfter } =
+    await import('../src/data/operations.js');
+
+  const good = { served: 40, walkouts: 2, unpaid: 0, satSum: 40 * 0.9, satCount: 40 };
+  const bad = { served: 20, walkouts: 24, unpaid: 2, satSum: 20 * 0.55, satCount: 20 };
+
+  check('a day that looked after people is judged above one that did not',
+    dayVerdict(good) > dayVerdict(bad) + 0.25,
+    `${dayVerdict(good).toFixed(2)} vs ${dayVerdict(bad).toFixed(2)}`);
+
+  // A handful of customers is not a verdict. A shop that saw four people
+  // should not be ruined, or made, by them.
+  check('too quiet a day is no verdict at all',
+    dayVerdict({ served: 2, walkouts: 0, unpaid: 0, satSum: 2, satCount: 2 }) === null);
+  check('and leaves the word where it was',
+    reputationAfter(0.42, { served: 2, walkouts: 0, unpaid: 0, satSum: 2, satCount: 2 })
+      === 0.42);
+
+  // It moves, but not all at once: one good day does not undo a bad week.
+  const lifted = reputationAfter(0.3, good);
+  check('one good day lifts the word without finishing the job',
+    lifted > 0.3 && lifted < dayVerdict(good),
+    `${lifted.toFixed(2)}`);
+  const sunk = reputationAfter(0.8, bad);
+  check('and one bad day drops it the same way', sunk < 0.8 && sunk > dayVerdict(bad));
+
+  // Repeated, it settles on what the shop deserves, and stays inside 0..1.
+  let r = REPUTATION.start;
+  for (let i = 0; i < 60; i++) r = reputationAfter(r, bad);
+  check('a shop that keeps turning people away ends up near its verdict',
+    Math.abs(r - dayVerdict(bad)) < 0.01 && r >= 0 && r <= 1, `${r.toFixed(3)}`);
+
+  // And the door is the thing it moves.
+  const { moraleRate: rate } = await import('../src/data/operations.js');
+  check('a well thought of shop draws people faster than a shunned one',
+    rate(0.9, REPUTATION.crowd) < rate(0.2, REPUTATION.crowd) * 0.72,
+    `${rate(0.9, REPUTATION.crowd).toFixed(2)} vs ${rate(0.2, REPUTATION.crowd).toFixed(2)}`);
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
 process.exit(failures ? 1 : 0);

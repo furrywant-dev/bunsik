@@ -66,7 +66,10 @@ function build(size, ops, seed) {
   // readable: the push is on the whole time and the owner's hands are off.
   g.inKitchen = !!ops.inKitchen;
   g.kitchen.push = g.inKitchen ? pushLift(SHOP_SIZES[size], d.kitchenCrew, 'chef') : 1;
-  g.world = { parties: g.parties, wallet, occupancy: g.occupancy, derived: d, cues: [] };
+  g.world = {
+    parties: g.parties, wallet, occupancy: g.occupancy, derived: d, cues: [],
+    day: g.day, progress,
+  };
   g.room = shopRoom('wood', size);
   snapshotWallet(g.day, wallet);
   return g;
@@ -244,6 +247,9 @@ function runDay(g) {
     cost: dailyCostOf(g.d),
     walked: Math.round(g.walked),
     money: g.wallet.money,
+    satSum: rec.satSum || 0,
+    satCount: rec.satCount || 0,
+    reputation: g.progress.reputation,
   };
   startNextDay(g.day, g.world);
   // What a player does on the settlement screen with money in hand: take on
@@ -319,7 +325,7 @@ const ONLY = process.env.ONLY || '';
 for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
-  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액');
+  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판');
   for (const size of ['small', 'mid', 'large']) {
     let ops = ops0;
     const s = SHOP_SIZES[size];
@@ -334,21 +340,26 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     // afforded on day one is held back by its price or by its shape.
     if (hand < 0 && !process.env.CEILING) { console.log(`${s.pyeong}평  (시작 자금 부족)`); continue; }
     let served = 0; let walk = 0; let take = 0; let net = 0; let walked = 0; let end = 0;
+    let satSum = 0; let satCount = 0; let rep = 0;
     for (let r = 0; r < RUNS; r++) {
       const g = build(size, ops, 1234 + r * 7919);
       for (let dyn = 0; dyn < DAYS; dyn++) {
         const o = runDay(g);
         served += o.served; walk += o.walkouts; take += o.takings;
         net += o.takings - o.cost; walked += o.walked;
+        satSum += o.satSum; satCount += o.satCount;
       }
       end += g.wallet.money;
+      rep += g.progress.reputation;
     }
     const n = RUNS * DAYS;
     const f = (v) => Math.round(v).toLocaleString().padStart(8);
     console.log(
       `${String(s.pyeong).padStart(2)}평 ${f(hand)} ${f(dailyCostOf(derive(Object.assign(createProgress(), { shop: { size, owner: 'owner', look: 'wood' }, ops: { ...createProgress().ops, ...ops } }))))}`
       + ` ${(served / n).toFixed(1).padStart(8)} ${(walk / n).toFixed(1).padStart(7)}`
-      + ` ${f(take / n)} ${f(net / n)} ${f(walked / n)} ${f(end / RUNS)}`,
+      + ` ${f(take / n)} ${f(net / n)} ${f(walked / n)} ${f(end / RUNS)}`
+      + ` ${(satCount ? satSum / satCount : 0).toFixed(2).padStart(5)}`
+      + ` ${(rep / RUNS).toFixed(2).padStart(5)}`,
     );
   }
 }

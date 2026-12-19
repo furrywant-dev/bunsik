@@ -1261,6 +1261,10 @@ game.world = {
   parties: game.parties, wallet: game.wallet,
   occupancy: game.occupancy, derived: null,
   selfbar: game.selfbar,
+  // The day keeps today's verdict as the tables pay; progress keeps the name
+  // the shop has built, which is the only thing besides the money that
+  // survives closing time.
+  day: game.day, progress: game.progress,
   // What happened this tick that nobody asked for: somebody walked out, a
   // table paid up. Drained once a frame and then forgotten.
   cues: [],
