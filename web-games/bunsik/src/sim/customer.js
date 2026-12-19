@@ -15,6 +15,7 @@ import {
   roomPressureFor, settleBill, registerWalkout, registerUnpaid,
 } from './economy.js';
 import { FULL_SHOP } from './kitchen.js';
+import { selfBarCalm } from './selfbar.js';
 import { cue } from './cues.js';
 
 let nextSeed = 1;
@@ -180,7 +181,10 @@ function drain(p, dt, world, mult = 1) {
   // to cook while the first person you ever served gets up and walks out
   // teaches one thing, and it is not how to cook.
   if (world.practice) return false;
-  p.patience -= dt * roomPressureFor(p, world.parties) * mult;
+  // A stocked self-serve bar buys this off for everybody sitting down. Not
+  // for somebody still stuck at the kiosk by the door, who cannot reach it.
+  const calm = p.state === 'at_kiosk' ? 1 : selfBarCalm(world);
+  p.patience -= dt * roomPressureFor(p, world.parties) * mult * calm;
   if (p.patience <= 0) {
     cue(world, 'walkout');
     registerWalkout(world.wallet);

@@ -115,6 +115,7 @@ export function derive(progress) {
     kitchenRate: pace / Math.max(1, size.hobs),
     playerSpeed: valueAt('shoes', levelOf(progress, 'shoes')),
     takeaway: valueAt('takeaway', levelOf(progress, 'takeaway')),
+    selfbar: valueAt('selfbar', levelOf(progress, 'selfbar')),
     orderMode,
     payMode,
     staff: ops.staff,

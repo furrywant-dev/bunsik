@@ -59,6 +59,12 @@ import { coaching, nextStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
+import { SELF_BAR, atSelfBar, SELF_BAR_REACH } from '../src/sim/layout.js';
+import { SELF_BAR_H } from '../src/render/shop.js';
+import {
+  createSelfBar, fillSelfBar, useSelfBar, restockSelfBar, selfBarCalm,
+  needsRestock, SELF_BAR_LOW, SELF_BAR_CALM, SELF_BAR_FULL,
+} from '../src/sim/selfbar.js';
 import { UPGRADE_IDS } from '../src/data/upgrades.js';
 import { ORDER_MODES, PAY_MODES, STAFF, ROBOT } from '../src/data/operations.js';
 import {
@@ -1881,6 +1887,95 @@ function fullService(w, p) {
   const mid = { wallet: createWallet(), progress: createProgress(), day: createDay() };
   mid.day.record = { number: 1, net: 5 };
   check('a day in service saves no books', serialize(mid).settling === null);
+}
+
+// --- The self-serve bar ---------------------------------------------------
+// Bought once, then it costs time for the rest of the shop's life. What has
+// to hold is that it stands somewhere a plate does not, that it only does
+// anything while it has something in it, and that it runs down.
+{
+  for (const look of ['wood', 'steel']) {
+    for (const id of ['small', 'mid', 'large']) {
+      useLook(look, id);
+      const room = shopRoom(look, id);
+      check(`the ${look} ${id} self-serve bar stands on the counter`,
+        SELF_BAR.x > room.counterFrom + 40 && SELF_BAR.x < room.counterTo - 40,
+        String(SELF_BAR.x));
+      // Six plates is what the pass holds fully upgraded, and they spread
+      // along the counter. Nothing may be standing where one of them goes.
+      check('and clear of every plate on the shelf',
+        SELF_BAR.x + SELF_BAR.w / 2 < shelfSpot(0, 6).x - 24,
+        `${SELF_BAR.x + SELF_BAR.w / 2} vs ${Math.round(shelfSpot(0, 6).x)}`);
+      check('it stands on the counter top, not on the front of it',
+        SELF_BAR.y > room.counterTop && SELF_BAR.y < room.workLine,
+        `${SELF_BAR.y} in ${room.counterTop}..${room.workLine}`);
+      check('and clear of the painted menu board',
+        SELF_BAR.y - SELF_BAR_H > room.boardBottom,
+        `${SELF_BAR.y - SELF_BAR_H} vs ${room.boardBottom}`);
+      check('somebody at it is in reach of it',
+        atSelfBar(SELF_BAR.stand.x, SELF_BAR.stand.y));
+      check('and somebody at the hatch is not',
+        !atSelfBar(PASS.stand.x, PASS.stand.y),
+        `${Math.round(Math.abs(PASS.stand.x - SELF_BAR.stand.x))} apart,`
+        + ` reach ${SELF_BAR_REACH}`);
+    }
+  }
+  useLook('wood', 'mid');
+
+  // A shop that has not bought one gets nothing from it, however full it is.
+  const bar = createSelfBar();
+  const waiting = [{ gone: false, state: 'waiting' }, { gone: false, state: 'waiting' }];
+  check('a shop with no self-serve bar gets nothing',
+    selfBarCalm({ derived: { selfbar: false }, selfbar: bar }) === 1);
+  check('and one that has bought one waits easier',
+    selfBarCalm({ derived: { selfbar: true }, selfbar: bar }) === SELF_BAR_CALM);
+
+  // It runs down while people sit at it, and only while they do.
+  useSelfBar(bar, 1, waiting, { selfbar: true });
+  check('it runs down while people are waiting', bar.level < SELF_BAR_FULL,
+    String(bar.level));
+  const held = bar.level;
+  useSelfBar(bar, 1, [{ gone: false, state: 'eating' }], { selfbar: true });
+  check('and not while they are eating', bar.level === held);
+  useSelfBar(bar, 1, waiting, { selfbar: false });
+  check('and not at all in a shop that never bought one', bar.level === held);
+
+  // Empty, it is worth nothing again, and the last of it tapers rather than
+  // switching off, so the trays mean something before they read nothing.
+  bar.level = 0;
+  check('an empty one is worth nothing',
+    selfBarCalm({ derived: { selfbar: true }, selfbar: bar }) === 1);
+  bar.level = SELF_BAR_LOW / 2;
+  const half = selfBarCalm({ derived: { selfbar: true }, selfbar: bar });
+  check('and the last of it tapers', half > SELF_BAR_CALM && half < 1, String(half));
+  check('a bar this low wants filling', needsRestock(bar));
+
+  // Filling it takes real time and stops at full.
+  let guard = 0;
+  while (restockSelfBar(bar, 1 / 60) && guard < 600) guard += 1;
+  check('filling it from empty takes a second or two',
+    guard > 30 && guard < 240, `${(guard / 60).toFixed(2)}s`);
+  check('and it stops at full', bar.level === SELF_BAR_FULL);
+  check('a full one does not want filling', !needsRestock(bar));
+  check('and standing there longer does nothing', restockSelfBar(bar, 1) === false);
+
+  // Every morning it is laid out again, whatever last night left.
+  bar.level = 0;
+  fillSelfBar(bar);
+  check('and the trays are laid out again every morning', bar.level === SELF_BAR_FULL);
+}
+
+// --- The settlement screen offers it --------------------------------------
+{
+  const p = createProgress();
+  p.shop = { size: 'mid', owner: 'owner', look: 'wood' };
+  check('a shop with no self-serve bar is sold one',
+    offers(p, 40).some((o) => o.id === 'selfbar'));
+  check('and starts without one', derive(p).selfbar === false);
+  p.levels.selfbar = 1;
+  check('one that has bought one has one', derive(p).selfbar === true);
+  check('and is not sold a second',
+    !offers(p, 40).some((o) => o.id === 'selfbar'));
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

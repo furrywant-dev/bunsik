@@ -67,6 +67,15 @@ export const UPGRADES = {
     values: [285, 325, 370],
     costs: [8000, 21000],
   },
+  selfbar: {
+    id: 'selfbar',
+    label: 'Put In A Self-Serve Bar',
+    labelKo: '셀프바 놓기',
+    hint: 'Water and side dishes. Waiting goes easier — while it lasts',
+    hintKo: '물과 반찬. 기다리는 게 수월해진다. 채워 둔 동안만',
+    values: [false, true],
+    costs: [14000],
+  },
   takeaway: {
     id: 'takeaway',
     label: 'Open The Takeaway Window',

@@ -130,6 +130,46 @@ export function shelfSpot(i, of) {
   return { x: PASS.x - span / 2 + i * step, y: PASS.shelfY };
 }
 
+// --- the self-serve bar ---------------------------------------------------
+//
+// It stands on the counter at the far end from the door, which is where a
+// real one stands: people get up for water on their way back from nowhere,
+// and anything by the door is in the way of everybody coming in.
+//
+// Written as a fraction of the counter rather than as an x, because the
+// counter is the same run of wood in every room and the hatch is in the
+// middle of it; a third of the way along leaves the plates the whole middle
+// and keeps the unit clear of the left-hand corner.
+const SELF_BAR_ALONG = 0.17;
+const SELF_BAR_W = 128;
+
+export const SELF_BAR = {
+  x: 0, y: 0, w: SELF_BAR_W,   // y is the line its feet stand on, on the counter
+  stand: { x: 0, y: 0 },       // the floor somebody refills it from
+};
+
+// How close somebody has to stand to refill it. Smaller than the pass's: the
+// hatch is a destination and this is a thing on a counter you step up to.
+export const SELF_BAR_REACH = 78;
+
+export function atSelfBar(x, y) {
+  return Math.abs(x - SELF_BAR.stand.x) <= SELF_BAR_REACH
+    && Math.abs(y - SELF_BAR.stand.y) <= SELF_BAR_REACH;
+}
+
+function layOutSelfBar(room) {
+  SELF_BAR.x = Math.round(
+    room.counterFrom + (room.counterTo - room.counterFrom) * SELF_BAR_ALONG,
+  );
+  // Its feet stand on the counter top, at the back of it against the wall,
+  // which is where an urn stands. The plates are a different line: they are
+  // set down on the front edge, where a hand coming out of the hatch can
+  // reach and a customer walking past can see what is theirs.
+  SELF_BAR.y = room.counterTop + 18;
+  SELF_BAR.stand.x = SELF_BAR.x;
+  SELF_BAR.stand.y = room.workLine;
+}
+
 // How close somebody has to stand to take a plate off the shelf.
 export const PASS_REACH = 96;
 
@@ -252,6 +292,7 @@ export function useLook(lookId, sizeId) {
   KIOSK_STAND.y = onFloor(640, room);
 
   layOutPass(room);
+  layOutSelfBar(room);
   return room;
 }
 

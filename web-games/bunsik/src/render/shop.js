@@ -7,8 +7,9 @@
 import { fillRound, circle, groundShadow, text, textWidth, meter } from './draw.js';
 import {
   TABLES, BAR, TAKEAWAY, ENTRANCE, WORLD_W, WORLD_H, openTables, openBarSeats,
-  currentFurniture, PASS, shelfSpot,
+  currentFurniture, PASS, SELF_BAR, shelfSpot,
 } from '../sim/layout.js';
+import { SELF_BAR_LOW } from '../sim/selfbar.js';
 import { MENU } from '../data/menu.js';
 import { FULL_SHOP, handState, SET_DOWN, SET_RELEASE, CHEF_HOLD } from '../sim/kitchen.js';
 import { drawDish } from './character.js';
@@ -375,6 +376,87 @@ export function drawPassFront(ctx, kitchen, d = FULL_SHOP, focus = null, t = 0) 
     spotlight(ctx, PASS.x, PASS.shelfY + 6, PASS.w * 0.8, PASS.h * 0.5, t);
     text(ctx, say('shop.newDish'), PASS.x, PASS.shelfY + 50, {
       size: 12, color: '#8c5a12', stroke: '#fff6e2', align: 'center', weight: 800,
+    });
+  }
+}
+
+// The self-serve bar: a water urn, a stack of cups and two trays of banchan,
+// standing on the counter at the quiet end.
+//
+// There is no gauge on it and no number. What it has left is drawn as what it
+// has left — the water line in the urn drops, the radish and the kimchi go
+// down in their trays — because that is how anyone reads a real one from
+// across a room, and because a shop with a lit board over the hatch does not
+// want a second lit board on the same wall.
+// Short, because the strip of wall between the painted menu board and the
+// counter is only seventy pixels of it in a thirty pyeong room, and a unit
+// sized to the twenty pyeong shop stands up through the dish names.
+export const SELF_BAR_H = 58;
+const SELF_BAR_SKIN = {
+  wood: { body: '#a9703f', top: '#c9924f', ink: '#fbf0dc' },
+  steel: { body: '#79838d', top: '#a7b2bb', ink: '#f0f5f9' },
+};
+const URN = { w: 36, h: 38 };
+const TRAY = { w: 22, h: 13 };
+// What is in the trays. Pickled radish and kimchi, which is what is in them.
+const BANCHAN = ['#f2dc8a', '#cf4733'];
+const PLINTH = 13;
+
+export function drawSelfBar(ctx, d = FULL_SHOP, bar = null) {
+  if (!d.selfbar) return;
+  const level = bar ? Math.max(0, Math.min(1, bar.level)) : 1;
+  const skin = SELF_BAR_SKIN[currentFurniture()] || SELF_BAR_SKIN.wood;
+  const left = SELF_BAR.x - SELF_BAR.w / 2;
+  const base = SELF_BAR.y;
+  const deck = base - PLINTH;
+
+  // The stand it all sits on, with what it is written across the front of it.
+  // The words go here and not on the wall over it: in a thirty pyeong room
+  // the wall over it is the menu board.
+  fillRound(ctx, left, deck, SELF_BAR.w, PLINTH, 3, skin.body);
+  fillRound(ctx, left, deck, SELF_BAR.w, 4, 2, skin.top);
+  text(ctx, say('shop.selfbar'), SELF_BAR.x, deck + PLINTH / 2 + 2, {
+    size: 9, color: skin.ink, align: 'center', baseline: 'middle', weight: 800,
+  });
+
+  // The urn, with the water showing through the gauge glass down its side.
+  const ux = left + 5;
+  const uy = deck - URN.h;
+  fillRound(ctx, ux, uy, URN.w, URN.h, 4, '#c9d2d8');
+  fillRound(ctx, ux, uy, URN.w, 8, 3, '#8d99a3');
+  const glassH = URN.h - 16;
+  ctx.fillStyle = '#39434b';
+  ctx.fillRect(ux + URN.w - 10, uy + 11, 5, glassH);
+  ctx.fillStyle = '#5fc1e8';
+  ctx.fillRect(ux + URN.w - 10, uy + 11 + glassH * (1 - level), 5, glassH * level);
+  // The tap, and the little grate the drips go into.
+  ctx.fillStyle = '#5c6670';
+  ctx.fillRect(ux + 7, uy + URN.h - 15, 4, 8);
+  ctx.fillRect(ux + 4, uy + URN.h - 5, 11, 2);
+
+  // Cups, upside down in a stack beside it. The stack shrinks with everything
+  // else, because the cups run out the same way the water does.
+  const cups = Math.max(1, Math.round(1 + level * 3));
+  for (let i = 0; i < cups; i++) {
+    // Each rim a shade off the one under it, or four cups read as one.
+    fillRound(ctx, ux + URN.w + 4, deck - 5 - i * 6, 13, 6, 2,
+      i % 2 ? '#d6cdbd' : '#f4efe6');
+  }
+
+  // The trays, each holding what it holds down to the level.
+  const ty = deck - TRAY.h;
+  BANCHAN.forEach((colour, i) => {
+    const tx = left + SELF_BAR.w - 6 - (BANCHAN.length - i) * (TRAY.w + 4);
+    fillRound(ctx, tx, ty, TRAY.w, TRAY.h, 3, '#e8e2d8');
+    const fill = (TRAY.h - 4) * level;
+    if (fill >= 1) {
+      fillRound(ctx, tx + 2, ty + TRAY.h - 2 - fill, TRAY.w - 4, fill, 2, colour);
+    }
+  });
+
+  if (level < SELF_BAR_LOW) {
+    text(ctx, say('shop.selfbarLow'), SELF_BAR.x, base + 18, {
+      size: 12, color: '#ffd166', stroke: '#2b2b33', align: 'center', weight: 800,
     });
   }
 }

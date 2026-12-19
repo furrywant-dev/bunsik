@@ -10,7 +10,8 @@ import { makeLook } from '../render/character.js';
 import { MENU } from '../data/menu.js';
 import { takeFromShelf, putBack } from './kitchen.js';
 import { needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, tryServe } from './customer.js';
-import { seatPos, keepOffCounter, idleSpot, PASS } from './layout.js';
+import { seatPos, keepOffCounter, idleSpot, PASS, SELF_BAR } from './layout.js';
+import { restockSelfBar, needsRestock } from './selfbar.js';
 
 // Where they wait between jobs. Only the x is fixed: the y comes from the
 // room, because 330 is the floor in no room this game has and in a ten pyeong
@@ -106,6 +107,16 @@ function pickTask(self, world, kitchen, helpers, d) {
       }
     }
   }
+
+  // Last of all, and only when there is nothing else: the self-serve bar
+  // wants filling. It comes last on purpose. A part-timer who stops to top up
+  // the water while a plate goes cold on the pass has got the order of the
+  // job wrong, and a shop busy enough that nobody ever gets to it is a shop
+  // where the owner has to do it — which is the point of the thing.
+  if (canPerson && d.selfbar && needsRestock(world.selfbar)
+      && !helpers.some((h) => h !== self && h.task && h.task.type === 'restock')) {
+    return { type: 'restock' };
+  }
   return null;
 }
 
@@ -128,11 +139,13 @@ function moveTo(h, tx, ty, dt, keen = 1) {
 // Empty-handed, a delivery means going to the hatch first; with the plate in
 // hand it means going to the table.
 function targetFor(h) {
+  if (h.task.type === 'restock') return { x: SELF_BAR.stand.x, y: SELF_BAR.stand.y };
   if (h.task.type === 'deliver' && !h.carry) return { x: PASS.stand.x, y: PASS.stand.y };
   return partyPos(h.task.party);
 }
 
-function stillValid(task) {
+function stillValid(task, world, d) {
+  if (task.type === 'restock') return !!d.selfbar && !!world.selfbar;
   const p = task.party;
   if (!p || p.gone) return false;
   if (task.type === 'order') return needsOrderTaken(p);
@@ -156,7 +169,7 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
   for (const h of helpers) {
     h.cooldown = Math.max(0, h.cooldown - dt);
 
-    if (h.task && !stillValid(h.task)) {
+    if (h.task && !stillValid(h.task, world, d || {})) {
       // The plate goes back on the pass. It used to say so and then drop the
       // plate out of the world: a party that left, or that somebody else got
       // to first, took a cooked dish with it, and the kitchen had already been
@@ -184,7 +197,12 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
     if (h.cooldown > 0) continue;
 
     const task = h.task;
-    if (task.type === 'order') {
+    if (task.type === 'restock') {
+      // Standing there with a jug, the same as the owner does it. No cooldown
+      // and no instant: it takes the time it takes.
+      // A dispirited one takes longer over it, the same as over everything.
+      if (!restockSelfBar(world.selfbar, dt / Math.max(0.01, waitOf(h)))) h.task = null;
+    } else if (task.type === 'order') {
       tryTakeOrder(task.party);
       h.task = null;
       h.cooldown = 0.3 * waitOf(h);

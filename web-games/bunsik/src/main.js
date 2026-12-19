@@ -6,7 +6,7 @@
 
 import {
   WORLD_W, WORLD_H, openTables, useLook, currentRoom, KIOSK, PAY_POINT, TAKEAWAY,
-  keepOffCounter, PASS, atPass,
+  keepOffCounter, PASS, atPass, SELF_BAR, atSelfBar,
 } from './sim/layout.js';
 import {
   createKitchen, updateKitchen, syncOrders, takeWanted, putBack, clearKitchen,
@@ -19,12 +19,15 @@ import {
   needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect,
 } from './sim/customer.js';
 import { createHelpers, updateHelpers } from './sim/helper.js';
+import {
+  createSelfBar, fillSelfBar, useSelfBar, restockSelfBar,
+} from './sim/selfbar.js';
 import { CUSTOMER_TYPES } from './data/customers.js';
 import { MENU } from './data/menu.js';
 import { makeLook, drawCharacter, drawRobot } from './render/character.js';
 import {
   drawFloor, drawPass, drawPassFront, drawTakeaway, drawStools,
-  drawTableTop, drawKiosk,
+  drawTableTop, drawKiosk, drawSelfBar,
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
 import { text, textWidth, circle, clamp, meter } from './render/draw.js';
@@ -144,6 +147,9 @@ const game = {
     carry: null, look: makeLook(0, { sprite: 'owner', shirt: '#e4572e', hairStyle: 'short' }),
   },
   kitchen: createKitchen(),
+  // The trays and the water urn on the counter. Laid out full every
+  // morning, whether or not the shop has bought one yet.
+  selfbar: createSelfBar(),
   wallet: createWallet(),
   parties: [],
   occupancy: new Set(),
@@ -233,6 +239,7 @@ function openShop() {
   // and the ingredient bins sit on whichever counter this picture has.
   useLook(c.look, c.size);
   game.kitchen = createKitchen();
+  fillSelfBar(game.selfbar);
   game.progress.ops = { ...game.progress.ops, order: c.order, pay: c.pay, staff: c.staff };
   // Whatever the shop was set up with was paid for out of the same money, so
   // what is left is what there is to trade with.
@@ -272,6 +279,7 @@ function giveUpShop() {
   };
   useLook(fresh.shop.look, fresh.shop.size);
   game.kitchen = createKitchen();
+  fillSelfBar(game.selfbar);
   game.player.look.sprite = fresh.shop.owner;
   game.paused = false;
   game.giveUpArmed = false;
@@ -360,6 +368,14 @@ function updatePlayer(dt) {
   const room = currentRoom();
   pl.y = clamp(pl.y, room.backWall, WORLD_H - 30);
   keepOffCounter(pl, room);
+
+  // Topping up the self-serve bar. Presence, like the cooking: stand at it
+  // with your hands free and it fills. It is outside the cooldown because it
+  // is not an action, it is a job you are in the middle of.
+  if (game.derived.selfbar && !pl.carry && game.day.phase !== 'settlement'
+      && atSelfBar(pl.x, pl.y)) {
+    restockSelfBar(game.selfbar, dt);
+  }
 
   game.actionCooldown = Math.max(0, game.actionCooldown - dt);
   if (game.actionCooldown > 0) return;
@@ -519,6 +535,7 @@ function nextDay() {
   // run that ended with every station loaded started the next day with free
   // stock. A shop opens with the stoves empty.
   clearKitchen(game.kitchen);
+  fillSelfBar(game.selfbar);
   game.spawnTimer = 1.4;
   game.pending.length = 0;
   cue('dayStart');
@@ -756,6 +773,7 @@ function update(dt) {
   // save remembers that somebody has been served, so it never comes back.
   world.practice = coaching(game) && game.parties.some((p) => !p.gone);
   updateSpawns(dt);
+  useSelfBar(game.selfbar, dt, game.parties, game.derived);
   updateHelpers(game.helpers, dt, world, game.kitchen, game.derived);
   for (const p of game.parties) updateParty(p, dt, world);
   for (let i = game.parties.length - 1; i >= 0; i--) {
@@ -986,6 +1004,7 @@ function render() {
   }
   const focus = shopFocus();
   drawPass(ctx, game.kitchen, game.derived);
+  drawSelfBar(ctx, game.derived, game.selfbar);
   drawStools(ctx, game.derived);
 
   // Show who is quietly covering whose bill.
@@ -1125,6 +1144,8 @@ function sceneWords() {
     cooking: game.kitchen.orders.length + game.kitchen.hobs.length,
     carry: game.player.carry
       ? say('a11y.carry', { dish: nameOf(MENU[game.player.carry.dishId]) }) : '',
+    selfbar: game.derived.selfbar
+      ? say('a11y.selfbar', { pct: Math.round(game.selfbar.level * 100) }) : '',
   });
 }
 
@@ -1246,6 +1267,7 @@ window.addEventListener('orientationchange', resize);
 game.world = {
   parties: game.parties, wallet: game.wallet,
   occupancy: game.occupancy, derived: null,
+  selfbar: game.selfbar,
   // What happened this tick that nobody asked for: somebody walked out, a
   // table paid up. Drained once a frame and then forgotten.
   cues: [],
@@ -1265,6 +1287,7 @@ if (applySave(game, loadGame(game.store))) {
   game.choice = { lang: getLang(), ...game.progress.shop, ...game.progress.ops };
   useLook(game.progress.shop.look, game.progress.shop.size);
   game.kitchen = createKitchen();
+  fillSelfBar(game.selfbar);
   game.player.look.sprite = game.progress.shop.owner;
   refreshShop();
   snapshotWallet(game.day, game.wallet);
