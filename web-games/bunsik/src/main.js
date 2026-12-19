@@ -181,6 +181,7 @@ const game = {
   // Set on the way out, cleared by stepping off the hatch: what stops coming
   // out of the kitchen from putting you straight back into it.
   throughHeld: false,
+  aimedAtHatch: false,
   breakT: 0,
   breakFlash: 0,
   throughT: 0,
@@ -719,6 +720,10 @@ function update(dt) {
     if (wayOut(game.kitchenView, dt) >= 1) leaveKitchen();
   } else if (tap) {
     const g = goalFor(tap.x, tap.y);
+    // Only a tap aimed at the hole arms the way into the kitchen. Every other
+    // tap puts it away again, including a tap on a plate at the end of the
+    // same sill: picking food up and going round the back are different asks.
+    game.aimedAtHatch = !!g.hatch;
     const room = currentRoom();
     const x = clamp(g.x, 40, WORLD_W - 40);
     // A tap on the counter itself is a tap on the floor in front of it, so
@@ -796,6 +801,7 @@ function update(dt) {
 function enterKitchen() {
   game.kitchenView = createKitchenView();
   game.throughT = 0;
+  game.aimedAtHatch = false;
   game.player.goal = null;
   game.player.x = PASS.stand.x;
   game.player.y = PASS.stand.y;
@@ -812,6 +818,7 @@ function leaveKitchen() {
   // He comes out a step in front of the hatch rather than inside it, and the
   // way back in stays latched until he has walked off the spot.
   game.throughHeld = true;
+  game.aimedAtHatch = false;
   game.player.goal = null;
   game.player.x = PASS.stand.x;
   game.player.y = Math.min(WORLD_H - 30, PASS.stand.y + 44);

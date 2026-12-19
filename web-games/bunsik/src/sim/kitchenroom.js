@@ -100,6 +100,13 @@ export function canGoThrough(game) {
   // back in. Without this the way in starts filling the instant he is out and
   // takes him straight back through, with nothing touched.
   if (game.throughHeld) return false;
+  // Asked for, not drifted into. A cook with empty hands and an empty sill is
+  // a cook with nothing to do, and the hatch is the natural place to wait for
+  // the next plate: it is where the food comes out and where the first lesson
+  // sends him. Arming on standing still alone meant the shop's own advice took
+  // him off the floor, and a day measured at that went from twenty-seven
+  // tables served to two.
+  if (!game.aimedAtHatch) return false;
   return atHatch(game.player.x, game.player.y);
 }
 
@@ -109,7 +116,10 @@ export function wayIn(game, dt) {
   // The latch comes off the moment he is anywhere but the hatch. Stepping
   // away and coming back is the only thing that arms it again, which is what
   // going in is meant to take.
-  if (game.throughHeld && !atHatch(game.player.x, game.player.y)) game.throughHeld = false;
+  if (!atHatch(game.player.x, game.player.y)) {
+    game.throughHeld = false;
+    game.aimedAtHatch = false;
+  }
   if (!canGoThrough(game)) { game.throughT = 0; return 0; }
   game.throughT = Math.min(WAY_IN, (game.throughT || 0) + dt);
   return game.throughT / WAY_IN;

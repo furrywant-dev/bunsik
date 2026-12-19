@@ -58,7 +58,13 @@ export function goalFor(parties, x, y) {
     // Somebody tapped squarely outranks it, so a tap on a customer who has
     // wandered in front of the pass still goes to them. Their speech bubble
     // sits over their head, well inside this, and is theirs too.
-    if (!nearestParty(parties, x, y, ON_SOMEBODY)) return { x: at, y: PASS.stand.y };
+    // hatch: this tap was aimed at the hole, not at a plate beside it. The way
+    // into the kitchen reads that, so a cook who drifts to the middle of the
+    // pass, or is left standing there by a pickup, is not taken through the
+    // wall for standing still. Going round the back is a thing you ask for.
+    if (!nearestParty(parties, x, y, ON_SOMEBODY)) {
+      return { x: at, y: PASS.stand.y, hatch: at === PASS.x };
+    }
   }
   const p = nearestParty(parties, x, y, 64);
   if (p) return { x: p.x, y: p.y + STAND_AT_SEAT };

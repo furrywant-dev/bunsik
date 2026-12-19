@@ -1582,9 +1582,19 @@ function fullService(w, p) {
     player: { x: PASS.stand.x, y: PASS.stand.y, carry: null },
     kitchen: { shelf: [] },
     throughT: 0,
+    // He tapped the hole. Going round the back is asked for, not drifted into.
+    aimedAtHatch: true,
   });
 
-  check('standing empty-handed at the hatch is the way in', canGoThrough(game()));
+  check('tapping the hatch with empty hands is the way in', canGoThrough(game()));
+
+  // Standing there is what you do while the kitchen cooks: it is where the
+  // food comes out and where the first lesson sends you. Arming on that alone
+  // took the owner off the floor for the rest of the day — a measured service
+  // went from twenty-seven tables to two, with thirteen walkouts.
+  const drifted = game();
+  drifted.aimedAtHatch = false;
+  check('but standing there without asking is not', canGoThrough(drifted) === false);
 
   // The lesson tells a beginner to wait at the hatch while the kitchen cooks,
   // and waiting at the hatch used to take him through the wall before his
@@ -1619,9 +1629,14 @@ function fullService(w, p) {
   check('a moment at the hatch is only part of the way through', p > 0 && p < 1);
   g.player.y = far.y;
   check('stepping away drops it', wayIn(g, STEP) === 0);
+  check('and puts the ask away with it', g.aimedAtHatch === false);
+  // Walking back is not asking again, so the spot stays cold until he taps it.
   g.player.y = PASS.stand.y;
   for (let i = 0; i < 400; i++) p = wayIn(g, STEP);
-  check('standing there long enough takes you through', p === 1);
+  check('walking back onto the spot does nothing', p === 0);
+  g.aimedAtHatch = true;
+  for (let i = 0; i < 400; i++) p = wayIn(g, STEP);
+  check('tapping it again takes you through', p === 1);
 
   // Inside, he walks a strip of floor and cannot climb into the pots.
   const view = createKitchenView();
@@ -1882,6 +1897,7 @@ function fullService(w, p) {
     kitchen: { shelf: [] },
     throughT: 0,
     throughHeld: true,
+    aimedAtHatch: true,
   };
   check('just out of the kitchen is not on the way back in', canGoThrough(g) === false);
   let p = 0;
@@ -1891,8 +1907,9 @@ function fullService(w, p) {
   wayIn(g, STEP);
   check('walking off the spot unlatches it', g.throughHeld === false);
   g.player.y = PASS.stand.y;
+  g.aimedAtHatch = true;
   for (let i = 0; i < 400; i++) p = wayIn(g, STEP);
-  check('and coming back to it works as it did', p === 1);
+  check('and asking again works as it did', p === 1);
 
   // The crew stand on the floor of whichever kitchen it is. The three were
   // drawn at three distances, so one line for all of them had them standing
