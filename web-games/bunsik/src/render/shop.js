@@ -11,7 +11,9 @@ import {
 } from '../sim/layout.js';
 import { SELF_BAR_LOW } from '../sim/selfbar.js';
 import { MENU } from '../data/menu.js';
-import { FULL_SHOP, handState, SET_DOWN, SET_RELEASE, CHEF_HOLD } from '../sim/kitchen.js';
+import {
+  FULL_SHOP, handState, SET_DOWN, SET_RELEASE, CHEF_HOLD, COAST,
+} from '../sim/kitchen.js';
 import { drawDish } from './character.js';
 import { ready, drawSprite, drawBackground, drawThroughPass } from './atlas.js';
 import {
@@ -191,6 +193,12 @@ function drawNoren(ctx, o) {
 const BOARD = { w: 82, h: 22, gap: 7 };
 const BOARD_LIT = ['#4a1f16', '#ff8a4c', '#ff4d3d'];   // nothing, a few, buried
 const BOARD_BUSY = 3;
+// A strip along the bottom of the board, draining, for as long as the kitchen
+// is still running on whatever was said to it. Without it the one thing a
+// trip through the hatch buys is invisible from the floor, and a player has
+// no way of learning when the next one is worth taking.
+const COAST_BAR = 3;
+const COAST_LIT = '#5fe08a';
 
 function drawPassBoard(ctx, kitchen) {
   const behind = kitchen.orders.length + kitchen.hobs.length;
@@ -211,6 +219,11 @@ function drawPassBoard(ctx, kitchen) {
   text(ctx, String(behind), x + BOARD.w - 7, top + BOARD.h / 2 + 1, {
     size: 15, color: BOARD_LIT[hot], align: 'right', baseline: 'middle', weight: 800,
   });
+  if (kitchen.coast > 0) {
+    const left = Math.max(0, Math.min(1, kitchen.coast / COAST));
+    ctx.fillStyle = COAST_LIT;
+    ctx.fillRect(x + 2, top + BOARD.h - COAST_BAR - 2, (BOARD.w - 4) * left, COAST_BAR);
+  }
 }
 
 // The head cook, leaning into the hatch from behind his own counter. He is

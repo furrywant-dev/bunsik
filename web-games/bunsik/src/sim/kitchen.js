@@ -59,6 +59,9 @@ export function createKitchen() {
     chef: { mood: 'calm', hold: 0, wait: CHEF_IDLE },
     // 1, or more while the owner is in the kitchen leaning on somebody.
     push: 1,
+    // What is left of the last word he had with them, and what it was worth.
+    coast: 0,
+    coastLift: 1,
     // How much of what is coming out right now is being hurried, 0 to 1.
     // Set by whoever is being stood over; the head cook is the only one who
     // works this way.
@@ -138,6 +141,55 @@ export function syncOrders(kitchen, parties, held = [], d = FULL_SHOP) {
   kitchen.orders = orders;
 }
 
+// What a word in the kitchen is still worth once the owner is back on the
+// floor.
+//
+// Without this, a trip through the hatch buys exactly the seconds spent
+// behind it, and it costs a great deal more than that: the walk over with the
+// hands empty, nine tenths of a second going through, the same coming back,
+// and the floor left to itself the whole while. Six seconds behind the wall
+// at a fifth faster is one extra plate against a dozen seconds of nobody
+// taking orders, and test/kitchen-trip.mjs could not find a trip length, a
+// shop size or a crew where that came out ahead.
+//
+// A kitchen that has just been leaned on does not stop the moment the door
+// shuts. It keeps going and it runs down. So the lift fades over most of a
+// minute rather than snapping back, which is what makes the trip worth taking
+// — and makes when to take it the decision, because the tail is spent whether
+// or not the room is busy enough to need it.
+//
+// Only a lift leaves a tail. Standing over somebody who works slower for
+// being watched is bad while you are there and nothing afterwards: a kitchen
+// does not stay demoralised for a minute because somebody looked at it.
+// Forty seconds. Measured with test/kitchen-trip.mjs in a thirty pyeong shop
+// with a full floor and nobody taken on for the kitchen, a four second trip
+// is worth nothing at all without it, 16,000 a day at fifteen seconds, 21,500
+// at forty and 23,000 at seventy. Forty is where it stops paying to go
+// further, and a tail much longer than that is a bonus rather than a trip.
+export const COAST = 40;
+
+// What is left of the last word, right now.
+export function coastingAt(kitchen) {
+  if (!kitchen.coast) return 1;
+  return 1 + ((kitchen.coastLift || 1) - 1) * (kitchen.coast / COAST);
+}
+
+// Called every tick the owner is behind the wall. Whatever he is getting out
+// of them now is what the kitchen carries out of the door with him.
+//
+// It only ever takes the better of the two. Walking to the door goes past
+// whoever is standing between it and the head cook, and for the fraction of a
+// second that the prep hand is the nearest body she is worth about a
+// fiftieth — which, written in flat, wiped the whole of what leaning on the
+// head cook had just bought. Leaving a kitchen is not a thing that undoes
+// what you said to it.
+export function holdPush(kitchen, lift) {
+  kitchen.push = lift;
+  if (lift <= 1 || lift < coastingAt(kitchen)) return;
+  kitchen.coastLift = lift;
+  kitchen.coast = COAST;
+}
+
 // Returns how many plates reached the shelf on this tick, which is the one
 // thing that happens in here without anybody asking for it.
 export function updateKitchen(kitchen, dt, d = FULL_SHOP) {
@@ -145,7 +197,12 @@ export function updateKitchen(kitchen, dt, d = FULL_SHOP) {
   // What one hob turns out, and then whatever the owner is adding by standing
   // back here saying so. `push` is 1 whenever he is out on the floor, which is
   // most of the time and all of the time in a shop run by one pair of hands.
-  const rate = (d.kitchenRate === undefined ? 1 : d.kitchenRate) * (kitchen.push || 1);
+  let lift = kitchen.push || 1;
+  if (kitchen.coast > 0) {
+    kitchen.coast = Math.max(0, kitchen.coast - dt);
+    lift = Math.max(lift, coastingAt(kitchen));
+  }
+  const rate = (d.kitchenRate === undefined ? 1 : d.kitchenRate) * lift;
 
   // Start whatever there is a free hob for.
   while (kitchen.hobs.length < hobs && kitchen.orders.length) {
@@ -239,4 +296,6 @@ export function clearKitchen(kitchen) {
   kitchen.chef.wait = CHEF_IDLE;
   kitchen.push = 1;
   kitchen.rush = 0;
+  kitchen.coast = 0;
+  kitchen.coastLift = 1;
 }

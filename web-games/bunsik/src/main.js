@@ -10,7 +10,7 @@ import {
 } from './sim/layout.js';
 import {
   createKitchen, updateKitchen, syncOrders, takeWanted, putBack, clearKitchen,
-  kitchenHeat,
+  kitchenHeat, holdPush,
 } from './sim/kitchen.js';
 import { coaching, nextStep } from './sim/coach.js';
 import { createWallet, dailyCostOf } from './sim/economy.js';
@@ -725,7 +725,7 @@ function update(dt) {
     game.pushHeat = over && over === game.pushing ? game.pushHeat + dt : 0;
     game.pushing = over;
     const { size, kitchenCrew } = game.derived;
-    game.kitchen.push = pushLift(size, kitchenCrew, over, game.pushHeat);
+    holdPush(game.kitchen, pushLift(size, kitchenCrew, over, game.pushHeat));
     game.kitchen.rush = rushOf(over, game.pushHeat);
     // The kitchen hand drops things when he is watched, and a dropped bowl is
     // money off the day. It lands as it happens rather than at settlement, so
@@ -1146,6 +1146,10 @@ function sceneWords() {
       ? say('a11y.carry', { dish: nameOf(MENU[game.player.carry.dishId]) }) : '',
     selfbar: game.derived.selfbar
       ? say('a11y.selfbar', { pct: Math.round(game.selfbar.level * 100) }) : '',
+    // What a trip through the hatch bought, while it lasts. Nobody who cannot
+    // see the strip on the board has any other way of knowing it is running.
+    coasting: game.kitchen.coast > 0
+      ? say('a11y.coasting', { secs: Math.ceil(game.kitchen.coast) }) : '',
   });
 }
 

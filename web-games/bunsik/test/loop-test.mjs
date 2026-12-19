@@ -9,6 +9,7 @@ import { TOTAL_SEATS, BAR } from '../src/sim/layout.js';
 import {
   createKitchen, updateKitchen, syncOrders, takeFromShelf, takeWanted, putBack,
   clearKitchen, onShelf, FULL_SHOP, handState, SET_DOWN, SET_RELEASE,
+  holdPush, COAST,
 } from '../src/sim/kitchen.js';
 import { createWallet, satisfactionOf, dailyCostOf } from '../src/sim/economy.js';
 import {
@@ -1976,6 +1977,80 @@ function fullService(w, p) {
   check('one that has bought one has one', derive(p).selfbar === true);
   check('and is not sold a second',
     !offers(p, 40).some((o) => o.id === 'selfbar'));
+}
+
+// --- A word in the kitchen carries out of the door ------------------------
+// Without this a trip through the hatch buys only the seconds spent behind
+// it, which never once covered the floor time it cost.
+{
+  const d = { ...FULL_SHOP, kitchenRate: 1, hobs: 1, outputCap: 6 };
+  // How far one plate gets in a second, under whatever the kitchen is on.
+  const progress = (k, secs) => {
+    k.orders.length = 0;
+    k.hobs.length = 0;
+    k.hobs.push({ dish: 'tteokbokki', left: 1000, of: 1000 });
+    const before = k.hobs[0].left;
+    for (let i = 0; i < secs * 60; i++) updateKitchen(k, 1 / 60, d);
+    return before - k.hobs[0].left;
+  };
+
+  const plain = createKitchen();
+  const flat = progress(plain, 1);
+  check('a kitchen with nobody over it works at its own pace',
+    Math.abs(flat - 1) < 0.02, String(flat));
+
+  const pushed = createKitchen();
+  holdPush(pushed, 1.5);
+  check('standing over somebody lifts it', progress(pushed, 1) > flat * 1.4);
+  check('and the kitchen carries that out of the door', pushed.coast === COAST
+    || pushed.coast > COAST - 1.1, String(pushed.coast));
+
+  // He walks out. The lift is gone from `push` and the tail is what is left.
+  pushed.push = 1;
+  pushed.rush = 0;
+  const tail = progress(pushed, 1);
+  check('it keeps going once he has gone', tail > flat * 1.2, String(tail));
+  check('and runs down as it goes', pushed.coast < COAST, String(pushed.coast));
+
+  // Right to the end of the tail and it is an ordinary kitchen again.
+  let guard = 0;
+  while (pushed.coast > 0 && guard < 60 * 200) {
+    updateKitchen(pushed, 1 / 60, d);
+    guard += 1;
+  }
+  check('the tail is as long as it says it is',
+    Math.abs(guard / 60 - COAST) < 2, `${(guard / 60).toFixed(1)}s of ${COAST}`);
+  check('and then it is an ordinary kitchen again',
+    Math.abs(progress(pushed, 1) - flat) < 0.02);
+
+  // Standing over somebody who works slower for being watched is bad while
+  // you are there and nothing at all afterwards.
+  const sulked = createKitchen();
+  holdPush(sulked, 0.6);
+  check('a kitchen that was slowed down carries nothing out of the door',
+    sulked.coast === 0);
+  check('though it is still slow while he stands there',
+    progress(sulked, 1) < flat * 0.7);
+
+  // Walking to the door goes past whoever stands between it and the head
+  // cook, and a fraction of a second of them must not wipe the trip.
+  const brushed = createKitchen();
+  holdPush(brushed, 1.5);
+  holdPush(brushed, 1.02);
+  check('brushing past somebody on the way out keeps the better word',
+    brushed.coastLift === 1.5 && brushed.coast === COAST,
+    `${brushed.coastLift} for ${brushed.coast}`);
+  // A better word still replaces a worse one, and starts the clock again.
+  updateKitchen(brushed, 5, d);
+  holdPush(brushed, 1.8);
+  check('and a better one still replaces it',
+    brushed.coastLift === 1.8 && brushed.coast === COAST);
+
+  // The morning wipes it, like everything else in there.
+  const overnight = createKitchen();
+  holdPush(overnight, 1.5);
+  clearKitchen(overnight);
+  check('and the morning wipes it', overnight.coast === 0 && overnight.push === 1);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
