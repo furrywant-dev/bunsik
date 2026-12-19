@@ -289,7 +289,10 @@ function fillKitchen(size) {
 }
 const HIRE = process.argv.includes('--hire');
 const DAYS = Number(process.env.DAYS || 3);
-const RUNS = 12;
+// Twelve runs of three days is quick but loose: the same settings measured
+// twice came back four to five per cent apart, so a gap under about a tenth
+// is the bot moving, not the shop. Raise RUNS before trusting a close call.
+const RUNS = Number(process.env.RUNS || 12);
 
 for (const [opsName, baseOps] of OPS) {
   const ops0 = baseOps;
@@ -304,7 +307,10 @@ for (const [opsName, baseOps] of OPS) {
     if (ops.kitchen === 'one') ops = { ...ops, kitchen: fillKitchen(size).slice(0, 1) };
     if (ops.staff > max) { console.log(`${s.pyeong}평  (알바 ${ops.staff}명 불가)`); continue; }
     const hand = inHandOf({ size, ...ops });
-    if (hand < 0) { console.log(`${s.pyeong}평  (시작 자금 부족)`); continue; }
+    // CEILING=1 runs the kit anyway, to ask what the shop could do if the
+    // money were there. The answer tells you whether a shop that cannot be
+    // afforded on day one is held back by its price or by its shape.
+    if (hand < 0 && !process.env.CEILING) { console.log(`${s.pyeong}평  (시작 자금 부족)`); continue; }
     let served = 0; let walk = 0; let take = 0; let net = 0; let walked = 0; let end = 0;
     for (let r = 0; r < RUNS; r++) {
       const g = build(size, ops, 1234 + r * 7919);
