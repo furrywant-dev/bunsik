@@ -46,6 +46,10 @@ export const FOOD3_SHEET = 'food3';
 // out without paying. Both were punctuation before.
 export const FEELING_SHEET = 'feeling';
 export const SHOES_SHEET = 'shoes';
+// The hatch the kitchen hands food through, in both looks. The dark fill
+// inside each one was punched out after it arrived, so the kitchen behind
+// shows through and the heat lamps still hang in front of it.
+export const PASS_SHEET = 'pass';
 export const SEATED_SHEET = 'peopleSeated';
 
 // The same cast drawn again with a different face.
@@ -175,6 +179,7 @@ export const SHEET_FILES = {
   [FOOD3_SHEET]: 'sheet-food-3.webp',
   [FEELING_SHEET]: 'sheet-mood.webp',
   [SHOES_SHEET]: 'icon-shoes.webp',
+  [PASS_SHEET]: 'sheet-pass.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
   [MOOD_SHEETS.cross]: 'sheet-characters-cross.webp',
@@ -514,6 +519,22 @@ export const ROOM_ART = {
   small: { sheet: ROOMS_SHEET, frame: [79, 138, 459, 469] },
   mid: { sheet: ROOMS_SHEET, frame: [681, 106, 559, 532] },
   large: { sheet: ROOMS_SHEET, frame: [1398, 56, 683, 604] },
+};
+
+// The serving hatch, one per look, measured off the sheet's alpha. `opening`
+// is the hole in the middle, relative to the frame's own top left corner: the
+// kitchen is drawn there first, then the hatch over it.
+export const PASS_ART = {
+  wood: { sheet: PASS_SHEET, frame: [28, 127, 845, 414], opening: [88, 65, 670, 286] },
+  steel: { sheet: PASS_SHEET, frame: [1124, 127, 847, 414], opening: [83, 59, 683, 298] },
+};
+
+// What is behind the hatch. A bigger shop has a bigger kitchen, and the three
+// are the same room widened, so they share a wall and a floor.
+export const KITCHEN_FILES = {
+  small: 'bg-kitchen-small.webp',
+  mid: 'bg-kitchen-mid.webp',
+  large: 'bg-kitchen-large.webp',
 };
 
 // What each way of running the shop looks like.
