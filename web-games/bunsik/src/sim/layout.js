@@ -308,8 +308,13 @@ export function useLook(lookId, sizeId) {
   // laid out and which puts a gangway between the kitchen and the near pair.
   const depth = WORLD_H - room.workLine;
   const rowY = (f) => Math.round(room.workLine + depth * f);
+  // Three across, not two. Two columns was the twenty pyeong shop's four
+  // tables rearranged, so the big shop seated fifteen like the small one and
+  // its own description — room for everybody — was not true of it anywhere in
+  // the code. The outer columns clear the wall bar on the left and the till on
+  // the right by about a hundred pixels, which is a gangway either side.
   const spots = depth >= DEEP_FLOOR
-    ? [[400, 0.30], [780, 0.30], [400, 0.64], [780, 0.64]]
+    ? [[310, 0.30], [625, 0.30], [940, 0.30], [310, 0.64], [625, 0.64], [940, 0.64]]
     : [[330, 0.41], [540, 0.41], [750, 0.41], [960, 0.41]];
   TABLES.length = 0;
   spots.forEach(([x, f], i) => {

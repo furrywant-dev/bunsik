@@ -62,12 +62,23 @@ export const SHOP_SIZES = {
     labelKo: '큰 가게',
     blurb: 'Every seat you could want. Almost no cash left.',
     blurbKo: '자리는 넉넉하다. 대신 수중에 돈이 없다.',
-    // Seven thousand a day more than the mid-size shop, for three more seats
-    // and a third part-timer. Thin, but a trade somebody would take.
+    // Seven thousand a day more than the mid-size shop, for six more seats, a
+    // third part-timer and a third hob.
+    //
+    // It used to be three more seats, and the mid-size shop's fourth table
+    // took even those back: both shops topped out at fifteen, both kitchens
+    // at five, and the thirty pyeong lease bought a hob and a rent rise. It
+    // lost to the twenty pyeong shop in every one of eleven measured ways and
+    // never won one. The floor holds six tables; it was only ever laid out
+    // for four.
     startingMoney: 15000,
-    dailyRent: 33000,
-    tables: 4,
-    maxTables: 4,
+    // Twenty-one seats against the mid shop's fifteen, for three thousand a
+    // day more rather than seven. At seven it ran a sixteen per cent bigger
+    // service on a twenty-five per cent bigger wage bill, which is a shop
+    // nobody would sign for.
+    dailyRent: 29000,
+    tables: 5,
+    maxTables: 6,
     barSeats: 3,
     staffMax: 3,
     robotMax: 2,

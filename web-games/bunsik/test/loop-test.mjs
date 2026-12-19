@@ -703,9 +703,17 @@ function fullService(w, p) {
   check('rent is owed before a single customer', small.dailyCost === small.rent);
   check('the smallest shop can only carry one part-timer', small.staffMax === 1);
 
+  // The big shop opens with five of its six tables, so it has one left to buy.
+  const roomy = createProgress();
+  roomy.shop.size = 'large';
+  check('the biggest shop still has a table to add',
+    offers(roomy, 20).some((o) => o.id === 'tables'));
   // A floor that is already full should stop advertising tables.
   const full = createProgress();
   full.shop.size = 'large';
+  const purseT = createWallet();
+  purseT.money = 500000;
+  buy(full, 'tables', purseT);
   check('a full floor is offered no more tables',
     !offers(full, 20).some((o) => o.id === 'tables'));
   const room = createProgress();
@@ -1064,8 +1072,15 @@ function fullService(w, p) {
       check(`the ${size} ${id} room keeps its stools off the walls`,
         L.bar.every((s) => s.x > 0 && s.x < 1280 && s.y > 0 && s.y < 720));
       useLook(id, size);
+      // The big room is laid out three across and two deep; the others are one
+      // row of four. Its description promises room for everybody, and for a
+      // long time the code gave it the same fifteen seats as the mid shop.
       check(`and stands its tables on its own floor`,
-        TABLES.length === 4 && TABLES.every((t) => t.y > L.workLine && t.y < 720));
+        TABLES.length === (size === 'large' ? 6 : 4)
+        && TABLES.every((t) => t.y > L.workLine && t.y < 720));
+      check(`and keeps every stool on the screen`,
+        TABLES.every((t) => t.seats.every((q) => q.x > 140 && q.x < 1060
+          && q.y > L.workLine - 40 && q.y < 720)));
       check(`and its door, hatch and screen on it too`,
         [ENTRANCE, TAKEAWAY, KIOSK, KIOSK_STAND].every((f) => f.y > L.workLine && f.y < 720));
     }

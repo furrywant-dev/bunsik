@@ -58,7 +58,10 @@ export function spawnIntervalFor(day, d = null) {
   // day away at the door for want of anywhere to put them. It now follows the
   // seats properly: a bigger place draws a bigger crowd, and that is what the
   // rent buys.
-  return base * Math.max(0.86, Math.min(1.45, Math.sqrt(12 / Math.max(1, seats))));
+  // The floor was 0.86, which the fifteen-seat shop already sat above: a
+  // bigger room drew no bigger crowd, so seats added to it stood empty. It is
+  // now low enough to let a twenty-one seat shop fill.
+  return base * Math.max(0.72, Math.min(1.45, Math.sqrt(12 / Math.max(1, seats))));
 }
 
 export function updateDay(day, dt, world) {
