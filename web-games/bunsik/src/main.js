@@ -981,8 +981,11 @@ function render() {
   drawPass(ctx, game.kitchen, game.derived);
   drawSelfBar(ctx, game.derived, game.selfbar);
   drawStools(ctx, game.derived);
-  // The floor mark for the way into the kitchen, under everybody's feet.
-  if (game.day.phase === 'service' && !game.player.carry && !game.kitchen.shelf.length) {
+  // The floor mark for the way into the kitchen, under everybody's feet. Never
+  // during the first lesson, which puts its own ring on the same spot and is
+  // not about the kitchen.
+  if (game.day.phase === 'service' && !coaching(game)
+      && !game.player.carry && !game.kitchen.shelf.length) {
     drawWayMark(ctx, PASS.stand.x, PASS.stand.y, PASS.w, game.elapsed);
   }
 

@@ -9,6 +9,7 @@
 // depends on who you stand over, which is the whole of the decision.
 
 import { WORLD_W, WORLD_H, atHatch } from './layout.js';
+import { coaching } from './coach.js';
 
 // Where the crew stand, and the strip of floor the owner has to move in.
 // Measured off the kitchen drawings: their own tiled floor starts a little
@@ -86,6 +87,12 @@ export function nearestCrew(x, crew) {
 // hatch to work it, not to go round the back of it.
 export function canGoThrough(game) {
   if (game.day.phase !== 'service') return false;
+  // Not during the first lesson. The lesson says to go and wait at the hatch
+  // while the kitchen cooks, and waiting at the hatch is how you end up behind
+  // it: a beginner followed the ring, stood where it said, and was taken
+  // through the wall before his first plate came up. Nobody gets to go round
+  // the back until they have served somebody out front.
+  if (coaching(game)) return false;
   if (game.player.carry) return false;
   if (game.kitchen.shelf.length) return false;
   // Somebody who has just come out of the kitchen is standing at the hatch

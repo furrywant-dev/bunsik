@@ -1577,12 +1577,22 @@ function fullService(w, p) {
   const far = { x: PASS.stand.x, y: PASS.stand.y + 400 };
   const game = () => ({
     day: { phase: 'service' },
+    // Somebody who has served a customer: the first lesson is over.
+    wallet: { served: 3 },
     player: { x: PASS.stand.x, y: PASS.stand.y, carry: null },
     kitchen: { shelf: [] },
     throughT: 0,
   });
 
   check('standing empty-handed at the hatch is the way in', canGoThrough(game()));
+
+  // The lesson tells a beginner to wait at the hatch while the kitchen cooks,
+  // and waiting at the hatch used to take him through the wall before his
+  // first plate came up — he never served anybody.
+  const learner = game();
+  learner.wallet.served = 0;
+  check('but not before the first customer has been served',
+    canGoThrough(learner) === false);
 
   const away = game();
   away.player.x = far.x; away.player.y = far.y;
@@ -1861,6 +1871,7 @@ function fullService(w, p) {
   useLook('wood', 'mid');
   const g = {
     day: { phase: 'service' },
+    wallet: { served: 3 },
     player: { x: PASS.stand.x, y: PASS.stand.y + 44, carry: null },
     kitchen: { shelf: [] },
     throughT: 0,
