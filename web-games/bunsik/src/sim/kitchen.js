@@ -38,8 +38,61 @@ export const FULL_SHOP = {
   dailyCost: 0,
 };
 
+// The two things the kitchen does where the room can see it.
+//
+// A plate does not appear on the shelf: a hand comes through the hatch and
+// sets it down. And the head cook looks out — when he is caught up, when every
+// hob is going, and above all when the shelf is full and nobody has come for
+// it, which is the one thing he has no way of saying out loud.
+export const SET_DOWN = 0.62;   // how long the hand is through the hatch
+export const SET_RELEASE = 0.44; // when it lets go and the plate is the shop's
+export const CHEF_HOLD = 2.1;   // how long he stays looking out
+const CHEF_IDLE = 14;           // how long between looks when nothing is up
+
 export function createKitchen() {
-  return { orders: [], hobs: [], shelf: [] };
+  return {
+    orders: [],
+    hobs: [],
+    shelf: [],
+    // A plate on its way down, or null: { t, slot, dish }.
+    hand: null,
+    chef: { mood: 'calm', hold: 0, wait: CHEF_IDLE },
+  };
+}
+
+// The head cook's reading of his own kitchen, in the order that matters most.
+function moodOf(kitchen, d) {
+  if (kitchen.shelf.length >= d.outputCap) return 'cross';
+  const hobs = d.hobs || 1;
+  if (kitchen.hobs.length >= hobs && kitchen.orders.length) return 'busy';
+  if (kitchen.shelf.length && !kitchen.orders.length) return 'glad';
+  return 'calm';
+}
+
+// He looks out when his mood changes, and otherwise now and then, so the
+// kitchen reads as a room with somebody in it rather than a picture.
+function updateChef(kitchen, dt, d) {
+  const chef = kitchen.chef;
+  const was = chef.mood;
+  chef.mood = moodOf(kitchen, d);
+  if (chef.hold > 0) {
+    chef.hold = Math.max(0, chef.hold - dt);
+    return;
+  }
+  chef.wait -= dt;
+  // A shelf nobody has cleared is worth interrupting for. Nothing else is: a
+  // cook who came to the hatch every time a plate went up would be at it all
+  // day, and then the one time it mattered would look like all the others.
+  const urgent = chef.mood === 'cross' && was !== 'cross';
+  if (urgent || chef.wait <= 0) { chef.hold = CHEF_HOLD; chef.wait = CHEF_IDLE; }
+}
+
+// Where the hand has got to, or null. `out` is how far through the hatch it
+// is, `holding` is whether the plate is still its to drop.
+export function handState(kitchen) {
+  const h = kitchen.hand;
+  if (!h) return null;
+  return { t: h.t, slot: h.slot, dish: h.dish, holding: h.t < SET_RELEASE };
 }
 
 export function isOpen(d, dishId) { return d.dishes.has(dishId); }
@@ -104,10 +157,24 @@ export function updateKitchen(kitchen, dt, d = FULL_SHOP) {
   for (let i = kitchen.hobs.length - 1; i >= 0; i--) {
     if (kitchen.hobs[i].left > 0) continue;
     if (kitchen.shelf.length >= d.outputCap) continue;
-    kitchen.shelf.push({ dish: kitchen.hobs[i].dish });
+    const dish = kitchen.hobs[i].dish;
+    kitchen.shelf.push({ dish });
     kitchen.hobs.splice(i, 1);
+    // The newest plate is the one the hand is still setting down. Only one at
+    // a time: two arms through one hatch is not a thing a kitchen does.
+    kitchen.hand = { t: 0, slot: kitchen.shelf.length - 1, dish };
     finished += 1;
   }
+
+  // The hand gives up the moment the plate it was setting down is no longer
+  // where it put it, which is what happens when somebody collects mid-reach.
+  if (kitchen.hand) {
+    const h = kitchen.hand;
+    h.t += dt;
+    const plate = kitchen.shelf[h.slot];
+    if (h.t >= SET_DOWN || !plate || plate.dish !== h.dish) kitchen.hand = null;
+  }
+  updateChef(kitchen, dt, d);
   return finished;
 }
 
@@ -155,4 +222,8 @@ export function clearKitchen(kitchen) {
   kitchen.orders.length = 0;
   kitchen.hobs.length = 0;
   kitchen.shelf.length = 0;
+  kitchen.hand = null;
+  kitchen.chef.mood = 'calm';
+  kitchen.chef.hold = 0;
+  kitchen.chef.wait = CHEF_IDLE;
 }

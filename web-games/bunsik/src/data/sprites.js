@@ -543,10 +543,19 @@ export const PASS_ART = {
 // because the arm reaches further on the middle one, so each carries `entry`:
 // where the arm crosses the top of its own frame. Line that up with the top of
 // the hatch and the arm stays put while the plate moves.
+// The plate drawn in the cook's hand is 324 across on the sheet. The plates
+// standing on the shelf are drawn from FOOD at FOOD_HEIGHT, so the arm is
+// scaled to make the one it is carrying the same size as the ones it has
+// already put down — otherwise the plate changes size as it lands.
+const HAND_PLATE_W = 324;
+const SHELF_PLATE_W = 280 * (FOOD_HEIGHT / 306) * 0.95;
+export const PASS_HAND_SCALE = SHELF_PLATE_W / HAND_PLATE_W;
 export const PASS_HAND = [
-  { sheet: PASS_HAND_SHEET, frame: [155, 0, 356, 407], entry: 174 },
-  { sheet: PASS_HAND_SHEET, frame: [822, 0, 356, 595], entry: 207 },
-  { sheet: PASS_HAND_SHEET, frame: [1576, 0, 194, 411], entry: 133 },
+  // `plate` is the middle of the plate within the frame, so the plate can be
+  // held still while the arm changes under it.
+  { sheet: PASS_HAND_SHEET, frame: [155, 0, 356, 407], entry: 174, plate: [174, 319] },
+  { sheet: PASS_HAND_SHEET, frame: [822, 0, 356, 595], entry: 207, plate: [173, 515] },
+  { sheet: PASS_HAND_SHEET, frame: [1576, 0, 194, 411], entry: 133, plate: null },
 ];
 
 // The head cook's four moods. Same box every time, so they swap in place.

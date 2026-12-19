@@ -10,10 +10,12 @@ import {
   currentFurniture, PASS, shelfSpot,
 } from '../sim/layout.js';
 import { MENU } from '../data/menu.js';
-import { FULL_SHOP } from '../sim/kitchen.js';
+import { FULL_SHOP, handState, SET_DOWN, SET_RELEASE, CHEF_HOLD } from '../sim/kitchen.js';
 import { drawDish } from './character.js';
 import { ready, drawSprite, drawBackground, drawThroughPass } from './atlas.js';
-import { PROPS, FOOD, BINS, PASS_ART, PROPS_SHEET } from '../data/sprites.js';
+import {
+  PROPS, FOOD, BINS, PASS_ART, PROPS_SHEET, PASS_HAND, PASS_HAND_SCALE, CHEF_FACE,
+} from '../data/sprites.js';
 import { say } from '../i18n.js';
 
 // Draws a prop by name. Returns false if that drawing is not available, so
@@ -83,34 +85,149 @@ function spotlight(ctx, x, y, w, h, t) {
   ctx.restore();
 }
 
-// The hatch: the kitchen seen through the opening, the frame around it, and
-// the plates standing on its shelf. All of it is drawn before anybody in the
-// room, because the hatch is set in the back wall and the floor somebody works
-// it from is nearer the camera: a cook who walks up to collect stands in front
-// of the shelf, not behind it.
-export function drawPass(ctx, kitchen, d = FULL_SHOP) {
+// The hole in the hatch, in world pixels: everything that happens behind the
+// pass is placed against this rather than against the frame, because the frame
+// is mostly wood and the hole is the only part the room can see through.
+function opening() {
   const art = PASS_ART[currentFurniture()] || PASS_ART.wood;
   const [, , fw] = art.frame;
   const [ox, oy, ow, oh] = art.opening;
   const k = PASS.w / fw;
-  const x = PASS.x - PASS.w / 2 + ox * k;
-  const y = PASS.y + oy * k;
-  if (!drawThroughPass(ctx, d.size?.id || 'mid', x, y, ow * k, oh * k)) {
-    ctx.fillStyle = '#2a2320';
-    ctx.fillRect(x, y, ow * k, oh * k);
+  return {
+    art, k,
+    x: PASS.x - PASS.w / 2 + ox * k,
+    y: PASS.y + oy * k,
+    w: ow * k,
+    h: oh * k,
+  };
+}
+
+// The head cook, leaning into the hatch from behind his own counter. He is
+// drawn into the hole and clipped to it, so he rises out of the kitchen rather
+// than appearing on the wall.
+//
+// He is the only way the kitchen has of answering back. A shelf nobody has
+// cleared is the shop's real problem and the numbers say nothing about it, so
+// the face says it instead.
+function drawChef(ctx, kitchen, o) {
+  const chef = kitchen.chef;
+  if (!chef || chef.hold <= 0) return;
+  const face = CHEF_FACE[chef.mood] || CHEF_FACE.calm;
+  // Up over about a fifth of a second at each end, held in between.
+  const p = Math.min(1, (CHEF_HOLD - chef.hold) / 0.22, chef.hold / 0.22);
+  const h = o.h * 0.52;
+  const scale = h / face.frame[3];
+  const foot = o.y + o.h * 0.64 + h * (1 - p);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(o.x, o.y, o.w, o.h);
+  ctx.clip();
+  drawSprite(ctx, face.sheet, face.frame, o.x + o.w * 0.3, foot, scale, { anchor: 'feet' });
+  ctx.restore();
+}
+
+// The arm coming through to set a plate down.
+//
+// The plate is held still and the arm changes under it, which is why each
+// drawing carries where its own plate is: reaching in, setting down, and the
+// empty hand going back. The arm is scaled to the plate rather than to the
+// hatch, so what it is carrying is the size of what is already standing there.
+// The arm is only as long as the plate it was drawn carrying, and a ten
+// pyeong hatch is deeper than that, so the sleeve would stop in mid air over
+// the counter. The top sliver of it is a flat band of white with the outline
+// down either side; stretched up to the top of the hole and clipped there, it
+// gives the arm a sleeve as long as the hatch happens to be, and an end made
+// by the frame rather than by nothing.
+// Rows eight to eighteen, not rows nought to ten: the first few rows of the
+// drawing are its anti-aliased edge and stretching those gives a sleeve you
+// can see the kitchen through.
+const SLEEVE_FROM = 8;
+const SLEEVE_TO = 18;
+
+function sleeveUp(ctx, art, s, cx, top, o, alpha = 1) {
+  const fh = art.frame[3];
+  const foot = top + SLEEVE_TO * s;
+  if (foot <= o.y) return;
+  const band = [SLEEVE_FROM / fh, SLEEVE_TO / fh];
+  const steps = 6;
+  const step = (foot - o.y) / steps;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(o.x, o.y, o.w, o.h);
+  ctx.clip();
+  // Drawn in slices from the cuff upwards, each one fainter than the last, so
+  // the sleeve goes back into the dark of the kitchen instead of ending at a
+  // line or standing there as a pale column of nothing.
+  for (let i = 0; i < steps; i++) {
+    const fade = 1 - i / steps;
+    drawSprite(ctx, art.sheet, art.frame, cx, foot - i * step, s, {
+      anchor: 'feet', band, bandH: step + 1, alpha: alpha * fade * fade,
+    });
   }
-  if (!drawSprite(ctx, art.sheet, art.frame, PASS.x, PASS.shelfY, k, { anchor: 'feet' })) {
+  ctx.restore();
+}
+
+function reach(ctx, art, s, left, top, o, alpha) {
+  const [, , fw, fh] = art.frame;
+  const cx = left + (fw * s) / 2;
+  sleeveUp(ctx, art, s, cx, top, o, alpha);
+  drawSprite(ctx, art.sheet, art.frame, cx, top + fh * s, s, { anchor: 'feet', alpha });
+}
+
+function drawHand(ctx, kitchen, cap, o) {
+  const h = handState(kitchen);
+  if (!h) return;
+  const s = PASS_HAND_SCALE;
+  const spot = shelfSpot(h.slot, cap);
+  const rest = spot.y - 4;
+
+  if (h.holding) {
+    const p = h.t / SET_RELEASE;
+    const ease = 1 - (1 - p) * (1 - p);
+    const art = PASS_HAND[p < 0.58 ? 0 : 1];
+    const plateY = rest - 34 * (1 - ease);
+    reach(ctx, art, s, spot.x - art.plate[0] * s, plateY - art.plate[1] * s, o);
+    return;
+  }
+  // Let go. The empty hand lifts away and fades as it goes.
+  const q = (h.t - SET_RELEASE) / (SET_DOWN - SET_RELEASE);
+  const art = PASS_HAND[2];
+  const left = spot.x - art.entry * s + PASS_HAND[1].entry * s;
+  const top = rest - PASS_HAND[1].plate[1] * s - 44 * q;
+  reach(ctx, art, s, left, top, o, 1 - q);
+}
+
+// The hatch: the kitchen seen through the opening, whoever is looking out of
+// it, the frame around it, and the plates standing on its shelf. All of it is
+// drawn before anybody in the room, because the hatch is set in the back wall
+// and the floor somebody works it from is nearer the camera: a cook who walks
+// up to collect stands in front of the shelf, not behind it.
+export function drawPass(ctx, kitchen, d = FULL_SHOP) {
+  const o = opening();
+  if (!drawThroughPass(ctx, d.size?.id || 'mid', o.x, o.y, o.w, o.h)) {
+    ctx.fillStyle = '#2a2320';
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+  }
+  drawChef(ctx, kitchen, o);
+  if (!drawSprite(ctx, o.art.sheet, o.art.frame, PASS.x, PASS.shelfY, o.k, { anchor: 'feet' })) {
     fillRound(ctx, PASS.x - PASS.w / 2, PASS.y, PASS.w, PASS.h, 10, 'rgba(60,48,40,.9)');
   }
 
   // What is ready, standing on the shelf. The kitchen holds a finished plate
   // on the heat until there is room here, so a full shelf is the shop telling
   // you the floor is what is slow, not the kitchen.
+  //
+  // The newest plate is skipped while the hand is still holding it: the arm is
+  // carrying one of its own, and two plates in one place is the artefact that
+  // gives the whole thing away.
+  const held = handState(kitchen);
   const cap = Math.max(d.outputCap, kitchen.shelf.length);
   kitchen.shelf.forEach((plate, i) => {
+    if (held && held.holding && held.slot === i) return;
     const at = shelfSpot(i, cap);
     drawDish(ctx, at.x, at.y - 4, MENU[plate.dish], 0.95);
   });
+  drawHand(ctx, kitchen, cap, o);
 }
 
 // What the hatch has to say, which belongs over whoever is standing at it.

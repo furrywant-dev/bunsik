@@ -8,7 +8,7 @@
 import { TOTAL_SEATS, BAR } from '../src/sim/layout.js';
 import {
   createKitchen, updateKitchen, syncOrders, takeFromShelf, takeWanted, putBack,
-  clearKitchen, onShelf, FULL_SHOP,
+  clearKitchen, onShelf, FULL_SHOP, handState, SET_DOWN, SET_RELEASE,
 } from '../src/sim/kitchen.js';
 import { createWallet, satisfactionOf, dailyCostOf } from '../src/sim/economy.js';
 import {
@@ -939,6 +939,55 @@ function fullService(w, p) {
 
   check('an idle kitchen reads as cold', kitchenHeat(createKitchen(), d) === 0);
   check('and a busy one as hot', kitchenHeat(three, d) > 0);
+
+  // A plate does not appear on the shelf. A hand comes through and puts it
+  // there, and it is the kitchen that says so, not the drawing.
+  const put = createKitchen();
+  parties.length = 0;
+  parties.push({ gone: false, state: 'waiting', ordered: [dish], servedCount: 0 });
+  syncOrders(put, parties, [], d);
+  for (let i = 0; i < 60 * 60 && !put.shelf.length; i++) updateKitchen(put, STEP, d);
+  check('a plate reaching the shelf brings a hand through',
+    !!handState(put) && handState(put).dish === dish);
+  check('and it is still holding the plate at first', handState(put).holding);
+  for (let i = 0; i < Math.ceil(SET_RELEASE / STEP) + 1; i++) updateKitchen(put, STEP, d);
+  check('then it lets go and the plate is the shop\'s', !handState(put).holding);
+  for (let i = 0; i < Math.ceil(SET_DOWN / STEP); i++) updateKitchen(put, STEP, d);
+  check('and the hand goes back', handState(put) === null);
+
+  // Collected mid-reach: the hand has nothing left to put down and stops,
+  // rather than carrying on over a plate that is already across the room.
+  const grabbed = createKitchen();
+  parties.length = 0;
+  parties.push({ gone: false, state: 'waiting', ordered: [dish], servedCount: 0 });
+  syncOrders(grabbed, parties, [], d);
+  for (let i = 0; i < 60 * 60 && !grabbed.shelf.length; i++) updateKitchen(grabbed, STEP, d);
+  check('the hand is through', !!handState(grabbed));
+  takeFromShelf(grabbed, dish);
+  updateKitchen(grabbed, STEP, d);
+  check('taking the plate mid-reach calls the hand back', handState(grabbed) === null);
+
+  // The head cook is the only thing in the shop that can say the shelf is
+  // full and nobody has come for it, so that is the first thing he says.
+  const seen = createKitchen();
+  const oneUp = { ...FULL_SHOP, hobs: 1, outputCap: 1 };
+  parties.length = 0;
+  parties.push({ gone: false, state: 'waiting', ordered: [dish, soup], servedCount: 0 });
+  syncOrders(seen, parties, [], oneUp);
+  for (let i = 0; i < 60 * 60 && !seen.shelf.length; i++) updateKitchen(seen, STEP, oneUp);
+  check('a shelf nobody has cleared puts the cook at the hatch',
+    seen.chef.mood === 'cross' && seen.chef.hold > 0, seen.chef.mood);
+
+  // And when there is nothing to say he still looks out now and then, so the
+  // kitchen reads as a room with somebody in it rather than a picture.
+  const quiet = createKitchen();
+  let looks = 0;
+  for (let i = 0; i < 60 * 60; i++) {
+    const was = quiet.chef.hold;
+    updateKitchen(quiet, STEP, d);
+    if (was <= 0 && quiet.chef.hold > 0) looks += 1;
+  }
+  check('an empty kitchen still has somebody in it', looks >= 3 && looks <= 6, String(looks));
 
   clearKitchen(k);
   check('nothing in a pot carries over to tomorrow',
