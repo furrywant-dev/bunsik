@@ -30,7 +30,12 @@ export function createHelpers(d, previous = []) {
 
   const staff = keep('staff', d.staff || 0, (i) => ({
     kind: 'staff',
-    ...idleSpot(STAFF_HOME_X + i * 40),
+    // Each of them has a spot of their own to stand in. They used to be
+    // given one at hiring and then all sent back to the same one, so two
+    // part-timers with nothing to do stood inside each other and the shop
+    // looked like it had hired one.
+    homeX: STAFF_HOME_X + i * 62,
+    ...idleSpot(STAFF_HOME_X + i * 62),
     speed: STAFF.speed,
     look: makeLook(seed++, { sprite: 'parttimer', shirt: '#f0a500', hairStyle: i % 2 ? 'bun' : 'short' }),
     carry: null, task: null, walkT: 0, facing: 1, facingVis: 1, moving: false, cooldown: 0,
@@ -38,6 +43,7 @@ export function createHelpers(d, previous = []) {
 
   const robots = keep('robot', d.robots || 0, (i) => ({
     kind: 'robot',
+    homeX: ROBOT_HOME_X + i * 48,
     ...idleSpot(ROBOT_HOME_X + i * 48),
     speed: ROBOT.speed,
     carry: null, task: null, walkT: 0, facing: 1, facingVis: 1, moving: false, cooldown: 0,
@@ -162,8 +168,8 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
     }
     if (!h.task) h.task = pickTask(h, world, kitchen, helpers, d);
     if (!h.task) {
-      const home = h.kind === 'staff'
-        ? idleSpot(STAFF_HOME_X) : idleSpot(ROBOT_HOME_X);
+      const home = idleSpot(h.homeX === undefined
+        ? (h.kind === 'staff' ? STAFF_HOME_X : ROBOT_HOME_X) : h.homeX);
       moveTo(h, home.x, home.y, dt, paceOf(h));
       // A part-timer who has stopped caring stands there and lets the pass
       // fill up. The only thing that fixes it is being paid a bonus.

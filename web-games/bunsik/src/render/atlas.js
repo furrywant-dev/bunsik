@@ -102,19 +102,59 @@ export function drawBackground(ctx, w, h, room) {
   return true;
 }
 
+// More floor than the drawing has.
+//
+// The three kitchens were drawn at three distances, and the ten pyeong one is
+// so close in that it has about one row of tiles below its counter — nowhere
+// near enough to stand anybody on. Rather than paint a slab of brown under
+// it, its own last row of tiles is taken and laid again underneath, each row
+// taller than the one above, which is what a tiled floor does as it comes
+// towards you. The colour and the grout come from the drawing, so there is
+// nothing to match and no join to see.
+// The tiles come off the thirty pyeong drawing whichever kitchen this is: it
+// is the one with a clear run of floor across its whole width, and all three
+// kitchens are floored in the same tile.
+const APRON_FROM = 500;   // the first row of it that has nothing standing on it
+
+export function drawKitchenFloor(ctx, from, to, artH) {
+  const s = sheets[KITCHEN('large')];
+  if (!s || !s.ok) return false;
+  const band = (artH - APRON_FROM) * (s.img.height / artH);
+  const sy = s.img.height - band;
+  let y = from;
+  let h = band * (1280 / s.img.width) * 0.9;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, from, 1280, to - from);
+  ctx.clip();
+  // Half a dozen at most: each is a third taller than the last, so it is
+  // over the bottom of the screen in three or four.
+  for (let i = 0; i < 8 && y < to; i++) {
+    ctx.drawImage(s.img, 0, sy, s.img.width, band, 0, y, 1280, Math.ceil(h) + 1);
+    y += h;
+    h *= 1.34;
+  }
+  ctx.restore();
+  return true;
+}
+
 // The kitchen seen through the hatch, cropped to the hole in the frame and
 // scaled so it covers it however the two shapes differ.
-export function drawThroughPass(ctx, sizeId, x, y, w, h) {
+export function drawThroughPass(ctx, sizeId, x, y, w, h, anchor = 'middle') {
   const s = sheets[KITCHEN(sizeId)];
   if (!s || !s.ok) return false;
   const cover = Math.max(w / s.img.width, h / s.img.height);
   const sw = w / cover;
   const sh = h / cover;
+  // Through the hatch the middle of the drawing is what you want. Standing in
+  // the room it is the bottom: that is where the floor is, and the floor is
+  // what somebody standing in there has to stand on.
+  const sy = anchor === 'bottom' ? s.img.height - sh : (s.img.height - sh) / 2;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  ctx.drawImage(s.img, (s.img.width - sw) / 2, (s.img.height - sh) / 2, sw, sh, x, y, w, h);
+  ctx.drawImage(s.img, (s.img.width - sw) / 2, sy, sw, sh, x, y, w, h);
   ctx.restore();
   return true;
 }

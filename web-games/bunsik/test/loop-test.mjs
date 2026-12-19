@@ -33,7 +33,7 @@ import {
 } from '../src/data/kitchen-crew.js';
 import {
   canGoThrough, wayIn, wayOut, createKitchenView, kitchenGoal, updateKitchenView,
-  crewSpot, roleAt, WAY_IN, FLOOR_FROM, LINE_Y, PUSH_REACH,
+  crewSpot, roleAt, WAY_IN, FLOOR_FROM, LINE_Y, PUSH_REACH, FLOOR_TOP, DOOR_Y, pictureTo,
 } from '../src/sim/kitchenroom.js';
 import { SHOP_SIZE_IDS } from '../src/data/shops.js';
 import { OWNER_CHOICES } from '../src/data/sprites.js';
@@ -1736,6 +1736,77 @@ function fullService(w, p) {
   check('and the thirty pyeong one only shrinks it because the wall is short',
     got['wood.large'].w <= got['wood.mid'].w);
   useLook('wood', 'mid');
+}
+
+// --- What the play test turned up ----------------------------------------
+{
+  // Coming out of the kitchen used to drop him on the one spot that takes him
+  // back into it, so he went out and straight back in with nothing pressed.
+  useLook('wood', 'mid');
+  const g = {
+    day: { phase: 'service' },
+    player: { x: PASS.stand.x, y: PASS.stand.y + 44, carry: null },
+    kitchen: { shelf: [] },
+    throughT: 0,
+    throughHeld: true,
+  };
+  check('just out of the kitchen is not on the way back in', canGoThrough(g) === false);
+  let p = 0;
+  for (let i = 0; i < 400; i++) p = wayIn(g, STEP);
+  check('and standing there does nothing at all', p === 0);
+  g.player.y = PASS.stand.y + 400;
+  wayIn(g, STEP);
+  check('walking off the spot unlatches it', g.throughHeld === false);
+  g.player.y = PASS.stand.y;
+  for (let i = 0; i < 400; i++) p = wayIn(g, STEP);
+  check('and coming back to it works as it did', p === 1);
+
+  // The crew stand on the floor of whichever kitchen it is. The three were
+  // drawn at three distances, so one line for all of them had them standing
+  // on the cupboards in the ten pyeong one.
+  check('the crew stand below where the floor starts', LINE_Y > FLOOR_TOP);
+  check('and the owner stands in front of the crew', FLOOR_FROM > LINE_Y);
+  check('and still has room before the way out', DOOR_Y > FLOOR_FROM);
+  for (const id of ['small', 'mid', 'large']) {
+    check(`the ${id} kitchen is drawn past its own floor line`, pictureTo(id) > FLOOR_TOP,
+      String(pictureTo(id)));
+    check('and not off the bottom of the screen', pictureTo(id) <= 720);
+  }
+  check('the closest-drawn kitchen is the one that needs the most floor painting',
+    pictureTo('small') < pictureTo('large'));
+}
+
+{
+  // Two part-timers with nothing to do used to stand inside each other.
+  const d = { ...FULL_SHOP, staff: 3, robots: 2 };
+  const crew = createHelpers(d, []);
+  const staff = crew.filter((h) => h.kind === 'staff');
+  const homes = staff.map((h) => h.homeX);
+  check('every part-timer has a spot of their own', new Set(homes).size === homes.length);
+  check('and far enough apart to be two people',
+    Math.min(...homes.slice(1).map((x, i) => x - homes[i])) >= 56);
+  const bots = crew.filter((h) => h.kind === 'robot');
+  check('and so does every robot',
+    new Set(bots.map((h) => h.homeX)).size === bots.length);
+
+  // Nobody to serve and nothing to carry: they go to their own spot and stop.
+  const world = { parties: [], wallet: createWallet(), occupancy: new Set(), derived: d, cues: [] };
+  const kitchen = createKitchen();
+  for (let i = 0; i < 60 * 12; i++) updateHelpers(crew, STEP, world, kitchen, d);
+  const at = staff.map((h) => Math.round(h.x));
+  check('and that is where they end up', at.every((x, i) => Math.abs(x - homes[i]) < 6),
+    at.join());
+  check('so no two of them are in the same place',
+    Math.min(...at.slice(1).map((x, i) => x - at[i])) >= 50, at.join());
+}
+
+{
+  // One day is a day.
+  setLang('en');
+  check('a day is not 1 days', say('start.day1') === '1 day');
+  setLang('ko');
+  check('and reads right in Korean too', say('start.day1') === '1일');
+  setLang('en');
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

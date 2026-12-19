@@ -14,12 +14,33 @@ import { WORLD_W, WORLD_H, atPass } from './layout.js';
 // Measured off the kitchen drawings: their own tiled floor starts a little
 // under three quarters of the way down, so the crew stand on it rather than
 // on a band drawn underneath the picture.
-export const PICTURE_TO = 652;
-export const LINE_Y = 548;
-export const FLOOR_FROM = 628;
-export const FLOOR_TO = 650;
+// Each of the three kitchens is drawn at its own distance — the ten pyeong
+// one is a close-up of a counter with barely a tile of floor under it, the
+// thirty pyeong one stands well back — so the one line that matters, where
+// the floor begins, lands somewhere different in each drawing. These are that
+// line, measured on the drawings themselves, in their own 1000 x 563.
+export const FLOOR_AT = { small: 518, mid: 395, large: 455 };
+export const ART_W = 1000;
+export const ART_H = 563;
+
+// Where it is put on screen, which is the same line in all three: the crew
+// stand on it, so it cannot move about between shops or they would be
+// standing on the cupboards in one of them, which is exactly what they were.
+export const FLOOR_TOP = 470;
+export const LINE_Y = 516;      // the crew's feet
+export const FLOOR_FROM = 586;  // the nearest the owner may get to them
+export const FLOOR_TO = WORLD_H - 14;
 const SPREAD_FROM = 250;
 const SPREAD_TO = 1030;
+
+// How far down the screen each drawing goes, so that its own floor line lands
+// on FLOOR_TOP. Below that the floor is painted on, because two of the three
+// drawings run out of kitchen before they run out of room.
+export function pictureTo(sizeId) {
+  const cover = WORLD_W / ART_W;
+  const at = FLOOR_AT[sizeId] === undefined ? FLOOR_AT.mid : FLOOR_AT[sizeId];
+  return Math.round(FLOOR_TOP + ART_H * cover - at * cover);
+}
 
 // How close the owner has to be to be talking to somebody rather than walking
 // past them.
@@ -27,8 +48,9 @@ export const PUSH_REACH = 92;
 
 // The strip along the bottom is both the way out and the only word the
 // kitchen gets about the floor. Walking into it is walking out.
-export const BAND_H = WORLD_H - PICTURE_TO;
-export const DOOR_Y = PICTURE_TO - 14;
+// The strip along the bottom is in the same place whatever is drawn above it.
+export const DOOR_Y = 638;
+export const BAND_H = WORLD_H - DOOR_Y;
 
 // How long you have to stand at the hatch with nothing to carry before you
 // end up behind it. Long enough that nobody goes through by walking into the
@@ -60,12 +82,21 @@ export function canGoThrough(game) {
   if (game.day.phase !== 'service') return false;
   if (game.player.carry) return false;
   if (game.kitchen.shelf.length) return false;
+  // Somebody who has just come out of the kitchen is standing at the hatch
+  // because that is where the kitchen door is, not because he wants to go
+  // back in. Without this the way in starts filling the instant he is out and
+  // takes him straight back through, with nothing touched.
+  if (game.throughHeld) return false;
   return atPass(game.player.x, game.player.y);
 }
 
 // Standing at the hatch with nothing to do there for long enough. Returns the
 // part of the way there, 0 to 1, and goes through at 1.
 export function wayIn(game, dt) {
+  // The latch comes off the moment he is anywhere but the hatch. Stepping
+  // away and coming back is the only thing that arms it again, which is what
+  // going in is meant to take.
+  if (game.throughHeld && !atPass(game.player.x, game.player.y)) game.throughHeld = false;
   if (!canGoThrough(game)) { game.throughT = 0; return 0; }
   game.throughT = Math.min(WAY_IN, (game.throughT || 0) + dt);
   return game.throughT / WAY_IN;
@@ -74,7 +105,7 @@ export function wayIn(game, dt) {
 export const KITCHEN_SPEED = 240;
 
 export function createKitchenView() {
-  return { x: WORLD_W / 2, y: FLOOR_TO - 30, facing: 1, moving: false, goal: null, out: 0 };
+  return { x: WORLD_W / 2, y: FLOOR_FROM + 40, facing: 1, moving: false, goal: null, out: 0 };
 }
 
 // Where a tap in the kitchen takes him. The crew are standing on a line he

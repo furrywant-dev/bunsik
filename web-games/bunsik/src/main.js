@@ -171,6 +171,9 @@ const game = {
   // How long he has been stood over that one person, which is what decides
   // how far into their nature you have got.
   pushHeat: 0,
+  // Set on the way out, cleared by stepping off the hatch: what stops coming
+  // out of the kitchen from putting you straight back into it.
+  throughHeld: false,
   breakT: 0,
   breakFlash: 0,
   throughT: 0,
@@ -180,6 +183,9 @@ const game = {
   // never sees it: their shop is already chosen and already running.
   phase: 'start',
   paused: false,
+  // When the warning on "start a new shop" went up, so a double tap cannot
+  // confirm it.
+  armedAt: 0,
   // Giving the shop up takes two presses, because it cannot be undone.
   giveUpArmed: false,
   // Advertising. `busy` freezes the screen from the moment one is asked for
@@ -461,7 +467,15 @@ function takePausePress(press) {
     return;
   }
   if (row === 'home') {
-    if (!game.giveUpArmed) { game.giveUpArmed = true; return; }
+    if (!game.giveUpArmed) {
+      game.giveUpArmed = true;
+      game.armedAt = performance.now();
+      return;
+    }
+    // Two taps in the same place is how a finger behaves, not how somebody
+    // decides to throw a shop away. The second one only counts once the
+    // warning has been up long enough to have been read.
+    if (performance.now() - (game.armedAt || 0) < 550) return;
     giveUpShop();
   }
 }
@@ -802,6 +816,12 @@ function leaveKitchen() {
   game.kitchen.push = 1;
   game.kitchen.rush = 0;
   game.throughT = 0;
+  // He comes out a step in front of the hatch rather than inside it, and the
+  // way back in stays latched until he has walked off the spot.
+  game.throughHeld = true;
+  game.player.goal = null;
+  game.player.x = PASS.stand.x;
+  game.player.y = Math.min(WORLD_H - 30, PASS.stand.y + 44);
   cue('button');
 }
 
@@ -950,6 +970,11 @@ function render() {
   if (game.kitchenView) {
     drawKitchenRoom(ctx, game);
     drawHud();
+    // Everything that goes over the top of the shop goes over the top of the
+    // kitchen too. It used to stop at the HUD and return, so pressing pause
+    // behind the hatch paused the game and drew nothing: the menu was there,
+    // it took presses, and one of its buttons throws the shop away.
+    drawOverlays();
     ctx.restore();
     return;
   }
@@ -1043,6 +1068,12 @@ function render() {
   for (const p of game.parties) drawPartyOverlay(ctx, p);
 
   drawHud();
+  drawOverlays();
+  ctx.restore();
+}
+
+// What goes over the top of whichever room is being drawn.
+function drawOverlays() {
   if (game.paused) {
     drawPause(ctx, game.giveUpArmed, { sfx: sfxOn(), music: musicOn() },
       { phase: game.day.phase, inside: game.parties.filter((p) => !p.gone).length });
@@ -1058,7 +1089,6 @@ function render() {
   // Over everything, including the settlement: while this is up, nothing
   // underneath it can be pressed.
   if (game.ad.busy) drawAdWait(ctx, game.elapsed);
-  ctx.restore();
 }
 
 // --- the buttons a keyboard can reach --------------------------------------
@@ -1069,6 +1099,37 @@ function render() {
 // the drawing and the hit testing use, so a button that moves on screen moves
 // with it and one that is not on screen is not in the list.
 const a11yHost = document.getElementById('a11y');
+
+// What the canvas itself says it is. It was one fixed English sentence about
+// the shop floor, which is wrong in Korean, wrong behind the hatch, and says
+// nothing about what is actually going on. Rewritten whenever it changes.
+let said = '';
+
+function sceneWords() {
+  if (view.portrait) return say('a11y.turn');
+  if (game.phase === 'start') return say('a11y.start');
+  if (game.paused) return say('a11y.paused');
+  if (game.day.phase === 'settlement') return say('a11y.settle');
+  if (game.kitchenView) {
+    return say('a11y.kitchen', {
+      who: game.pushing ? say(`crew.${game.pushing}`) : say('a11y.nobody'),
+      waiting: game.hallState.waiting,
+    });
+  }
+  return say('a11y.shop', {
+    waiting: game.hallState.waiting,
+    ready: game.kitchen.shelf.length,
+    carry: game.player.carry
+      ? say('a11y.carry', { dish: nameOf(MENU[game.player.carry.dishId]) }) : '',
+  });
+}
+
+function describeScene() {
+  const words = sceneWords();
+  if (words === said) return;
+  said = words;
+  canvas.setAttribute('aria-label', words);
+}
 const boxOf = (b) => ({ x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2 });
 
 function a11yControls() {
@@ -1168,6 +1229,7 @@ function frame(now) {
   }
   render();
   syncA11y(a11yHost, a11yControls(), view, pressAt);
+  describeScene();
   // The bed plays while the shop is open and stops for the menu, the
   // settlement and the opening screen, which have enough going on.
   tickMusic(game.phase === 'playing' && !game.paused && !view.portrait

@@ -41,7 +41,7 @@ const LOGO = { y: 18, h: 100 };
 const ROOM = { w: 124, cx: 300, cy: 92 };
 const OPS = { w: 300, h: 92, gap: 24, y: 480 };
 const PILL = { h: 30, gap: 6 };
-export const OPEN_BUTTON = { x: WORLD_W / 2 - 170, y: 628, w: 340, h: 58 };
+export const OPEN_BUTTON = { x: WORLD_W / 2 - 170, y: 644, w: 340, h: 58 };
 
 // The two ways in. A player who wants to cook presses the top one and is in
 // the shop; the setup screen behind the second is for the player who wants to
@@ -56,7 +56,7 @@ export const GATE_CUSTOM = {
 export const QUICK_CHOICE = { size: 'small', staff: 0, order: 'inperson', pay: 'inperson' };
 // Back out of the setup screen. Down beside the open button, not up in the
 // corner, where it would sit on top of the look pills.
-export const BACK_BUTTON = { x: 26, y: 634, w: 112, h: 46 };
+export const BACK_BUTTON = { x: 26, y: 648, w: 112, h: 46 };
 
 const ownerLooks = OWNER_CHOICES.map((sprite, i) => makeLook(900 + i, { sprite }));
 
@@ -404,7 +404,9 @@ function drawSizes(ctx, size) {
     const stats = [
       [say('start.money'), s.startingMoney.toLocaleString()],
       [say('start.rent'), s.dailyRent.toLocaleString() + say('settle.perDay')],
-      [say('start.runway'), say('start.days', { n: runway }), tight],
+      // One day is a day, not 1 days.
+      [say('start.runway'),
+        say(runway === 1 ? 'start.day1' : 'start.days', { n: runway }), tight],
       [say('start.seats'), String(seatsOf(s))],
       [say('start.staff'), String(s.staffMax)],
     ];
@@ -447,7 +449,7 @@ function drawOps(ctx, choice) {
   // Greying a choice out says it is shut, not why. Nobody should have to work
   // out that the money ran out, or think the machine is gone for good.
   if (anyLocked) {
-    text(ctx, say('start.locked'), WORLD_W / 2, OPEN_BUTTON.y - 10, {
+    text(ctx, say('start.locked'), WORLD_W / 2, OPEN_BUTTON.y - 14, {
       size: 12, color: MUTED, align: 'center',
     });
   }
@@ -455,7 +457,10 @@ function drawOps(ctx, choice) {
 
 // The two numbers every choice above moves.
 function drawPurse(ctx, choice) {
-  const y = OPS.y + OPS.h + 34;
+  // High enough that the line about greyed-out options, which only turns up
+  // when money is short, has a line of its own underneath rather than sitting
+  // on top of "a day, before you sell anything".
+  const y = OPS.y + OPS.h + 24;
   const gap = 300;
   const pair = (cx, value, label, color) => {
     text(ctx, value.toLocaleString(), cx, y, {

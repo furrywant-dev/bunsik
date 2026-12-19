@@ -10,28 +10,37 @@
 
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import {
-  crewSpot, LINE_Y, PICTURE_TO, DOOR_Y, BAND_H, PUSH_REACH, WAY_IN,
+  crewSpot, LINE_Y, pictureTo, DOOR_Y, BAND_H, PUSH_REACH, WAY_IN, ART_H,
 } from '../sim/kitchenroom.js';
 import { KITCHEN_CREW } from '../data/sprites.js';
 import { warmth, temperOf, BREAKAGE } from '../data/kitchen-crew.js';
-import { ready, drawSprite, drawThroughPass } from './atlas.js';
+import { ready, drawSprite, drawThroughPass, drawKitchenFloor } from './atlas.js';
 import { drawCharacter } from './character.js';
 import { fillRound, text, groundShadow } from './draw.js';
 import { say } from '../i18n.js';
 
-// The drawings end a little above where he walks, so the last stretch of
-// floor is drawn, in the colour the picture's own floor is leaving off at.
-function floor(ctx, look) {
-  const warm = look === 'steel' ? '#9a9089' : '#a9774a';
-  ctx.fillStyle = warm;
-  ctx.fillRect(0, PICTURE_TO - 2, WORLD_W, WORLD_H - PICTURE_TO + 2);
-  ctx.fillStyle = 'rgba(0,0,0,.10)';
-  for (let y = PICTURE_TO + 16; y < WORLD_H; y += 38) ctx.fillRect(0, y, WORLD_W, 3);
-  const g = ctx.createLinearGradient(0, PICTURE_TO - 2, 0, WORLD_H);
-  g.addColorStop(0, 'rgba(40,24,12,.26)');
-  g.addColorStop(1, 'rgba(40,24,12,.04)');
+// The three kitchens were drawn at three distances and the closest of them —
+// the ten pyeong one — has about one tile of floor in it, nowhere near enough
+// to stand five people and the owner on. So each drawing is hung by its own
+// floor line and the rest of the floor is painted on underneath it, in the
+// colour that drawing's own last row of tiles is leaving off at. The tile
+// lines widen as they come forward, the way the ones above them do.
+//
+// Measured off the bottom row of each drawing rather than picked by eye, so
+// the join does not show.
+const FLOOR_TONE = { small: '#aa491e', mid: '#bd4f1e', large: '#c15122' };
+
+function floor(ctx, sizeId, from) {
+  // The fallback, for the moment before the drawing has loaded.
+  ctx.fillStyle = FLOOR_TONE[sizeId] || FLOOR_TONE.mid;
+  ctx.fillRect(0, from - 2, WORLD_W, WORLD_H - from + 2);
+  drawKitchenFloor(ctx, from - 2, WORLD_H, ART_H);
+  // Nearer the camera is nearer the lamps.
+  const g = ctx.createLinearGradient(0, from - 2, 0, WORLD_H);
+  g.addColorStop(0, 'rgba(40,16,4,.18)');
+  g.addColorStop(1, 'rgba(255,214,160,.06)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, PICTURE_TO - 2, WORLD_W, WORLD_H - PICTURE_TO + 2);
+  ctx.fillRect(0, from - 2, WORLD_W, WORLD_H - from + 2);
 }
 
 function crewMember(ctx, id, at, pushed, t) {
@@ -79,11 +88,13 @@ export function drawKitchenRoom(ctx, game) {
   const view = game.kitchenView;
   const crew = d.kitchenCrew;
 
-  if (!drawThroughPass(ctx, d.size?.id || 'mid', 0, 0, WORLD_W, PICTURE_TO)) {
+  const sizeId = d.size?.id || 'mid';
+  const to = pictureTo(sizeId);
+  if (!drawThroughPass(ctx, sizeId, 0, 0, WORLD_W, to, 'bottom')) {
     ctx.fillStyle = '#2a2320';
-    ctx.fillRect(0, 0, WORLD_W, PICTURE_TO);
+    ctx.fillRect(0, 0, WORLD_W, to);
   }
-  floor(ctx, game.progress.shop?.look);
+  floor(ctx, sizeId, to);
 
   const pushing = game.pushing;
   crew.forEach((id, i) => {
