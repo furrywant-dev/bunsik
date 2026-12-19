@@ -96,16 +96,19 @@ const PASS_RATIO = 414 / 845;
 // ten pyeong shop and a thirty pyeong one, and what the room decides is how
 // much wall there is around it, not how big it is.
 //
-// Measured off the twenty pyeong room, which was already about right: wide
-// enough to read a plate on, small enough that what you see through it is a
-// glimpse of a kitchen rather than the kitchen.
-const PASS_WIDTH = 285;
+// A hatch is as wide as two people leaning in to hand a plate through, and no
+// wider. Two hundred pixels is about a head and a half of the art, which is
+// what a real pass is: a hole you talk through, not a window you watch the
+// kitchen from. The plates no longer have to fit inside it — the ledge they
+// stand on is the counter, which runs the width of the room.
+const PASS_WIDTH = 195;
 
 // Where the hatch is, and where a plate stands on it. Rebuilt by useLook
 // rather than replaced, so anything holding a reference keeps working.
 export const PASS = {
   x: 0, y: 0, w: 0, h: 0,     // the whole frame; y is its top edge
   shelfY: 0,                  // the line a plate stands on
+  ledge: 0,                   // how far plates may spread along the counter
   stand: { x: 0, y: 0 },      // the floor somebody works it from
 };
 
@@ -118,9 +121,11 @@ const PLATE_PITCH = 58;
 
 export function shelfSpot(i, of) {
   if (of <= 1) return { x: PASS.x, y: PASS.shelfY };
-  // Never wider than the hatch itself: a plate standing out past the frame is
-  // a plate standing on the wall.
-  const span = Math.min(PASS.w * 0.92, PLATE_PITCH * (of - 1));
+  // Bounded by the counter, not by the hatch. Plates stand on the front of the
+  // counter, so a sixth plate sits along the counter beside the hatch rather
+  // than on top of the fifth — which is where the plates go in a real shop
+  // once the pass itself is full.
+  const span = Math.min(PASS.ledge, PLATE_PITCH * (of - 1));
   const step = span / (of - 1);
   return { x: PASS.x - span / 2 + i * step, y: PASS.shelfY };
 }
@@ -144,6 +149,9 @@ function layOutPass(room) {
   PASS.x = Math.round((room.counterFrom + room.counterTo) / 2);
   PASS.y = bottom - PASS.h;
   PASS.shelfY = bottom;
+  // The counter it stands on, less a plate's width at each end so nothing
+  // hangs off the corner.
+  PASS.ledge = Math.max(PASS.w, (room.counterTo - room.counterFrom) - 120);
   PASS.stand.x = PASS.x;
   PASS.stand.y = room.workLine;
 }

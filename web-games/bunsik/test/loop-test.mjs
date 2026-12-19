@@ -1711,9 +1711,9 @@ function fullService(w, p) {
       got[`${look}.${id}`] = { w: PASS.w, h: PASS.h, y: PASS.y, shelfY: PASS.shelfY };
       const room = shopRoom(look, id);
 
-      check(`the ${look} ${id} hatch is no wider than a hatch`, PASS.w <= 285,
+      check(`the ${look} ${id} hatch is no wider than a hatch`, PASS.w <= 210,
         String(PASS.w));
-      check('and not a letterbox either', PASS.w >= 230, String(PASS.w));
+      check('and not a letterbox either', PASS.w >= 160, String(PASS.w));
       check('it stands on its own shelf', PASS.y + PASS.h === PASS.shelfY,
         `${PASS.y}+${PASS.h} vs ${PASS.shelfY}`);
       check('and clear of the menu board', PASS.y > room.boardBottom,
@@ -1726,15 +1726,24 @@ function fullService(w, p) {
       const gap = (ends[1] - ends[0]) / 5;
       check('six plates stand side by side rather than on each other', gap >= 45,
         String(Math.round(gap)));
-      check('and none of them off the end of the ledge',
-        ends[0] >= PASS.x - PASS.w / 2 && ends[1] <= PASS.x + PASS.w / 2);
+      // They may stand along the counter beside the hatch — that is where
+      // plates go once the pass itself is full — but never off the counter.
+      check('and none of them off the end of the counter',
+        ends[0] >= room.counterFrom + 40 && ends[1] <= room.counterTo - 40,
+        `${Math.round(ends[0])}..${Math.round(ends[1])}`);
+      check('the middle ones are behind the hatch',
+        Math.abs(shelfSpot(2, 6).x - PASS.x) <= PASS.w / 2
+        && Math.abs(shelfSpot(3, 6).x - PASS.x) <= PASS.w / 2);
+      check('and three plates fit behind it with room to spare',
+        shelfSpot(0, 3).x >= PASS.x - PASS.w / 2
+        && shelfSpot(2, 3).x <= PASS.x + PASS.w / 2);
       check('one plate stands in the middle', shelfSpot(0, 1).x === PASS.x);
     }
   }
   check('the ten and twenty pyeong shops get the same hatch',
     got['wood.small'].w === got['wood.mid'].w);
-  check('and the thirty pyeong one only shrinks it because the wall is short',
-    got['wood.large'].w <= got['wood.mid'].w);
+  check('and so does the thirty pyeong one, now the wall is no longer short enough to matter',
+    got['wood.large'].w === got['wood.mid'].w);
   useLook('wood', 'mid');
 }
 
