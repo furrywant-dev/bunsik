@@ -75,9 +75,15 @@ export const KITCHEN_ROLES = {
     id: 'cook',
     label: 'Second Cook',
     labelKo: '정직원 요리사',
-    hint: 'A second line. Expensive, and steady whatever you say to him.',
-    hintKo: '조리 둘째 라인. 비싸지만 뭐라 하든 흔들리지 않는다.',
-    pace: 0.26,
+    hint: 'A line of his own. Expensive, and steady whatever you say to him.',
+    hintKo: '한 라인을 통째로 맡는다. 비싸지만 뭐라 하든 흔들리지 않는다.',
+    // Twice what a pair of hands adds, because he is not a pair of hands: he
+    // is a cook, and the shop pays him like one. At the same 0.26 as the
+    // washing-up for two and a half times the hire and nearly twice the wage,
+    // measured over three hundred and twenty days, he was never worth buying:
+    // the fry cook did the same for four thousand a day less and the second
+    // cook came out four hundred a day behind hiring nobody at all.
+    pace: 0.5,
     // Does the job at the speed the job takes. You can stand there all day.
     temper: { lift: 0, warm: 0 },
     hireCost: 20000,

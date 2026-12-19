@@ -1548,18 +1548,26 @@ function fullService(w, p) {
   check('and the kitchen is back where it was',
     Math.abs(derive(big).kitchenPace - was) < 1e-9);
 
-  // A small kitchen can be filled, and then another body is somebody else to
-  // squeeze past.
+  // A kitchen fills up, and then it is full. The shop used to go on selling
+  // bodies past what the room holds: they worked at half pace on a full wage,
+  // so the last hire a twenty pyeong kitchen offered cost nine thousand a day
+  // and brought back about three. Nobody should be sold that.
   const cramped = open('small');
   const empty = derive(cramped).kitchenPace;
   buy(cramped, 'kcrew_dish', w);
   const second = derive(cramped).kitchenPace - empty;
-  buy(cramped, 'kcrew_fry', w);
-  const third = derive(cramped).kitchenPace - empty - second;
   check('the second person in a ten pyeong kitchen is worth a whole person', second > 0.1);
-  check('the third is worth half of one', third > 0 && third < second * 0.75,
-    `${third} vs ${second}`);
-  check('and a fourth will not fit', canHireKitchen(cramped, 'prep') === false);
+  check('and a third will not fit', canHireKitchen(cramped, 'fry') === false);
+  for (const id of SHOP_SIZE_IDS) {
+    const z = SHOP_SIZES[id];
+    check(`the ${id} kitchen is never sold more than it holds`,
+      z.kitchenMax <= z.kitchenRoom, `${z.kitchenMax} vs ${z.kitchenRoom}`);
+  }
+
+  // The second cook costs two and a half times the hire and nearly twice the
+  // wage of the cheapest pair of hands, so he has to cook like it.
+  check('a second cook is worth more than a pair of hands',
+    KITCHEN_ROLES.cook.pace > KITCHEN_ROLES.dish.pace * 1.5);
 
   // The owner back there is a voice, not a pair of hands, so what he is worth
   // is a share of whoever he is standing over.

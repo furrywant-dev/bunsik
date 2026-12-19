@@ -32,7 +32,7 @@ export const SHOP_SIZES = {
     hobs: 1,
     kitchenCrew: ['chef'],
     kitchenRoom: 2,
-    kitchenMax: 3,
+    kitchenMax: 2,
   },
   mid: {
     id: 'mid',
@@ -53,7 +53,7 @@ export const SHOP_SIZES = {
     hobs: 2,
     kitchenCrew: ['chef', 'prep', 'dish'],
     kitchenRoom: 4,
-    kitchenMax: 5,
+    kitchenMax: 4,
   },
   large: {
     id: 'large',

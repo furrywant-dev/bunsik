@@ -276,6 +276,14 @@ const OPS = [
   ['주방에 들어가 지시 · 알바 0', { staff: 0, order: 'inperson', pay: 'inperson', inKitchen: true }],
   ['주방 가득 · 알바 최대 · 사장 주방', { staff: 'max', order: 'inperson', pay: 'inperson', kitchen: 'fill', inKitchen: true }],
   ['주방 가득 · 알바 최대', { staff: 'max', order: 'inperson', pay: 'inperson', kitchen: 'fill' }],
+  // One question at a time: what each kitchen hire is worth on its own. They
+  // all cook at the same rate, so what separates them is the wage and what
+  // happens when somebody stands over them.
+  ['주방 +없음', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: [] }],
+  ['주방 +설거지', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: ['dish'] }],
+  ['주방 +튀김', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: ['fry'] }],
+  ['주방 +요리사', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: ['cook'] }],
+  ['주방 +튀김+요리사', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: ['fry', 'cook'] }],
 ];
 
 // Whoever the kitchen would still take, cheapest first.
@@ -294,7 +302,10 @@ const DAYS = Number(process.env.DAYS || 3);
 // is the bot moving, not the shop. Raise RUNS before trusting a close call.
 const RUNS = Number(process.env.RUNS || 12);
 
-for (const [opsName, baseOps] of OPS) {
+// ONLY=<text> runs just the rows whose name contains it, so one question can
+// be asked with a big enough sample to answer it.
+const ONLY = process.env.ONLY || '';
+for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
   console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액');
