@@ -284,6 +284,17 @@ const OPS = [
   ['주방 +튀김', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: ['fry'] }],
   ['주방 +요리사', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: ['cook'] }],
   ['주방 +튀김+요리사', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: ['fry', 'cook'] }],
+  // Is anything else the shop sells worth its price? Same baseline every time:
+  // one part-timer, the kitchen the shop came with, orders and payment taken
+  // by hand. One thing changes per row.
+  ['살것 기준', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: [] }],
+  ['살것 알바2', { staff: 2, order: 'inperson', pay: 'inperson', kitchen: [] }],
+  ['살것 알바3', { staff: 3, order: 'inperson', pay: 'inperson', kitchen: [] }],
+  ['살것 주문키오스크', { staff: 1, order: 'kiosk', pay: 'inperson', kitchen: [] }],
+  ['살것 결제키오스크', { staff: 1, order: 'inperson', pay: 'kiosk', kitchen: [] }],
+  ['살것 키오스크둘', { staff: 1, order: 'kiosk', pay: 'kiosk', kitchen: [] }],
+  ['살것 로봇1', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: [], robots: 1 }],
+  ['살것 로봇2', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: [], robots: 2 }],
 ];
 
 // Whoever the kitchen would still take, cheapest first.

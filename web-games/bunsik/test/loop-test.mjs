@@ -1564,6 +1564,12 @@ function fullService(w, p) {
       z.kitchenMax <= z.kitchenRoom, `${z.kitchenMax} vs ${z.kitchenRoom}`);
   }
 
+  // A machine that only carries plates has to carry them at close to walking
+  // pace. At 124 against the owner's 285 the serving robot moved the twenty
+  // pyeong shop by two hundred a day for fifty-two thousand.
+  check('a serving robot keeps up with the floor', ROBOT.speed > 285 * 0.7,
+    String(ROBOT.speed));
+
   // The second cook costs two and a half times the hire and nearly twice the
   // wage of the cheapest pair of hands, so he has to cook like it.
   check('a second cook is worth more than a pair of hands',

@@ -122,10 +122,19 @@ export const ROBOT = {
   labelKo: '서빙 로봇 들이기',
   hint: 'Big cost once, cheap after. It only carries food.',
   hintKo: '한 번 크게 들고 그 뒤로는 싸다. 나르기만 한다.',
-  cost: 52000,
+  // Fifty-two thousand bought two hundred a day, so it paid for itself in two
+  // hundred and sixty days of a game that runs for a fortnight. At this speed
+  // and this price it is twelve days, which is a machine somebody might buy.
+  cost: 34000,
   dailyUpkeep: 1400,
   max: 2,
-  speed: 124,
+  // It walked at 124 against the owner's 285, so fifty-two thousand bought
+  // somebody who covered the room at not much over two fifths his pace.
+  // Measured over three hundred and twenty days it moved the twenty pyeong
+  // shop by two hundred a day, which is two hundred and sixty days to pay for
+  // itself in a game that runs for a fortnight. A machine that only carries
+  // plates has to at least carry them at walking speed.
+  speed: 230,
   canTakeOrders: false,
   canCollect: false,
 };
