@@ -4,6 +4,7 @@ import { MENU } from '../data/menu.js';
 import { CUSTOMER_TYPES } from '../data/customers.js';
 import { FULL_SHOP } from './kitchen.js';
 import { ORDER_MODES, PAY_MODES, STAFF, ROBOT } from '../data/operations.js';
+import { kitchenWages } from '../data/kitchen-crew.js';
 
 const DEFAULT_OPS = {
   orderMode: ORDER_MODES.inperson,
@@ -102,6 +103,9 @@ export function dailyCostOf(d) {
   return (d.rent || 0)
     + (d.staff || 0) * STAFF.dailyWage
     + (d.robots || 0) * ROBOT.dailyUpkeep
+    // Whoever the lease came with is in the rent. Whoever was taken on for
+    // the kitchen afterwards is a wage, the same as a part-timer is.
+    + kitchenWages(d.kitchenHired)
     + (d.orderMode?.dailyUpkeep || 0)
     + (d.payMode?.dailyUpkeep || 0);
 }

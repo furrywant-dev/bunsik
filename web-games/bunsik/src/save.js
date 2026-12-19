@@ -13,6 +13,7 @@ import { UPGRADE_IDS } from './data/upgrades.js';
 import { maxLevel } from './data/upgrades.js';
 import { ORDER_MODES, PAY_MODES, STAFF, ROBOT, MORALE } from './data/operations.js';
 import { SHOP_SIZES, DEFAULT_SHOP_SIZE } from './data/shops.js';
+import { KITCHEN_ROLES, KITCHEN_ROLE_IDS } from './data/kitchen-crew.js';
 import { SHOP_LOOKS, DEFAULT_LOOK } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { MENU } from './data/menu.js';
@@ -187,12 +188,19 @@ export function deserialize(text) {
   const robots = intIn(ro.robots, 0, ROBOT.max);
   if (staff === null || robots === null) return null;
 
+  // A save from before the kitchen could be hired into, or one naming
+  // somebody this build has never heard of, simply comes with whoever the
+  // lease came with. The head cook is never on this list: he is not hired.
+  const rk = Array.isArray(ro.kitchen) ? ro.kitchen : [];
+  const kitchen = KITCHEN_ROLE_IDS
+    .filter((id) => !KITCHEN_ROLES[id].permanent && rk.includes(id));
+
   return {
     version: SAVE_VERSION,
     day,
     wallet,
     levels,
-    ops: { order: ro.order, pay: ro.pay, staff, robots },
+    ops: { order: ro.order, pay: ro.pay, staff, robots, kitchen },
     morale,
     shop,
     focus,

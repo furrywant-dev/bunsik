@@ -8,6 +8,9 @@ import { UPGRADES, UPGRADE_IDS, costAt, maxLevel, valueAt } from '../data/upgrad
 import { ORDER_MODES, PAY_MODES, STAFF, ROBOT, BONUS, MORALE } from '../data/operations.js';
 import { MENU } from '../data/menu.js';
 import { shopSize, DEFAULT_SHOP_SIZE } from '../data/shops.js';
+import {
+  KITCHEN_ROLES, KITCHEN_ROLE_IDS, crewOf, paceOf, kitchenWages,
+} from '../data/kitchen-crew.js';
 import { DEFAULT_LOOK } from '../data/looks.js';
 import { OWNER_CHOICES } from '../data/sprites.js';
 
@@ -16,7 +19,9 @@ export function createProgress() {
   for (const id of UPGRADE_IDS) levels[id] = 0;
   return {
     levels,
-    ops: { order: 'inperson', pay: 'inperson', staff: 0, robots: 0 },
+    // `kitchen` is who was taken on for the kitchen, on top of whoever the
+    // shop came with. Never the head cook: he is the shop.
+    ops: { order: 'inperson', pay: 'inperson', staff: 0, robots: 0, kitchen: [] },
     morale: MORALE.start,
     // Chosen before the first customer, and never changed after.
     shop: { size: DEFAULT_SHOP_SIZE, owner: OWNER_CHOICES[0], look: DEFAULT_LOOK },
@@ -24,6 +29,26 @@ export function createProgress() {
 }
 
 export function levelOf(progress, id) { return progress.levels[id] || 0; }
+
+// Who was taken on for the kitchen. A save from before there was anybody to
+// take on, or one naming somebody this build has never heard of, simply has
+// nobody: the shop still comes with whoever the lease came with.
+export function hiredKitchen(progress) {
+  const list = progress.ops?.kitchen;
+  if (!Array.isArray(list)) return [];
+  return KITCHEN_ROLE_IDS.filter((id) => list.includes(id) && !KITCHEN_ROLES[id].permanent);
+}
+
+// Whether this is somebody the shop could still take on: a real role, not the
+// head cook, not already back there, and the kitchen not already full.
+export function canHireKitchen(progress, id) {
+  const size = shopSize(progress.shop?.size);
+  const role = KITCHEN_ROLES[id];
+  if (!role || role.permanent) return false;
+  const hired = hiredKitchen(progress);
+  if (size.kitchenCrew.includes(id) || hired.includes(id)) return false;
+  return crewOf(size, hired).length < size.kitchenMax;
+}
 
 export function moraleOf(progress) {
   const m = progress.morale;
@@ -58,6 +83,9 @@ export function derive(progress) {
 
   const orderMode = ORDER_MODES[ops.order];
   const payMode = PAY_MODES[ops.pay];
+  const hired = hiredKitchen(progress);
+  const crew = crewOf(size, hired);
+  const pace = paceOf(size, crew);
   return {
     dishes,
     size,
@@ -77,8 +105,14 @@ export function derive(progress) {
     // once is the shop you signed for; how fast it works them is 1 until the
     // owner goes back there and pushes.
     hobs: size.hobs,
-    kitchenCrew: size.kitchenCrew,
-    kitchenRate: size.kitchenRate,
+    kitchenCrew: crew,
+    kitchenHired: hired,
+    kitchenPace: pace,
+    // What one hob turns out. Spelt this way round because the kitchen works
+    // its hobs in parallel: a kitchen that can turn out eight tenths of a
+    // plate a second across three hobs moves each of them at a bit over a
+    // quarter, and the plates arrive together rather than one at a time.
+    kitchenRate: pace / Math.max(1, size.hobs),
     playerSpeed: valueAt('shoes', levelOf(progress, 'shoes')),
     takeaway: valueAt('takeaway', levelOf(progress, 'takeaway')),
     orderMode,
@@ -86,6 +120,7 @@ export function derive(progress) {
     staff: ops.staff,
     robots: ops.robots,
     dailyCost: size.dailyRent + ops.staff * STAFF.dailyWage + ops.robots * ROBOT.dailyUpkeep
+      + kitchenWages(hired)
       + (orderMode.dailyUpkeep || 0) + (payMode.dailyUpkeep || 0),
   };
 }
@@ -117,6 +152,25 @@ export function buy(progress, id, wallet) {
   if (id === 'staff_fire') {
     if (ops.staff <= 0) return false;
     ops.staff -= 1;                 // no cost, and no refund either
+    return true;
+  }
+  // Somebody for the kitchen. The id carries who: kcrew_prep takes one on,
+  // kcrew_prep_fire lets them go again.
+  if (id.startsWith('kcrew_')) {
+    const fire = id.endsWith('_fire');
+    const who = id.slice(6, fire ? -5 : undefined);
+    const role = KITCHEN_ROLES[who];
+    if (!role || role.permanent) return false;
+    if (!Array.isArray(ops.kitchen)) ops.kitchen = [];
+    if (fire) {
+      const at = ops.kitchen.indexOf(who);
+      if (at < 0) return false;
+      ops.kitchen.splice(at, 1);       // no cost, and no refund either
+      return true;
+    }
+    if (!canHireKitchen(progress, who) || wallet.money < role.hireCost) return false;
+    wallet.money -= role.hireCost;
+    ops.kitchen.push(who);
     return true;
   }
   if (id === 'bonus') {
@@ -208,6 +262,44 @@ function crewOffers(progress) {
   return list;
 }
 
+// Who you could put in the kitchen, and who you could take back out.
+//
+// One at a time: the settlement screen has a handful of rows and a kitchen
+// with three empty places would take all of them. The cheapest hand the shop
+// has not got yet is the one worth showing, because it is the one that
+// answers the question the shop is asking tonight.
+function kitchenOffers(progress) {
+  const size = shopSize(progress.shop?.size);
+  const hired = hiredKitchen(progress);
+  const list = [];
+
+  const open = KITCHEN_ROLE_IDS
+    .filter((id) => canHireKitchen(progress, id))
+    .sort((a, b) => KITCHEN_ROLES[a].hireCost - KITCHEN_ROLES[b].hireCost);
+  if (open.length) {
+    const role = KITCHEN_ROLES[open[0]];
+    list.push({
+      id: `kcrew_${role.id}`, ...named(role),
+      price: role.hireCost,
+      level: crewOf(size, hired).length, max: size.kitchenMax,
+      daily: role.dailyWage,
+    });
+  }
+  if (hired.length) {
+    const role = KITCHEN_ROLES[hired[hired.length - 1]];
+    list.push({
+      id: `kcrew_${role.id}_fire`,
+      label: `Let The ${role.label} Go`, labelKo: `${role.labelKo} 내보내기`,
+      hint: 'Saves the daily wage from tomorrow. The kitchen slows down.',
+      hintKo: '내일부터 일당이 안 나간다. 대신 주방이 느려진다.',
+      price: 0,
+      level: crewOf(size, hired).length, max: size.kitchenMax,
+      daily: -role.dailyWage, refund: true,
+    });
+  }
+  return list;
+}
+
 function equipmentOffers(progress) {
   const d = derive(progress);
   return UPGRADE_IDS
@@ -234,13 +326,16 @@ function equipmentOffers(progress) {
 // single queue the two kiosks always sat at the front of it, so a part-timer
 // and a serving robot never once appeared on the screen that sells them until
 // both kiosks had been bought. They are two queues now, and every night shows
-// one of each.
+// one of each. The kitchen is a fifth, for the same reason: a shop that can
+// be made faster by hiring somebody should say so on the screen where the
+// money is spent, and not only to whoever thought to look.
 export function offers(progress, limit = 5) {
   const byPrice = (a, b) => a.price - b.price;
   const kit = equipmentOffers(progress).sort(byPrice);
   const queues = [
     crewOffers(progress),
     kit.filter((o) => UPGRADES[o.id] && UPGRADES[o.id].menu),
+    kitchenOffers(progress),
     kioskOffers(progress),
     kit.filter((o) => !UPGRADES[o.id] || !UPGRADES[o.id].menu),
   ];

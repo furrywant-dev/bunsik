@@ -20,6 +20,7 @@ import { createProgress, derive, buy } from '../src/sim/progress.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
+import { KITCHEN_ROLES, KITCHEN_ROLE_IDS } from '../src/data/kitchen-crew.js';
 import { inHandOf } from '../src/render/start.js';
 import { shopRoom } from '../src/data/looks.js';
 
@@ -229,7 +230,20 @@ const OPS = [
   ['주문 키오스크만', { staff: 0, order: 'kiosk', pay: 'inperson' }],
   ['계산 키오스크만', { staff: 0, order: 'inperson', pay: 'kiosk' }],
   ['키오스크 주문+계산', { staff: 0, order: 'kiosk', pay: 'kiosk' }],
+  ['주방 한 명 더', { staff: 0, order: 'inperson', pay: 'inperson', kitchen: 'one' }],
+  ['주방 가득', { staff: 0, order: 'inperson', pay: 'inperson', kitchen: 'fill' }],
+  ['주방 가득 · 알바 1', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: 'fill' }],
 ];
+
+// Whoever the kitchen would still take, cheapest first.
+function fillKitchen(size) {
+  const s = SHOP_SIZES[size];
+  const room = s.kitchenMax - s.kitchenCrew.length;
+  return KITCHEN_ROLE_IDS
+    .filter((id) => !KITCHEN_ROLES[id].permanent && !s.kitchenCrew.includes(id))
+    .sort((a, b) => KITCHEN_ROLES[a].hireCost - KITCHEN_ROLES[b].hireCost)
+    .slice(0, room);
+}
 const HIRE = process.argv.includes('--hire');
 const DAYS = Number(process.env.DAYS || 3);
 const RUNS = 12;
@@ -243,6 +257,8 @@ for (const [opsName, baseOps] of OPS) {
     const s = SHOP_SIZES[size];
     const max = s.staffMax;
     if (ops.staff === 'max') ops = { ...ops, staff: max };
+    if (ops.kitchen === 'fill') ops = { ...ops, kitchen: fillKitchen(size) };
+    if (ops.kitchen === 'one') ops = { ...ops, kitchen: fillKitchen(size).slice(0, 1) };
     if (ops.staff > max) { console.log(`${s.pyeong}평  (알바 ${ops.staff}명 불가)`); continue; }
     const hand = inHandOf({ size, ...ops });
     if (hand < 0) { console.log(`${s.pyeong}평  (시작 자금 부족)`); continue; }

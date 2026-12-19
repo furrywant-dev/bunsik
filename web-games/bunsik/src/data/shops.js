@@ -24,15 +24,15 @@ export const SHOP_SIZES = {
     barSeats: 3,
     staffMax: 1,
     robotMax: 1,
-    // How many plates the kitchen behind the wall can have on at once, and who
-    // is back there. A ten pyeong kitchen is one person doing the cooking, the
-    // chopping and the washing up, so little of their time is spent cooking.
+    // How many plates the kitchen behind the wall can have on at once; then
+    // who is back there to start with, how many of them the room holds
+    // without anybody getting in anybody's way, and how many it will take at
+    // all. A ten pyeong kitchen is one person doing the cooking, the chopping
+    // and the washing up, so little of their time is spent cooking.
     hobs: 1,
-    // And how much of the day that kitchen actually spends cooking. One
-    // person doing the prep, the cooking and the washing up spends most of it
-    // on the other two.
-    kitchenRate: 0.55,
     kitchenCrew: ['chef'],
+    kitchenRoom: 2,
+    kitchenMax: 3,
   },
   mid: {
     id: 'mid',
@@ -51,8 +51,9 @@ export const SHOP_SIZES = {
     // The prep and the washing up come off the head cook, which is worth more
     // than the second hob is on its own.
     hobs: 2,
-    kitchenRate: 0.34,
     kitchenCrew: ['chef', 'prep', 'dish'],
+    kitchenRoom: 4,
+    kitchenMax: 5,
   },
   large: {
     id: 'large',
@@ -70,9 +71,14 @@ export const SHOP_SIZES = {
     barSeats: 3,
     staffMax: 3,
     robotMax: 2,
+    // The big kitchen has the room and the hobs for five, but the lease only
+    // buys three of them. The second cook and the fry hand are hired, which
+    // is what the thirty pyeong rent is really for: not the seats, which the
+    // mid-size shop nearly matches, but a kitchen that can be built up.
     hobs: 3,
-    kitchenRate: 0.27,
-    kitchenCrew: ['chef', 'prep', 'dish', 'cook', 'fry'],
+    kitchenCrew: ['chef', 'prep', 'dish'],
+    kitchenRoom: 5,
+    kitchenMax: 5,
   },
 };
 

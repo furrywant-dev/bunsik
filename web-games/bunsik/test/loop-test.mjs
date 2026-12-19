@@ -25,7 +25,10 @@ import {
   hitNextButton, NEXT_BUTTON, REWARD_BUTTON, hitRewardButton, rewardOffered,
   hitUpgrade, upgradeRowRect,
 } from '../src/render/settlement.js';
-import { createProgress, derive, offers, buy, priceOf } from '../src/sim/progress.js';
+import {
+  createProgress, derive, offers, buy, priceOf, canHireKitchen,
+} from '../src/sim/progress.js';
+import { KITCHEN_ROLES, pushLift } from '../src/data/kitchen-crew.js';
 import { SHOP_SIZE_IDS } from '../src/data/shops.js';
 import { OWNER_CHOICES } from '../src/data/sprites.js';
 import { setLang, getLang, say, nameOf, hintOf } from '../src/i18n.js';
@@ -1470,6 +1473,81 @@ function fullService(w, p) {
     large / mid < 0.95);
   check('and the room never changes the pace by more than a fifth',
     small / mid <= 1.18 + 1e-9 && large / mid >= 0.92 - 1e-9);
+}
+
+// --- who is in the kitchen -------------------------------------------------
+{
+  const w = { money: 1000000 };
+  const open = (size) => {
+    const p = createProgress();
+    p.shop = { size, owner: 'owner', look: 'wood' };
+    return p;
+  };
+
+  // What the kitchen turns out comes from the people in it, not from the
+  // lease. A ten pyeong shop is one person doing three jobs.
+  const tiny = derive(open('small'));
+  const mid = derive(open('mid'));
+  check('one person in the kitchen is one person\'s worth of cooking',
+    Math.abs(tiny.kitchenPace - KITCHEN_ROLES.chef.pace) < 1e-9, String(tiny.kitchenPace));
+  check('taking the chopping and the washing up off him is worth more than he is alone',
+    mid.kitchenPace > tiny.kitchenPace * 1.5, `${mid.kitchenPace} vs ${tiny.kitchenPace}`);
+
+  // The big kitchen has the room and the hobs for five and the lease pays for
+  // three, which is what the thirty pyeong rent is actually for.
+  const big = open('large');
+  check('the big shop opens with the same three as the mid-size one',
+    derive(big).kitchenCrew.join() === derive(open('mid')).kitchenCrew.join());
+  check('and it can take two more', canHireKitchen(big, 'cook') && canHireKitchen(big, 'fry'));
+  check('the head cook is not somebody you hire', !canHireKitchen(big, 'chef'));
+  check('and not somebody you can let go', buy(big, 'kcrew_chef_fire', w) === false);
+
+  const was = derive(big).kitchenPace;
+  check('hiring a second cook', buy(big, 'kcrew_cook', w));
+  check('makes the kitchen quicker', derive(big).kitchenPace > was);
+  check('and puts a wage on the books',
+    dailyCostOf(derive(big)) === SHOP_SIZES.large.dailyRent + KITCHEN_ROLES.cook.dailyWage,
+    String(dailyCostOf(derive(big))));
+  check('the same person is not hired twice', buy(big, 'kcrew_cook', w) === false);
+  check('letting them go takes the wage off again', buy(big, 'kcrew_cook_fire', w)
+    && dailyCostOf(derive(big)) === SHOP_SIZES.large.dailyRent);
+  check('and the kitchen is back where it was',
+    Math.abs(derive(big).kitchenPace - was) < 1e-9);
+
+  // A small kitchen can be filled, and then another body is somebody else to
+  // squeeze past.
+  const cramped = open('small');
+  const empty = derive(cramped).kitchenPace;
+  buy(cramped, 'kcrew_dish', w);
+  const second = derive(cramped).kitchenPace - empty;
+  buy(cramped, 'kcrew_fry', w);
+  const third = derive(cramped).kitchenPace - empty - second;
+  check('the second person in a ten pyeong kitchen is worth a whole person', second > 0.1);
+  check('the third is worth half of one', third > 0 && third < second * 0.75,
+    `${third} vs ${second}`);
+  check('and a fourth will not fit', canHireKitchen(cramped, 'prep') === false);
+
+  // The owner back there is a voice, not a pair of hands, so what he is worth
+  // is a share of whoever he is standing over.
+  const crew = derive(open('mid')).kitchenCrew;
+  const size = SHOP_SIZES.mid;
+  check('leaning on the head cook is the fastest the kitchen goes',
+    pushLift(size, crew, 'chef') > pushLift(size, crew, 'dish'));
+  check('and standing in the kitchen saying nothing is worth nothing',
+    pushLift(size, crew, null) === 1);
+  check('as is leaning on somebody who is not there',
+    pushLift(size, crew, 'fry') === 1);
+
+  // The push reaches the pots, which is the whole reason to walk back there.
+  const k = createKitchen();
+  const d = derive(open('mid'));
+  const slow = createKitchen();
+  slow.orders.push('tteokbokki');
+  k.orders.push('tteokbokki');
+  k.push = pushLift(size, crew, 'chef');
+  for (let i = 0; i < 30; i++) { updateKitchen(k, STEP, d); updateKitchen(slow, STEP, d); }
+  check('a kitchen somebody is pushing is ahead of one nobody is',
+    k.hobs[0].left < slow.hobs[0].left, `${k.hobs[0].left} vs ${slow.hobs[0].left}`);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

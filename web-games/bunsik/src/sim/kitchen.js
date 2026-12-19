@@ -57,6 +57,8 @@ export function createKitchen() {
     // A plate on its way down, or null: { t, slot, dish }.
     hand: null,
     chef: { mood: 'calm', hold: 0, wait: CHEF_IDLE },
+    // 1, or more while the owner is in the kitchen leaning on somebody.
+    push: 1,
   };
 }
 
@@ -136,7 +138,10 @@ export function syncOrders(kitchen, parties, held = [], d = FULL_SHOP) {
 // thing that happens in here without anybody asking for it.
 export function updateKitchen(kitchen, dt, d = FULL_SHOP) {
   const hobs = d.hobs || 1;
-  const rate = d.kitchenRate === undefined ? 1 : d.kitchenRate;
+  // What one hob turns out, and then whatever the owner is adding by standing
+  // back here saying so. `push` is 1 whenever he is out on the floor, which is
+  // most of the time and all of the time in a shop run by one pair of hands.
+  const rate = (d.kitchenRate === undefined ? 1 : d.kitchenRate) * (kitchen.push || 1);
 
   // Start whatever there is a free hob for.
   while (kitchen.hobs.length < hobs && kitchen.orders.length) {
