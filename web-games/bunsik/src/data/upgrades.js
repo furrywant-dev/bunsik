@@ -38,7 +38,7 @@ export const UPGRADES = {
     // Extra tables on top of whatever the shop came with, so this means the
     // same thing in a ten-pyeong place as in a thirty-pyeong one.
     values: [0, 1, 2, 3],
-    costs: [7000, 16000, 30000],
+    costs: [10000, 22000, 42000],
   },
   griddle: {
     id: 'griddle',
@@ -47,7 +47,7 @@ export const UPGRADES = {
     hint: 'Cooks faster',
     hintKo: '조리가 빨라진다',
     values: [1, 0.84, 0.7, 0.58],
-    costs: [5000, 12000, 24000],
+    costs: [7000, 17000, 34000],
   },
   pass: {
     id: 'pass',
@@ -56,7 +56,7 @@ export const UPGRADES = {
     hint: 'More finished plates can wait',
     hintKo: '다 된 음식을 더 올려둘 수 있다',
     values: [3, 4, 6],
-    costs: [8000, 18000],
+    costs: [11000, 25000],
   },
   shoes: {
     id: 'shoes',
@@ -65,7 +65,7 @@ export const UPGRADES = {
     hint: 'You move faster',
     hintKo: '발이 빨라진다',
     values: [285, 325, 370],
-    costs: [6000, 15000],
+    costs: [8000, 21000],
   },
   takeaway: {
     id: 'takeaway',
@@ -74,7 +74,7 @@ export const UPGRADES = {
     hint: 'Delivery riders start showing up',
     hintKo: '배달 기사가 오기 시작한다',
     values: [false, true],
-    costs: [13000],
+    costs: [18000],
   },
 };
 

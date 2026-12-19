@@ -18,7 +18,7 @@ export const SHOP_SIZES = {
     blurb: 'Mostly counter seats. Cheap to keep open.',
     blurbKo: '거의 바 자리. 유지비가 싸다.',
     startingMoney: 42000,
-    dailyRent: 5000,
+    dailyRent: 11000,
     tables: 1,
     maxTables: 2,
     barSeats: 3,
@@ -42,7 +42,7 @@ export const SHOP_SIZES = {
     blurb: 'Room for groups, rent you have to earn.',
     blurbKo: '단체도 받지만, 월세를 벌어야 한다.',
     startingMoney: 24000,
-    dailyRent: 12000,
+    dailyRent: 26000,
     tables: 3,
     maxTables: 4,
     barSeats: 3,
@@ -62,10 +62,10 @@ export const SHOP_SIZES = {
     labelKo: '큰 가게',
     blurb: 'Every seat you could want. Almost no cash left.',
     blurbKo: '자리는 넉넉하다. 대신 수중에 돈이 없다.',
-    // 26,000 a day against three more seats than the mid-size shop was never a
-    // trade anybody would take, once the rent was actually charged.
+    // Seven thousand a day more than the mid-size shop, for three more seats
+    // and a third part-timer. Thin, but a trade somebody would take.
     startingMoney: 15000,
-    dailyRent: 15000,
+    dailyRent: 33000,
     tables: 4,
     maxTables: 4,
     barSeats: 3,
