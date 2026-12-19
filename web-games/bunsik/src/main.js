@@ -1264,7 +1264,9 @@ if (applySave(game, loadGame(game.store))) {
   game.player.look.sprite = game.progress.shop.owner;
   refreshShop();
   snapshotWallet(game.day, game.wallet);
-  gameplayStart();
+  // Back on last night's books is not back in the shop: the clock is not
+  // running and there is nobody in the room.
+  if (game.day.phase !== 'settlement') gameplayStart();
 } else {
   game.choice.lang = setLang(detectLang());
   refreshShop();

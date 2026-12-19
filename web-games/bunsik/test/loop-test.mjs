@@ -1809,5 +1809,65 @@ function fullService(w, p) {
   setLang('en');
 }
 
+{
+  // A refresh at the books leaves you at the books.
+  const booksGame = () => {
+    const g = { wallet: createWallet(), progress: createProgress(), day: createDay(), ad: {} };
+    g.day.number = 4;
+    g.day.phase = 'settlement';
+    g.day.record = {
+      number: 4, revenue: 91000, wages: 23000, net: 68000,
+      served: 31, walkouts: 2, covered: 3, unpaid: 1,
+      met: { office_worker: 11, exam_student: 7 },
+    };
+    g.ad.rewardedUsed = true;
+    return g;
+  };
+
+  const sent = serialize(booksGame());
+  check('a day at the books saves its books', sent.settling !== null);
+  check('and still saves tomorrow as the day', sent.day === 5);
+
+  const read = deserialize(JSON.stringify(sent));
+  check('the books survive the round trip', read !== null && read.settling !== null);
+
+  const land = { wallet: createWallet(), progress: createProgress(), day: createDay(), ad: {} };
+  check('a save is taken', applySave(land, read) === true);
+  check('and lands back at the books', land.day.phase === 'settlement');
+  check('on the day the books are for', land.day.number === 4, String(land.day.number));
+  check('with the night\'s figures intact',
+    land.day.record.net === 68000 && land.day.record.served === 31
+    && land.day.record.met.office_worker === 11,
+    JSON.stringify(land.day.record));
+  check('and the ad already taken', land.ad.rewardedUsed === true);
+
+  // Anything that does not read cleanly falls back to the old behaviour: the
+  // morning after, with the money already banked.
+  const drop = (fn) => {
+    const copy = JSON.parse(JSON.stringify(sent));
+    fn(copy);
+    const back = deserialize(JSON.stringify(copy));
+    if (back === null) return 'whole save rejected';
+    const g = { wallet: createWallet(), progress: createProgress(), day: createDay(), ad: {} };
+    applySave(g, back);
+    return g.day.phase === 'settlement' ? 'still at the books' : 'next morning';
+  };
+  check('books for the wrong day are dropped',
+    drop((c) => { c.settling.record.number = 2; }) === 'next morning');
+  check('books with no record are dropped',
+    drop((c) => { delete c.settling.record; }) === 'next morning');
+  check('books with a missing figure are dropped',
+    drop((c) => { delete c.settling.record.net; }) === 'next morning');
+  check('books with a junk figure are dropped',
+    drop((c) => { c.settling.record.revenue = 'lots'; }) === 'next morning');
+  check('a build with no books at all starts the next day',
+    drop((c) => { delete c.settling; }) === 'next morning');
+
+  // A day still in service saves nothing of the kind.
+  const mid = { wallet: createWallet(), progress: createProgress(), day: createDay() };
+  mid.day.record = { number: 1, net: 5 };
+  check('a day in service saves no books', serialize(mid).settling === null);
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
 process.exit(failures ? 1 : 0);

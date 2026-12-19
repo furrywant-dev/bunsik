@@ -103,6 +103,20 @@ export function serialize(game) {
     // that screen writes again, so nothing bought at the books is lost by
     // moving the mark forward.
     day: game.day.phase === 'settlement' ? game.day.number + 1 : game.day.number,
+    // ...and the books themselves, if that is where the tab was closed, so
+    // that coming back puts the player in front of them rather than skipping
+    // the one screen a day's money is spent on. `day` above still points at
+    // tomorrow, so a build that has never heard of this field, or a set of
+    // books that does not survive being read back, lands exactly where it
+    // used to: at the start of the next day, with everything already banked.
+    settling: game.day.phase === 'settlement' && game.day.record
+      ? {
+        record: { ...game.day.record, met: { ...(game.day.record.met || {}) } },
+        // Whether the night's rewarded ad has been offered and taken. Without
+        // it, closing the tab and opening it again is a second helping.
+        rewardedUsed: !!(game.ad && game.ad.rewardedUsed),
+      }
+      : null,
     wallet: {
       money: w.money, served: w.served, walkouts: w.walkouts,
       covered: w.covered, unpaid: w.unpaid, wages: w.wages,
@@ -123,6 +137,35 @@ export function serialize(game) {
 const intIn = (v, lo, hi) => (
   Number.isInteger(v) && v >= lo && v <= hi ? v : null
 );
+
+const moneyIn = (v) => (Number.isFinite(v) && Math.abs(v) <= 1e12 ? Math.round(v) : null);
+
+// The day's books, read back. They decide what one screen shows and nothing
+// else — no money moves on the strength of them, because it moved when they
+// were written — so a set that does not read cleanly is simply dropped.
+function readSettling(raw, day) {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw.record;
+  if (!r || typeof r !== 'object') return null;
+  // The books are last night's, and `day` is tonight's tomorrow.
+  if (intIn(r.number, 1, 100000) !== day - 1) return null;
+  const record = { number: r.number, met: {} };
+  for (const key of ['revenue', 'wages', 'net', 'served', 'walkouts', 'covered', 'unpaid']) {
+    const v = moneyIn(r[key]);
+    if (v === null) return null;
+    record[key] = v;
+  }
+  // The doubled profit, if the ad paid out before the tab was closed.
+  const bonus = moneyIn(r.bonus);
+  if (bonus !== null) record.bonus = bonus;
+  if (r.met && typeof r.met === 'object') {
+    for (const [id, n] of Object.entries(r.met)) {
+      const v = intIn(n, 0, 1e6);
+      if (v !== null) record.met[id] = v;
+    }
+  }
+  return { record, rewardedUsed: !!raw.rewardedUsed };
+}
 
 export function deserialize(text) {
   let raw;
@@ -173,6 +216,11 @@ export function deserialize(text) {
   };
   const lang = LANGS.includes(raw.lang) ? raw.lang : null;
 
+  // The books the tab was closed on. Anything wrong with them and they are
+  // dropped, which puts the player at the start of the next day: the same
+  // place every save used to land, with nothing lost but the shopping.
+  const settling = readSettling(raw.settling, day);
+
   // A save with no focus, or one naming a dish this build has never heard of,
   // simply points at nothing.
   const rf = raw.focus && typeof raw.focus === 'object' ? raw.focus : null;
@@ -205,6 +253,7 @@ export function deserialize(text) {
     shop,
     focus,
     lang,
+    settling,
   };
 }
 
@@ -245,5 +294,15 @@ export function applySave(game, state) {
   game.focus = state.focus || null;
   if (state.lang) setLang(state.lang);
   game.day.number = state.day;
+  // Put the books back up if that is where the tab was closed. The day number
+  // goes back to the day they are for; opening tomorrow moves it on again,
+  // exactly as pressing the button on the night would have.
+  if (state.settling) {
+    game.day.number = state.settling.record.number;
+    game.day.phase = 'settlement';
+    game.day.record = state.settling.record;
+    game.savedRecord = state.settling.record;
+    if (game.ad) game.ad.rewardedUsed = state.settling.rewardedUsed;
+  }
   return true;
 }
