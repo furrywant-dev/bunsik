@@ -1,7 +1,6 @@
 // Fixed world layout. The world is 1280x720 and the camera never moves, so
 // world coordinates and design coordinates are the same thing.
 
-import { MENU, STATION_IDS, dishesAt } from '../data/menu.js';
 import { shopRoom, lookFurniture, DEFAULT_LOOK } from '../data/looks.js';
 import { DEFAULT_SHOP_SIZE } from '../data/shops.js';
 
@@ -62,55 +61,67 @@ export const BAR = { id: 'bar', seats: [] };
 // them, and openTables and openBarSeats are what say which.
 export const TOTAL_SEATS = 4 * 3 + 3;
 
-// --- the kitchen ----------------------------------------------------------
+// --- the serving hatch ----------------------------------------------------
 //
-// Worked out from the menu rather than written down, so adding a dish moves
-// the counter along instead of landing a bin on top of another one. Each
-// station keeps its own ingredients directly behind it: you pick up where you
-// are about to cook, and a busy station is visibly a busy stretch of counter.
+// The kitchen is behind the back wall and nobody in the room ever goes into
+// it. What the room has is the window the kitchen hands food out through: a
+// frame on the wall with a shelf along the bottom, and finished plates
+// standing on that shelf waiting for somebody to carry them.
+//
+// There used to be sixteen ingredient bins and six stoves along this wall, and
+// the shop was played by carrying a handful of something from one to the
+// other. No restaurant is run that way. The cooking happens out of sight now
+// and the room is about the floor: taking orders, carrying plates, taking the
+// money.
 
-// Sixteen bins have to stand side by side on 928 pixels of counter, so the
-// spacing is what it has to be rather than what looks roomiest: sixteen at the
-// old 56 came to 960 before a single gap between stations, and the counter ran
-// off the end of the painted wall.
-const BIN_GAP = 52;
-const STATION_MIN_W = 104;
-const STATION_GAP = 14;
+// How much of the wall the hatch may take. The top stops clear of the painted
+// menu board so the dish names stay readable, and the bottom dips onto the
+// front of the counter, which is where a shelf handing food over would be.
+const PASS_GAP = 10;
+// A thirty-pyeong room is drawn with its back wall further off, so the strip of
+// wall between the menu board and the counter is barely fifty pixels of it. A
+// hatch sized to that strip is a letterbox nobody can read a plate on, so it
+// comes down the front of the counter nearly to the floor the cook stands on,
+// which is also where a shelf handing food over would be.
+const PASS_DROP = 0.82;
+// The drawing's own shape, from the sheet: 845 across by 414 down.
+const PASS_RATIO = 414 / 845;
 
-function layOutKitchen(room) {
-  const groups = STATION_IDS.map((id) => {
-    const dishes = dishesAt(id);
-    return { id, dishes, width: Math.max(STATION_MIN_W, dishes.length * BIN_GAP) };
-  });
+// Where the hatch is, and where a plate stands on it. Rebuilt by useLook
+// rather than replaced, so anything holding a reference keeps working.
+export const PASS = {
+  x: 0, y: 0, w: 0, h: 0,     // the whole frame; y is its top edge
+  shelfY: 0,                  // the line a plate stands on
+  stand: { x: 0, y: 0 },      // the floor somebody works it from
+};
 
-  // Centred on the counter this room has actually painted on its wall, rather
-  // than on one span for every room: the two rooms' counters do not start and
-  // end in the same place, and the bins used to run off the end of one of them.
-  const total = groups.reduce((w, g) => w + g.width, 0) + STATION_GAP * (groups.length - 1);
-  let x = (room.counterFrom + room.counterTo) / 2 - total / 2;
-
-  const stations = [];
-  const bins = [];
-  for (const g of groups) {
-    const centre = x + g.width / 2;
-    stations.push({ id: g.id, x: Math.round(centre), y: room.stationY });
-    g.dishes.forEach((dishId, i) => {
-      const offset = (i - (g.dishes.length - 1) / 2) * BIN_GAP;
-      bins.push({
-        ingredient: MENU[dishId].ingredient,
-        dish: dishId,
-        x: Math.round(centre + offset),
-        y: room.binY,
-      });
-    });
-    x += g.width + STATION_GAP;
-  }
-  return { stations, bins };
+// How many plates fit side by side on the shelf, and where each one stands.
+// The shop's pass upgrade says how many it may hold; this says where they go.
+export function shelfSpot(i, of) {
+  const span = PASS.w * 0.62;
+  const step = of > 1 ? span / (of - 1) : 0;
+  return { x: PASS.x + (of > 1 ? -span / 2 + i * step : 0), y: PASS.shelfY };
 }
 
-// Rebuilt rather than replaced, so everything that already holds a reference
-// to it keeps working when the shop changes its look.
-export const KITCHEN_LAYOUT = { stations: [], bins: [] };
+// How close somebody has to stand to take a plate off the shelf.
+export const PASS_REACH = 96;
+
+export function atPass(x, y) {
+  return Math.abs(x - PASS.stand.x) <= PASS_REACH
+    && Math.abs(y - PASS.stand.y) <= PASS_REACH;
+}
+
+function layOutPass(room) {
+  const top = room.boardBottom + PASS_GAP;
+  const bottom = Math.round(room.counterTop + (room.workLine - room.counterTop) * PASS_DROP);
+  PASS.h = bottom - top;
+  PASS.w = Math.round(PASS.h / PASS_RATIO);
+  PASS.x = Math.round((room.counterFrom + room.counterTo) / 2);
+  PASS.y = top;
+  PASS.shelfY = bottom;
+  PASS.stand.x = PASS.x;
+  PASS.stand.y = room.workLine;
+}
 
 // The room everything is currently laid out in. Kept here rather than looked
 // up at each call site, so that nothing can draw one room's counter while the
@@ -207,9 +218,7 @@ export function useLook(lookId, sizeId) {
   KIOSK.y = onFloor(604, room);
   KIOSK_STAND.y = onFloor(640, room);
 
-  const built = layOutKitchen(room);
-  KITCHEN_LAYOUT.stations = built.stations;
-  KITCHEN_LAYOUT.bins = built.bins;
+  layOutPass(room);
   return room;
 }
 

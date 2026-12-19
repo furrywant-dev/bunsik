@@ -13,8 +13,8 @@
 
 import { MENU } from '../data/menu.js';
 import { needsOrderTaken, needsCollecting, nextWantedDish } from './customer.js';
-import { cooking, BESIDE } from './kitchen.js';
-import { currentRoom } from './layout.js';
+import { onShelf } from './kitchen.js';
+import { PASS } from './layout.js';
 
 export function coaching(game) {
   return game.wallet.served < 1 && game.day.phase === 'service';
@@ -25,50 +25,31 @@ function waitingFor(game, dishId) {
   return game.parties.find((p) => !p.gone && nextWantedDish(p) === dishId) || null;
 }
 
-function stationFor(game, dishId) {
-  return game.kitchen.stations.find((s) => s.id === MENU[dishId].station) || null;
+// Where somebody stands to take a plate off the hatch.
+function atPass() {
+  return { x: PASS.stand.x, y: PASS.stand.y };
 }
 
-function binFor(game, dishId) {
-  return game.kitchen.bins.find((b) => b.dish === dishId) || null;
-}
-
-// Is this dish already on its way — queued at a stove, or cooked and waiting?
-function underway(game, dishId) {
-  return game.kitchen.stations.some(
-    (s) => s.queue.includes(dishId) || s.output.some((o) => o.dish === dishId),
-  );
-}
-
-// At a bin or a stove you stand on the floor in front of the counter, not on
-// the counter and not inside the cabinet under it.
-function workLine() {
-  return currentRoom().workLine;
+// Is this dish on the heat behind the wall?
+function onTheHeat(game, dishId) {
+  return game.kitchen.hobs.some((j) => j.dish === dishId)
+    || game.kitchen.orders.includes(dishId);
 }
 
 // The one customer the first lesson is about. Everything the shop teaches is
 // taught on them, so the line at the bottom and the ring on the floor stay on
-// one story instead of jumping to whatever else is on the stove.
+// one story instead of jumping to whatever else is on the hatch.
 function practiceParty(game) {
   return game.parties.find((p) => !p.gone && p.state !== 'leaving')
     || game.parties.find((p) => !p.gone)
     || null;
 }
 
-// Where this dish is in the kitchen: cooking, queued, or already cooked.
-function stationHolding(game, dishId) {
-  const done = game.kitchen.stations.find((s) => s.output.some((o) => o.dish === dishId));
-  if (done) return { st: done, ready: true };
-  const on = game.kitchen.stations.find((s) => s.queue.includes(dishId));
-  return on ? { st: on, ready: false } : null;
-}
-
 // The lesson, told as that one customer's own story. It only ever moves
-// forward: a player who cooked three plates before anybody sat down is not
-// sent back to the stove after serving, because this asks what the customer
-// still needs, never what is left lying in the kitchen.
+// forward: it asks what the customer still needs, never what is left lying
+// about the shop.
 function practiceStep(game, p, carry) {
-  if (carry && carry.kind === 'dish' && nextWantedDish(p) === carry.dishId) {
+  if (carry && nextWantedDish(p) === carry.dishId) {
     return { key: 'serve', dish: MENU[carry.dishId], x: p.x, y: p.y };
   }
 
@@ -77,15 +58,7 @@ function practiceStep(game, p, carry) {
   if (needsOrderTaken(p)) return { key: 'order', x: p.x, y: p.y };
   if (needsCollecting(p)) return { key: 'pay', x: p.x, y: p.y };
 
-  if (carry && carry.kind === 'dish') {
-    return { key: 'serveNobody', dish: MENU[carry.dishId] };
-  }
-
-  if (carry && carry.kind === 'ingredient') {
-    const dishId = game.kitchen.bins.find((b) => b.ingredient === carry.id)?.dish;
-    const st = dishId && stationFor(game, dishId);
-    return st ? { key: 'cook', x: st.x - BESIDE, y: workLine() } : { key: 'cook' };
-  }
+  if (carry) return { key: 'serveNobody', dish: MENU[carry.dishId] };
 
   const dishId = nextWantedDish(p);
   if (!dishId) {
@@ -93,22 +66,17 @@ function practiceStep(game, p, carry) {
     return { key: 'settling' };
   }
 
-  const at = stationHolding(game, dishId);
-  if (at && at.ready) return { key: 'take', x: at.st.x - BESIDE, y: workLine() };
-  if (at) {
-    const key = at.st.tended === false ? 'tend' : 'cooking';
-    return { key, x: at.st.x - BESIDE, y: workLine() };
+  if (onShelf(game.kitchen, dishId)) {
+    return { key: 'take', dish: MENU[dishId], ...atPass() };
   }
-
-  const bin = binFor(game, dishId);
-  if (bin) return { key: 'fetch', dish: MENU[dishId], x: bin.x, y: workLine() };
-  return { key: 'settling' };
+  if (onTheHeat(game, dishId)) {
+    return { key: 'cooking', ...atPass() };
+  }
+  return { key: 'ordered', dish: MENU[dishId] };
 }
 
 export function nextStep(game) {
-  const pl = game.player;
-
-  const carry = pl.carry;
+  const carry = game.player.carry;
 
   // Still teaching, and somebody is in: the whole lesson is about them.
   if (coaching(game)) {
@@ -117,21 +85,14 @@ export function nextStep(game) {
   }
 
   // A plate somebody is waiting for goes to them before anything else.
-  if (carry && carry.kind === 'dish') {
+  if (carry) {
     const p = waitingFor(game, carry.dishId);
     if (p) return { key: 'serve', dish: MENU[carry.dishId], x: p.x, y: p.y };
   }
 
-  // An ingredient in your hands only goes one place.
-  if (carry && carry.kind === 'ingredient') {
-    const dishId = game.kitchen.bins.find((b) => b.ingredient === carry.id)?.dish;
-    const st = dishId && stationFor(game, dishId);
-    return st ? { key: 'cook', x: st.x - BESIDE, y: workLine() } : { key: 'cook' };
-  }
-
   // Taking an order is the one thing you can do with your hands full, and it
-  // comes before the kitchen: somebody is sitting there running out of
-  // patience while you cook.
+  // comes before the hatch: somebody is sitting there running out of patience
+  // while you fetch.
   const order = game.parties.find((p) => !p.gone && needsOrderTaken(p));
   if (order) return { key: 'order', x: order.x, y: order.y };
 
@@ -139,36 +100,21 @@ export function nextStep(game) {
     const bill = game.parties.find((p) => !p.gone && needsCollecting(p));
     if (bill) return { key: 'pay', x: bill.x, y: bill.y };
 
-    // A stove with something ready on it that somebody is waiting for.
-    for (const st of game.kitchen.stations) {
-      if (st.output.some((o) => waitingFor(game, o.dish))) {
-        return { key: 'take', x: st.x - BESIDE, y: workLine() };
-      }
-    }
+    // A plate standing on the hatch that somebody is waiting for. It blocks
+    // the pass while it stands there, so it comes before anything else.
+    const up = game.kitchen.shelf.find((pl) => waitingFor(game, pl.dish));
+    if (up) return { key: 'take', dish: MENU[up.dish], ...atPass() };
   }
 
-  // A stove left to itself. A griddle does nothing at all unattended, so
-  // standing at one beats walking off to fetch the next thing.
-  for (const st of game.kitchen.stations) {
-    if (cooking(st) && st.tended === false) {
-      return { key: 'tend', x: st.x - BESIDE, y: workLine() };
-    }
+  if (carry) return { key: 'serveNobody', dish: MENU[carry.dishId] };
+
+  // Somebody has ordered and the kitchen is still on it.
+  for (const p of game.parties) {
+    if (p.gone) continue;
+    const dishId = nextWantedDish(p);
+    if (dishId) return { key: 'cooking', ...atPass() };
   }
 
-  // Nothing on, and somebody waiting for a dish: go and get what it is made of.
-  if (!carry) {
-    for (const p of game.parties) {
-      if (p.gone) continue;
-      const dishId = nextWantedDish(p);
-      if (!dishId || underway(game, dishId)) continue;
-      const bin = binFor(game, dishId);
-      if (bin) return { key: 'fetch', dish: MENU[dishId], x: bin.x, y: workLine() };
-    }
-  }
-
-  if (carry && carry.kind === 'dish') {
-    return { key: 'serveNobody', dish: MENU[carry.dishId] };
-  }
   // Somebody is in, but still crossing the floor to a seat. Saying the shop is
   // empty while a group walks past you reads as a game that is not watching.
   if (game.parties.some((p) => !p.gone)) return { key: 'settling' };

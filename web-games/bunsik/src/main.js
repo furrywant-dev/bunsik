@@ -6,9 +6,12 @@
 
 import {
   WORLD_W, WORLD_H, openTables, useLook, currentRoom, KIOSK, PAY_POINT, TAKEAWAY,
-  keepOffCounter,
+  keepOffCounter, PASS, atPass,
 } from './sim/layout.js';
-import { createKitchen, updateKitchen, tryPickup, tryDeposit, tryPutBack, tryDiscard, BESIDE } from './sim/kitchen.js';
+import {
+  createKitchen, updateKitchen, syncOrders, takeWanted, putBack, clearKitchen,
+  kitchenHeat,
+} from './sim/kitchen.js';
 import { coaching, nextStep } from './sim/coach.js';
 import { createWallet, dailyCostOf } from './sim/economy.js';
 import {
@@ -20,7 +23,7 @@ import { CUSTOMER_TYPES } from './data/customers.js';
 import { MENU } from './data/menu.js';
 import { makeLook, drawCharacter, drawRobot } from './render/character.js';
 import {
-  drawFloor, drawKitchen, drawStation, drawStationHeat, drawTakeaway, drawStools,
+  drawFloor, drawPass, drawPassFront, drawTakeaway, drawStools,
   drawTableTop, drawKiosk,
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
@@ -179,18 +182,15 @@ const game = {
 // in a row notices the wait.
 const BUY_LOCK = 0.4;
 
-// What to ring in the shop: the new tub until it has been picked up, then the
-// machine it goes into. One at a time, in the order the hands do it, because
-// two rings on the same morning is the problem they were meant to solve.
+// What to ring in the shop: the dish bought at last night's books, on the pass
+// the first morning it comes out of the kitchen.
 function shopFocus() {
   const f = game.focus;
   if (!f) return null;
   if (!MENU[f.dish] || game.day.number > f.day) { game.focus = null; return null; }
   // Bought at last night's books: the shop it belongs to opens in the morning.
   if (game.day.number < f.day) return null;
-  const c = game.player.carry;
-  const holding = c && c.kind === 'ingredient' && c.id === MENU[f.dish].ingredient;
-  return holding ? { station: f.station } : { dish: f.dish };
+  return { dish: f.dish };
 }
 
 // The small shop, run by hand, nobody hired: the shape the game teaches in.
@@ -279,19 +279,13 @@ const STAND_AT_SEAT = 54;
 function goalFor(x, y) {
   const p = nearestParty(x, y, 64);
   if (p) return { x: p.x, y: p.y + STAND_AT_SEAT };
-  // Anything on the kitchen counter is worked from the floor in front of it.
-  const line = currentRoom().workLine;
-  let best = null;
-  let bestD = 70;
-  for (const st of game.kitchen.stations) {
-    const d = Math.hypot(st.x - x, st.y - y);
-    if (d < bestD) { bestD = d; best = { x: st.x - BESIDE, y: line }; }
+  // The hatch is worked from the floor in front of it. Tapping the window, the
+  // shelf or a plate standing on it all mean the same thing: go and take it.
+  if (x > PASS.x - PASS.w / 2 && x < PASS.x + PASS.w / 2
+      && y > PASS.y && y < PASS.shelfY + 40) {
+    return { x: PASS.stand.x, y: PASS.stand.y };
   }
-  for (const bin of game.kitchen.bins) {
-    const d = Math.hypot(bin.x - x, bin.y - y);
-    if (d < bestD) { bestD = d; best = { x: bin.x, y: line }; }
-  }
-  return best || { x, y };
+  return { x, y };
 }
 
 // Close enough to have arrived. Smaller than this and the cook jitters on the
@@ -361,19 +355,18 @@ function updatePlayer(dt) {
   }
 
   if (!pl.carry) {
-    // Everything here happens by standing still, so the step that set a thing
-    // down at the bins would pick it straight back up next time the cooldown
+    // Everything here happens by standing still, so the step that set a plate
+    // down on the pass would pick it straight back up next time the cooldown
     // ran out, and the player would stand there juggling it. Putting a thing
     // down means stepping away from where it was put down.
     if (pl.dropAt && Math.hypot(pl.dropAt.x - pl.x, pl.dropAt.y - pl.y) > 44) pl.dropAt = null;
-    // Having just put something down at the bins, the hands stay off the bins
-    // until the cook has stepped away — but a plate ready on a stove is still
-    // theirs to take.
-    const got = tryPickup(game.kitchen, pl.x, pl.y, game.derived, 58, !!pl.dropAt);
+    if (pl.dropAt || !atPass(pl.x, pl.y)) return;
+    // Only a plate somebody is waiting for. Reaching over the pass and coming
+    // away with a dish nobody ordered is a wasted walk, and with both hands
+    // full it is a wasted minute.
+    const got = takeWanted(game.kitchen, (id) => anyoneWants(game.parties, id));
     if (got) {
-      pl.carry = got.kind === 'dish'
-        ? { kind: 'dish', dishId: got.dishId, dish: MENU[got.dishId] }
-        : got;
+      pl.carry = { kind: 'dish', dishId: got, dish: MENU[got] };
       cue('pickup');
       pl.pop = 0.5;
       game.actionCooldown = 0.28;
@@ -381,44 +374,22 @@ function updatePlayer(dt) {
     return;
   }
 
-  if (pl.carry.kind === 'ingredient') {
-    if (tryDeposit(game.kitchen, pl.carry, pl.x, pl.y, game.derived)) {
-      cue('place');
-      pl.carry = null;
-      pl.pop = 0.6;
-      game.actionCooldown = 0.28;
-      return;
-    }
-    // The stove will not take it: the bin it came from will.
-    if (tryDiscard(game.kitchen, pl.carry, pl.x, pl.y, game.derived)) {
-      cue('place');
-      pl.carry = null;
-      pl.dropAt = { x: pl.x, y: pl.y };
-      pl.pop = 0.6;
-      game.actionCooldown = 0.28;
-    }
+  const target = nearestParty(pl.x, pl.y, 72);
+  if (target && tryServe(target, pl.carry.dishId)) {
+    cue('serve');
+    pl.carry = null;
+    pl.pop = 1;
+    game.actionCooldown = 0.28;
     return;
   }
-
-  if (pl.carry.kind === 'dish') {
-    const target = nearestParty(pl.x, pl.y, 72);
-    if (target && tryServe(target, pl.carry.dishId)) {
-      cue('serve');
-      pl.carry = null;
-      pl.pop = 1;
-      game.actionCooldown = 0.28;
-      return;
-    }
-    // Nobody in the shop is waiting for it: the counter behind the stoves
-    // will take it back.
-    const stranded = !anyoneWants(game.parties, pl.carry.dishId);
-    if (tryPutBack(game.kitchen, pl.carry, pl.x, pl.y, game.derived, stranded)) {
-      cue('place');
-      pl.carry = null;
-      pl.dropAt = { x: pl.x, y: pl.y };
-      pl.pop = 0.6;
-      game.actionCooldown = 0.28;
-    }
+  // Nobody in the shop is waiting for it: the pass will take it back.
+  if (!anyoneWants(game.parties, pl.carry.dishId) && atPass(pl.x, pl.y)
+      && putBack(game.kitchen, pl.carry.dishId, game.derived)) {
+    cue('place');
+    pl.carry = null;
+    pl.dropAt = { x: pl.x, y: pl.y };
+    pl.pop = 0.6;
+    game.actionCooldown = 0.28;
   }
 }
 
@@ -510,11 +481,7 @@ function nextDay() {
   // the morning: a plate cooked on day one could be sold on day four, and a
   // run that ended with every station loaded started the next day with free
   // stock. A shop opens with the stoves empty.
-  for (const st of game.kitchen.stations) {
-    st.queue.length = 0;
-    st.output.length = 0;
-    st.progress = 0;
-  }
+  clearKitchen(game.kitchen);
   game.spawnTimer = 1.4;
   game.pending.length = 0;
   cue('dayStart');
@@ -647,7 +614,7 @@ function update(dt) {
           // on the counter and, often, a machine on the floor. Both are new,
           // and nothing says which to touch first.
           game.focus = MENU[id]
-            ? { dish: id, station: MENU[id].station, day: game.day.number + 1 }
+            ? { dish: id, day: game.day.number + 1 }
             : null;
           refreshShop();
           saveGame(game, game.store);
@@ -702,16 +669,14 @@ function update(dt) {
 
   updatePlayer(dt);
   // Who is actually working a stove. A serving robot carries plates; it does
-  // not cook, so it is not on this list.
-  //
-  // A part-timer counts only while they have gone to a stove of their own
-  // accord, not merely while they are near one. Where they wait between jobs
-  // is 58px from the griddle and a stove counts anyone within 84px, so a
-  // part-timer too dispirited to work was keeping the griddle at full speed by
-  // standing in the corner — which left the morale they are paid to keep with
-  // no effect at all on the one stove that needs a person most.
-  const cooks = [game.player, ...game.helpers.filter((h) => h.kind === 'staff' && h.tending)];
-  if (updateKitchen(game.kitchen, dt, game.derived, cooks)) cue('ready');
+  // Whatever the room has asked for and nobody is dealing with yet. Counted
+  // afresh each tick, because an order can arrive three ways and a party can
+  // walk out from under one.
+  const held = [];
+  if (game.player.carry) held.push(game.player.carry.dishId);
+  for (const h of game.helpers) if (h.carry) held.push(h.carry.dishId);
+  syncOrders(game.kitchen, game.parties, held, game.derived);
+  if (updateKitchen(game.kitchen, dt, game.derived)) cue('ready');
   // The practice opening: one customer, one order, and nothing else running.
   // The clock is stopped, nobody else comes in, nobody runs out of patience
   // and no bill falls due, so the first thing anyone is asked to do is served
@@ -733,9 +698,7 @@ function update(dt) {
   world.cues.length = 0;
 
   // How much of the kitchen is actually on the heat right now.
-  let hot = 0;
-  for (const st of game.kitchen.stations) if (st.queue.length && st.rate > 0) hot += st.rate;
-  setSizzle(Math.min(1, hot / 2.5));
+  setSizzle(kitchenHeat(game.kitchen, game.derived));
 
   // The end of a day is the one point where everything is settled, so that is
   // where progress is written.
@@ -889,8 +852,7 @@ function render() {
     if (step.x !== undefined) coachRing(ctx, step.x, step.y, game.elapsed);
   }
   const focus = shopFocus();
-  drawKitchen(ctx, game.kitchen, game.derived, focus && focus.dish ? focus : null,
-    game.elapsed);
+  drawPass(ctx, game.kitchen, game.derived);
   drawStools(ctx, game.derived);
 
   // Show who is quietly covering whose bill.
@@ -915,9 +877,6 @@ function render() {
     for (const m of p.members) drawables.push({ y: p.y + m.oy, p, member: m });
   }
   for (const h of game.helpers) drawables.push({ y: h.y, helper: h });
-  // The stoves stand on the floor too, so a cook who has walked up to one is
-  // drawn behind it and reads as standing at it.
-  for (const st of game.kitchen.stations) drawables.push({ y: st.y, station: st });
   drawables.push({ y: TAKEAWAY.y, takeaway: true });
   // The machines stand on the floor like everything else, so people walk in
   // front of them and behind them properly.
@@ -931,9 +890,6 @@ function render() {
   for (const d of drawables) {
     if (d.table) {
       drawTableTop(ctx, d.table);
-    } else if (d.station) {
-      drawStation(ctx, d.station, game.derived,
-        focus && focus.station ? focus : null, game.elapsed);
     } else if (d.takeaway) {
       drawTakeaway(ctx, game.derived);
     } else if (d.kiosk) {
@@ -967,8 +923,9 @@ function render() {
       drawMember(ctx, d.p, d.member);
     }
   }
-  // Steam rises past whoever is tending the stove, not behind them.
-  for (const st of game.kitchen.stations) drawStationHeat(ctx, st, game.derived);
+  // The hatch frame, its lamps and the plates on its shelf go over whoever is
+  // standing at it, so the shelf reads as being between them and the kitchen.
+  drawPassFront(ctx, game.kitchen, game.derived, focus, game.elapsed);
   // Bubbles and floating money always sit above the furniture.
   for (const p of game.parties) drawPartyOverlay(ctx, p);
 

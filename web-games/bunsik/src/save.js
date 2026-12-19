@@ -177,7 +177,7 @@ export function deserialize(text) {
   const rf = raw.focus && typeof raw.focus === 'object' ? raw.focus : null;
   const focusDay = rf ? intIn(rf.day, 1, 100000) : null;
   const focus = rf && focusDay !== null && MENU[rf.dish]
-    ? { dish: rf.dish, station: MENU[rf.dish].station, day: focusDay }
+    ? { dish: rf.dish, day: focusDay }
     : null;
 
   // A save from before the crew had a mood starts them where everyone starts.

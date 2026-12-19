@@ -6,7 +6,10 @@
 // actually plays and what it costs.
 
 import { TOTAL_SEATS, BAR } from '../src/sim/layout.js';
-import { createKitchen, updateKitchen, tryDeposit, tryPickup, tryPutBack, tryDiscard, BIN_REACH, BESIDE, FULL_SHOP } from '../src/sim/kitchen.js';
+import {
+  createKitchen, updateKitchen, syncOrders, takeFromShelf, takeWanted, putBack,
+  clearKitchen, onShelf, FULL_SHOP,
+} from '../src/sim/kitchen.js';
 import { createWallet, satisfactionOf, dailyCostOf } from '../src/sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, tryTakeOrder, tryCollect,
@@ -35,13 +38,13 @@ import {
 } from '../src/render/start.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
 import { SHOP_LOOKS, LOOK_IDS, DEFAULT_LOOK, shopLook, shopRoom, floorTop } from '../src/data/looks.js';
-import { REACH, tendedBy, aloneRate, needsTending } from '../src/sim/kitchen.js';
+import { kitchenHeat } from '../src/sim/kitchen.js';
 import { dishesAt } from '../src/data/menu.js';
 import { PROPS, STATION_ART } from '../src/data/sprites.js';
 import { KIOSK, PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
 import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations.js';
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
-import { useLook, KITCHEN_LAYOUT, seatKind, TABLES, TAKEAWAY, KIOSK_STAND,
+import { useLook, PASS, atPass, seatKind, TABLES, TAKEAWAY, KIOSK_STAND,
   currentFurniture } from '../src/sim/layout.js';
 import { coaching, nextStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
@@ -75,24 +78,24 @@ function makeWorld(d = FULL_SHOP) {
 
 function tick(w, seconds) {
   for (let i = 0; i < Math.round(seconds / STEP); i++) {
+    const held = w.helpers.filter((h) => h.carry).map((h) => h.carry.dishId);
+    syncOrders(w.kitchen, w.parties, held, w.d);
     updateKitchen(w.kitchen, STEP, w.d);
     updateHelpers(w.helpers, STEP, w.world, w.kitchen, w.d);
     for (const p of w.parties) updateParty(p, STEP, w.world);
   }
 }
 
-// Cook one dish and hand it over, standing right next to each station.
+// Wait for the kitchen to send a dish out, then carry it over. The order went
+// in by itself the moment the party asked for it.
 function cookAndServe(w, party, dishId) {
   const dish = MENU[dishId];
-  const st = w.kitchen.stations.find((s) => s.id === dish.station);
-  const bin = w.kitchen.bins.find((b) => b.dish === dishId);
-  const carry = tryPickup(w.kitchen, bin.x, bin.y, w.d);
-  if (!carry) return 'no ingredient';
-  if (!tryDeposit(w.kitchen, carry, st.x, st.y, w.d)) return 'station refused';
-  tick(w, dish.cookTime * w.d.cookMult + 0.2);
-  const plate = tryPickup(w.kitchen, st.x, st.y, w.d);
-  if (!plate || plate.kind !== 'dish') return 'nothing cooked';
-  return tryServe(party, plate.dishId) ? 'served' : 'rejected';
+  for (let i = 0; i < 40 && !onShelf(w.kitchen, dishId); i++) {
+    tick(w, dish.cookTime * w.d.cookMult + 0.2);
+  }
+  const plate = takeFromShelf(w.kitchen, dishId);
+  if (!plate) return 'nothing cooked';
+  return tryServe(party, plate) ? 'served' : 'rejected';
 }
 
 // Walk a party all the way through the shop, doing by hand whatever the
@@ -457,11 +460,8 @@ function fullService(w, p) {
   tick(w, 14);
   check('the part-timer took the order without you', p.state === 'waiting', p.state);
 
-  // Cook, leave the plate on the pass, and let them run it over.
+  // The kitchen cooks it by itself; the part-timer clears the pass.
   const dish = MENU[p.ordered[0]];
-  const st = w.kitchen.stations.find((s) => s.id === MENU[p.ordered[0]].station);
-  const bin = w.kitchen.bins.find((b) => b.dish === p.ordered[0]);
-  tryDeposit(w.kitchen, tryPickup(w.kitchen, bin.x, bin.y, w.d), st.x, st.y, w.d);
   tick(w, dish.cookTime + 10);
   check('the part-timer served the food', p.servedCount >= 1, String(p.servedCount));
   tick(w, p.type.eatTime + 14);
@@ -485,9 +485,6 @@ function fullService(w, p) {
   tryTakeOrder(p);
 
   const dish = MENU[p.ordered[0]];
-  const st = w.kitchen.stations.find((s) => s.id === MENU[p.ordered[0]].station);
-  const bin = w.kitchen.bins.find((b) => b.dish === p.ordered[0]);
-  tryDeposit(w.kitchen, tryPickup(w.kitchen, bin.x, bin.y, w.d), st.x, st.y, w.d);
   tick(w, dish.cookTime + 12);
   check('the robot served the food', p.servedCount >= 1, String(p.servedCount));
   check('and it is marked as machine-served', p.servedByRobot === true);
@@ -521,12 +518,19 @@ function fullService(w, p) {
   check('the smallest shop cannot seat more than its one table and the bar',
     w.occupancy.size <= 3 + BAR.seats.length, String(w.occupancy.size));
 
-  const prep = w.kitchen.stations.find((s) => s.id === 'prep');
-  const bin = w.kitchen.bins.find((b) => b.dish === 'kimbap');
-  check('a shut bin gives nothing', tryPickup(w.kitchen, bin.x, bin.y, d) === null);
-  prep.queue.push('kimbap');
-  for (let i = 0; i < 600; i++) updateKitchen(w.kitchen, STEP, d);
-  check('a shut station cooks nothing', prep.output.length === 0, String(prep.output.length));
+  // A dish the shop has not unlocked never reaches the kitchen, however it
+  // got asked for.
+  const shut = makeWorld(d);
+  const asker = spawnInto(shut.parties, shut.occupancy, Math.random, CUSTOMER_TYPES.soldier, shut.d).party;
+  asker.state = 'waiting';
+  asker.ordered = ['kimbap'];
+  asker.servedCount = 0;
+  syncOrders(shut.kitchen, shut.parties, [], d);
+  check('the kitchen refuses a dish off the menu', shut.kitchen.orders.length === 0,
+    shut.kitchen.orders.join(','));
+  for (let i = 0; i < 600; i++) updateKitchen(shut.kitchen, STEP, d);
+  check('and nothing comes up for it', shut.kitchen.shelf.length === 0,
+    String(shut.kitchen.shelf.length));
 }
 
 
@@ -870,69 +874,94 @@ function fullService(w, p) {
     Object.keys(SHOP_SIZES).every((id) => inHandOf({ ...plain, size: id }) > 0));
 }
 
-// --- 30. a stove only cooks while somebody is at it -----------------------
+// --- 30. the kitchen behind the wall --------------------------------------
 {
   const k = createKitchen();
-  const pan = k.stations.find((st) => st.id === 'pan');
-  const pot = k.stations.find((st) => st.id === 'pot');
+  const d = { ...FULL_SHOP, hobs: 2, outputCap: 2 };
+  const parties = [];
+  const want = (...dishes) => {
+    parties.length = 0;
+    parties.push({ gone: false, state: 'waiting', ordered: dishes, servedCount: 0 });
+    syncOrders(k, parties, [], d);
+  };
+
   const dish = dishesAt('pan')[0];
   const soup = dishesAt('pot')[0];
+  const third = dishesAt('steamer')[0];
 
-  pan.queue.push(dish);
-  updateKitchen(k, 2, FULL_SHOP, []);          // nobody in the kitchen
-  check('a griddle with nobody at it does not cook', pan.progress === 0);
-  check('and it says so', pan.rate === 0 && pan.tended === false);
+  want(dish);
+  check('an order asked for in the room reaches the kitchen', k.orders.length === 1, k.orders.join());
+  updateKitchen(k, STEP, d);
+  check('and goes straight on a hob', k.hobs.length === 1 && k.orders.length === 0);
 
-  updateKitchen(k, 2, FULL_SHOP, [{ x: pan.x, y: pan.y + 30 }]);
-  check('somebody standing at it cooks', pan.progress > 0);
-  check('at full speed', pan.rate === 1 && pan.tended === true);
+  updateKitchen(k, MENU[dish].cookTime, d);
+  check('it comes up on the pass when it is cooked',
+    k.shelf.length === 1 && k.shelf[0].dish === dish, String(k.shelf.length));
+  check('and the hob is free again', k.hobs.length === 0);
 
-  // Reach has to be generous enough to stand at comfortably and tight enough
-  // that one cook cannot work the whole counter.
-  const far = { x: pan.x + REACH + 10, y: pan.y + 30 };
-  check('standing too far away does not count', tendedBy(pan, [far]) === false);
-  check('one cook cannot work every stove at once',
-    k.stations.filter((st) => tendedBy(st, [{ x: pan.x, y: pan.y + 30 }])).length
-      < k.stations.length);
+  // What the kitchen can have on at once is the shop you signed for.
+  const three = createKitchen();
+  parties.length = 0;
+  parties.push({ gone: false, state: 'waiting', ordered: [dish, soup, third], servedCount: 0 });
+  syncOrders(three, parties, [], d);
+  updateKitchen(three, STEP, d);
+  check('a two-hob kitchen cooks two at a time', three.hobs.length === 2, String(three.hobs.length));
+  check('and the third waits its turn', three.orders.length === 1, String(three.orders.length));
 
-  // A pot of stock does not need watching, and saying otherwise would make
-  // the kitchen a worse model of a kitchen, not a harder game.
-  pot.queue.push(soup);
-  const before = pot.progress;
-  updateKitchen(k, 2, FULL_SHOP, []);
-  check('a stock pot simmers on its own', pot.progress > before);
-  check('though not quite as fast', aloneRate(pot) < 1);
+  // The pass is the bottleneck, not the kitchen: a finished plate stays on
+  // the heat until the floor has cleared room for it.
+  const full = createKitchen();
+  const tiny = { ...FULL_SHOP, hobs: 3, outputCap: 1 };
+  parties.length = 0;
+  parties.push({ gone: false, state: 'waiting', ordered: [dish, soup, third], servedCount: 0 });
+  syncOrders(full, parties, [], tiny);
+  for (let i = 0; i < 60 * 60; i++) updateKitchen(full, STEP, tiny);
+  check('a full pass holds the rest back', full.shelf.length === 1, String(full.shelf.length));
+  check('and they stay on the heat rather than being thrown away',
+    full.hobs.length === 2, String(full.hobs.length));
+  takeFromShelf(full, full.shelf[0].dish);
+  updateKitchen(full, STEP, tiny);
+  check('clearing it lets the next one through', full.shelf.length === 1);
 
-  // Whoever is free should go to the stove that is actually stuck.
-  const stuck = needsTending(k, FULL_SHOP);
-  check('an idle cook is sent to the stove that is stopped',
-    stuck && stuck.id === 'pan', stuck && stuck.id);
+  // Nobody waiting means nothing queued, however long ago it was asked for.
+  const dropped = createKitchen();
+  parties.length = 0;
+  parties.push({ gone: true, state: 'waiting', ordered: [dish], servedCount: 0 });
+  syncOrders(dropped, parties, [], d);
+  check('a party that walked out takes its order with it', dropped.orders.length === 0);
 
-  const quiet = createKitchen();
-  quiet.stations.find((st) => st.id === 'pot').queue.push(soup);
-  check('and is not sent to one that is coping',
-    needsTending(quiet, FULL_SHOP) === null);
+  // A plate already in somebody's hands is not cooked again.
+  const held = createKitchen();
+  parties.length = 0;
+  parties.push({ gone: false, state: 'waiting', ordered: [dish], servedCount: 0 });
+  syncOrders(held, parties, [dish], d);
+  check('what is already being carried is not ordered twice', held.orders.length === 0);
+
+  check('an idle kitchen reads as cold', kitchenHeat(createKitchen(), d) === 0);
+  check('and a busy one as hot', kitchenHeat(three, d) > 0);
+
+  clearKitchen(k);
+  check('nothing in a pot carries over to tomorrow',
+    k.orders.length === 0 && k.hobs.length === 0 && k.shelf.length === 0);
 }
 
 // --- 31. the two rooms are two different rooms ----------------------------
 {
   useLook('steel');
-  const steelStove = KITCHEN_LAYOUT.stations[0].y;
   const steelBar = BAR.seats.map((s) => s.y);
 
   useLook('wood');
-  const woodStove = KITCHEN_LAYOUT.stations[0].y;
+  const woodShelf = PASS.shelfY;
   const woodBar = BAR.seats.map((s) => s.y);
 
-  // The two looks are drawn to one frame, so a repaint leaves the counter
-  // where it was. What moves it is the size of the shop, tested further down.
+  // The two looks are drawn to one frame, so a repaint leaves the hatch where
+  // it was. What moves it is the size of the shop, tested further down.
   useLook('wood', 'large');
-  check('the counter is at a different height in a bigger room',
-    KITCHEN_LAYOUT.stations[0].y !== woodStove,
-    `${KITCHEN_LAYOUT.stations[0].y} vs ${woodStove}`);
+  check('the hatch is at a different height in a bigger room',
+    PASS.shelfY !== woodShelf, `${PASS.shelfY} vs ${woodShelf}`);
   useLook('wood');
-  check('and the ingredient bins come with it',
-    KITCHEN_LAYOUT.bins[0].y < woodStove);
+  check('and the shelf is below the window it is cut into',
+    PASS.shelfY > PASS.y && PASS.h > 0);
   useLook('wood', 'small');
   check('the stools stand in different places',
     BAR.seats.map((s) => s.y).join() !== woodBar.join());
@@ -950,10 +979,18 @@ function fullService(w, p) {
   check('and the wooden room keeps its own',
     currentFurniture() === 'wood');
 
-  // A kitchen built before the room was chosen would stand in the wrong place.
-  const built = createKitchen();
-  check('a kitchen built now stands on this room\'s counter',
-    built.stations[0].y === woodStove);
+  // The hatch has to clear the painted menu board, or it covers the names of
+  // the very dishes the shop sells.
+  for (const id of LOOK_IDS) {
+    for (const size of SHOP_SIZE_IDS) {
+      useLook(id, size);
+      const L = shopRoom(id, size);
+      check(`the ${size} ${id} hatch clears the menu board`, PASS.y > L.boardBottom);
+      check(`and is worked from that room's floor`, PASS.stand.y === L.workLine);
+      check(`and is wider than it is tall`, PASS.w > PASS.h);
+    }
+  }
+  useLook('wood');
 
   for (const id of LOOK_IDS) {
     for (const size of SHOP_SIZE_IDS) {
@@ -982,8 +1019,8 @@ function fullService(w, p) {
   for (const id of LOOK_IDS) {
     for (const size of SHOP_SIZE_IDS) {
       const L = shopRoom(id, size);
-      check(`the ${size} ${id} room lets you reach its bins`,
-        L.workLine - L.binY < BIN_REACH);
+      check(`the ${size} ${id} room lets you reach its hatch`,
+        atPass(PASS.stand.x, PASS.stand.y));
       // backWall is the floor off either end of the counter. Above the counter
       // top it would put the cook behind the counter by walking round it.
       check(`and keeps you out from behind its counter`, L.backWall > L.counterTop);
@@ -1079,13 +1116,10 @@ function fullService(w, p) {
       check(`the ${size} ${id} room puts the card reader on its counter`,
         PAY_POINT.y === L.counterTop);
       check(`and not out on the floor in front of it`, L.counterTop < L.stationY);
-      // Everything on the counter, stove or bin, is reached from one line on
-      // the floor, and that line is in front of the counter rather than
-      // inside it.
+      // The counter is worked from one line on the floor, and that line is in
+      // front of the counter rather than inside it.
       check(`the ${size} ${id} room works its counter from the floor`,
-        L.workLine > L.binY && L.workLine > L.counterTop && L.workLine >= L.stationY);
-      check(`and the bins are within reach of that line`,
-        L.workLine - L.binY < BIN_REACH);
+        L.workLine > L.counterTop && L.workLine >= L.stationY);
       // Whoever sits at the bar has to be reachable from the floor, or their
       // order can never be taken.
       check(`and the ${size} ${id} bar can be served from the floor`,
@@ -1130,34 +1164,23 @@ function fullService(w, p) {
 
   tryTakeOrder(p);
   const want = p.ordered[0];
-  check('once the order is taken it points at the right bin', (() => {
+  check('once the order is taken it says the kitchen has it',
+    nextStep(game).key === 'ordered', nextStep(game).key);
+
+  kitchen.hobs.push({ dish: want, left: 5, of: 5 });
+  check('and while it is on, it points at the hatch', (() => {
     const step = nextStep(game);
-    const bin = kitchen.bins.find((b) => b.dish === want);
-    return step.key === 'fetch' && step.x === bin.x;
+    return step.key === 'cooking' && step.x === PASS.stand.x;
   })());
 
-  game.player.carry = { kind: 'ingredient', id: MENU[want].ingredient };
-  check('holding the ingredient it points at the right stove', (() => {
+  kitchen.hobs.length = 0;
+  kitchen.shelf.push({ dish: want });
+  check('a plate up on the pass says to go and take it', (() => {
     const step = nextStep(game);
-    const st = kitchen.stations.find((x) => x.id === MENU[want].station);
-    // Beside the stove, not on it: a person the width of the pan standing dead
-    // centre is a person hiding the pan.
-    return step.key === 'cook' && step.x === st.x - BESIDE;
+    return step.key === 'take' && step.x === PASS.stand.x;
   })());
 
-  const st = kitchen.stations.find((x) => x.id === MENU[want].station);
-  game.player.carry = null;
-  st.queue.push(want);
-  st.tended = false;
-  check('a stove left alone says to stand at it', nextStep(game).key === 'tend');
-
-  st.queue.length = 0;
-  st.tended = false;
-  st.output.push({ dish: want });
-  check('and a stove with the food on it says to pick it up',
-    nextStep(game).key === 'take');
-
-  st.output.length = 0;
+  kitchen.shelf.length = 0;
   game.player.carry = { kind: 'dish', dishId: want };
   check('holding the food it points at whoever ordered it', (() => {
     const step = nextStep(game);
@@ -1192,29 +1215,16 @@ function fullService(w, p) {
   p.state = 'eating';
   p.servedCount = p.ordered.length;
   game.player.carry = null;
-  const spare = kitchen.stations.find((x) => x.id === MENU[want].station);
-  spare.queue.push(want);
-  spare.tended = false;
-  check('food left on the stove does not undo a customer who is eating',
+  kitchen.hobs.push({ dish: want, left: 5, of: 5 });
+  check('food still on behind the wall does not undo a customer who is eating',
     nextStep(game).key === 'eating', nextStep(game).key);
-  check('and the ring is on them, not on the stove',
+  check('and the ring is on them, not on the hatch',
     nextStep(game).x === p.x);
-  spare.queue.length = 0;
-
-  // While their own plate is on, the stove is where to be — but the words
-  // change once somebody is stood at it, so it stops reading as a warning.
-  p.state = 'waiting';
-  p.servedCount = 0;
-  spare.queue.push(p.ordered[0]);
-  spare.tended = true;
-  check('a stove being tended says it is cooking, not that it stopped',
-    nextStep(game).key === 'cooking');
-  spare.queue.length = 0;
-  spare.tended = false;
+  kitchen.hobs.length = 0;
   p.state = 'billing';
 
   // Every key it can return has to have words in both languages.
-  const keys = ['order', 'fetch', 'cook', 'tend', 'take', 'serve', 'serveNobody',
+  const keys = ['order', 'ordered', 'take', 'serve', 'serveNobody',
                 'pay', 'settling', 'wait', 'eating', 'cooking'];
   for (const lang of ['en', 'ko']) {
     setLang(lang);
@@ -1239,13 +1249,12 @@ function fullService(w, p) {
   };
 
   check('a kitchen with nothing on says no dishes finished',
-    updateKitchen(kitchen, 0.5, d, null) === 0);
+    updateKitchen(kitchen, 0.5, d) === 0);
 
-  const st = kitchen.stations.find((x) => x.id === MENU.tteokbokki.station);
-  st.queue.push('tteokbokki');
-  updateKitchen(kitchen, 999, d, null);
+  kitchen.orders.push('tteokbokki');
+  updateKitchen(kitchen, 999, d);
   check('and says so the tick a dish comes off the heat',
-    st.output.length === 1);
+    kitchen.shelf.length === 1);
 
   spawnInto(parties, occupancy, () => 0.5, CUSTOMER_TYPES.office, d);
   const p = parties[0];
@@ -1379,40 +1388,24 @@ function fullService(w, p) {
   const pr = createProgress();
   const d = derive(pr);
   const w = makeWorld(d);
-  const bin = w.kitchen.bins.find((b) => b.dish === 'tteokbokki');
-  const st = w.kitchen.stations.find((s) => s.id === MENU.tteokbokki.station);
 
-  const got = tryPickup(w.kitchen, bin.x, bin.y, w.d);
-  check('an ingredient comes off the bin', got && got.kind === 'ingredient');
+  w.kitchen.shelf.push({ dish: 'tteokbokki' });
+  check('nobody is waiting for it, so it is left where it is',
+    takeWanted(w.kitchen, () => false) === null);
+  check('and the pass still has it', w.kitchen.shelf.length === 1);
+  check('somebody waiting for it takes it',
+    takeWanted(w.kitchen, (id) => id === 'tteokbokki') === 'tteokbokki');
+  check('and the pass is clear', w.kitchen.shelf.length === 0);
 
-  // Fill the pass, so the one station that would take it cannot.
-  while (st.queue.length + st.output.length < w.d.outputCap) st.output.push({ dish: 'tteokbokki' });
-  check('a full station refuses it', !tryDeposit(w.kitchen, got, st.x, st.y, w.d));
-  check('but the bin takes it back', tryDiscard(w.kitchen, got, bin.x, bin.y, w.d));
-  check('and only at the bin', !tryDiscard(w.kitchen, got, bin.x, bin.y - 400, w.d));
+  // A plate whose party walked out goes back on the pass rather than nowhere.
+  check('a plate goes back on the pass', putBack(w.kitchen, 'tteokbokki', w.d));
+  check('and it is standing there again', w.kitchen.shelf.length === 1);
 
-  // A cooked plate nobody can take goes back on the pass rather than nowhere.
-  st.output.length = 0;
-  st.queue.length = 0;
-  const plate = { kind: 'dish', dishId: 'tteokbokki' };
-  check('a plate goes back at the bins', tryPutBack(w.kitchen, plate, bin.x, bin.y, w.d, true));
-  check('and it is on the pass again', st.output.length === 1);
-  check('a plate does not go back mid-floor',
-    !tryPutBack(w.kitchen, plate, bin.x, bin.y - 400, w.d, true));
-  // The bins stand on the same counter as the stoves, so this is the guard
-  // that stops a plate being set down the step after it is picked up.
-  st.output.length = 0;
-  check('a plate somebody is waiting for stays in your hands',
-    !tryPutBack(w.kitchen, plate, bin.x, bin.y, w.d, false));
-  check('and the pass is left alone', st.output.length === 0);
-
-  // An ingredient is only dead when there is nowhere to cook it.
-  const held = tryPickup(w.kitchen, bin.x, bin.y, w.d);
-  check('an ingredient with a free stove is kept',
-    !tryDiscard(w.kitchen, held, bin.x, bin.y, w.d));
-  while (st.queue.length + st.output.length < w.d.outputCap) st.output.push({ dish: 'tteokbokki' });
-  check('an ingredient with nowhere to go is put back',
-    tryDiscard(w.kitchen, held, bin.x, bin.y, w.d));
+  // Until the pass is full, at which point it is simply lost, the same as it
+  // would be in a real kitchen.
+  while (w.kitchen.shelf.length < w.d.outputCap) w.kitchen.shelf.push({ dish: 'tteokbokki' });
+  check('a full pass will not take another', !putBack(w.kitchen, 'tteokbokki', w.d));
+  check('and does not grow to fit it', w.kitchen.shelf.length === w.d.outputCap);
 }
 
 // --- a bigger room draws a bigger crowd ------------------------------------

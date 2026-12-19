@@ -14,7 +14,9 @@ import { DEFAULT_SHOP_SIZE } from './shops.js';
 
 // One room: the picture, and where everything in the game stands in it.
 //
-//  counterTop  the surface the ingredient bins stand on
+//  counterTop  the surface the counter presents along the back wall
+//  boardBottom the bottom of the painted menu board, which is as high up the
+//              wall as the serving hatch may reach before it covers the names
 //  binY        where a bin is drawn
 //  stationY    where a stove cart stands, on the floor in front of the counter
 //  workLine    the floor the cook stands on to work any of it
@@ -34,6 +36,7 @@ const STEEL_SMALL = {
   workLine: 477,
   backWall: 488,
   counterTop: 382,
+  boardBottom: 222,
   counterFrom: 183,
   counterTo: 1113,
   bar: [{ x: 152, y: 462 }, { x: 105, y: 533 }, { x: 56, y: 621 }],
@@ -46,6 +49,7 @@ const STEEL_MID = {
   workLine: 355,
   backWall: 388,
   counterTop: 259,
+  boardBottom: 184,
   counterFrom: 183,
   counterTo: 1113,
   bar: [{ x: 125, y: 373 }, { x: 89, y: 478 }, { x: 42, y: 598 }],
@@ -58,6 +62,7 @@ const STEEL_LARGE = {
   workLine: 267,
   backWall: 303,
   counterTop: 165,
+  boardBottom: 109,
   counterFrom: 183,
   counterTo: 1113,
   bar: [{ x: 130, y: 360 }, { x: 88, y: 470 }, { x: 46, y: 596 }],
@@ -80,6 +85,7 @@ const WOOD_SMALL = {
   workLine: 476,
   backWall: 487,
   counterTop: 377,
+  boardBottom: 222,
   counterFrom: 183,
   counterTo: 1113,
   bar: [{ x: 151, y: 457 }, { x: 106, y: 528 }, { x: 56, y: 616 }],
@@ -92,6 +98,7 @@ const WOOD_MID = {
   workLine: 355,
   backWall: 388,
   counterTop: 256,
+  boardBottom: 184,
   counterFrom: 183,
   counterTo: 1113,
   bar: [{ x: 124, y: 375 }, { x: 88, y: 478 }, { x: 41, y: 598 }],
@@ -104,6 +111,7 @@ const WOOD_LARGE = {
   workLine: 264,
   backWall: 300,
   counterTop: 163,
+  boardBottom: 109,
   counterFrom: 183,
   counterTo: 1113,
   bar: [{ x: 129, y: 357 }, { x: 88, y: 468 }, { x: 46, y: 593 }],

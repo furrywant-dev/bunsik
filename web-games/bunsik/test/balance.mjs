@@ -7,9 +7,11 @@
 // This runs each shop through the same crowd with the same pair of hands,
 // so the answer is a table rather than a feeling. It is a measuring tool,
 // not a test: it asserts nothing and prints what it found.
-import { WORLD_W, WORLD_H, useLook } from '../src/sim/layout.js';
+import { WORLD_W, WORLD_H, useLook, PASS, atPass } from '../src/sim/layout.js';
 import { floorTop } from '../src/data/looks.js';
-import { createKitchen, updateKitchen, tryPickup, tryDeposit, tryPutBack, tryDiscard, BESIDE, isOpen } from '../src/sim/kitchen.js';
+import {
+  createKitchen, updateKitchen, syncOrders, takeWanted, putBack,
+} from '../src/sim/kitchen.js';
 import { createWallet, dailyCostOf } from '../src/sim/economy.js';
 import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect } from '../src/sim/customer.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
@@ -66,34 +68,20 @@ function build(size, ops, seed) {
 
 // --- the bot ---------------------------------------------------------------
 
-function stationFor(g, dishId) {
-  return g.kitchen.stations.find((s) => s.id === MENU[dishId].station);
-}
-function binFor(g, dishId) {
-  return g.kitchen.bins.find((b) => b.dish === dishId);
-}
-function atStation(g, st) {
-  return { x: st.x - BESIDE, y: g.room.workLine };
-}
-function atBin(g, bin) {
-  return { x: bin.x, y: g.room.workLine };
+function passSpot() {
+  return { x: PASS.stand.x, y: PASS.stand.y };
 }
 
 // What one pair of hands should do next, in the order a good player does it.
+// There is nothing to cook any more: the kitchen does that behind the wall,
+// and the floor is orders, plates and money.
 function decide(g) {
   const pl = g.player;
   const live = g.parties.filter((p) => !p.gone);
 
-  if (pl.carry && pl.carry.kind === 'dish') {
+  if (pl.carry) {
     const t = live.find((p) => p.state === 'waiting' && p.ordered[p.servedCount] === pl.carry.dishId);
-    if (t) return { x: t.x, y: t.y + STAND_AT_SEAT };
-    const bin = g.kitchen.bins[0];
-    return atBin(g, bin);
-  }
-  if (pl.carry && pl.carry.kind === 'ingredient') {
-    const dish = Object.keys(MENU).find((id) => MENU[id].ingredient === pl.carry.id);
-    const st = stationFor(g, dish);
-    if (st) return atStation(g, st);
+    return t ? { x: t.x, y: t.y + STAND_AT_SEAT } : passSpot();
   }
 
   // Money on the table beats everything: the seat is freed by taking it.
@@ -102,32 +90,12 @@ function decide(g) {
   const order = live.find(needsOrderTaken);
   if (order) return { x: order.x, y: order.y + STAND_AT_SEAT };
 
-  // A plate standing on the pass is already paid for in cooking time.
-  const ready = g.kitchen.stations.find((s) => s.output.length);
-  if (ready) return atStation(g, ready);
+  // A plate standing on the pass is already paid for in the kitchen's time,
+  // and while it stands there the pass is one plate smaller.
+  if (g.kitchen.shelf.some((pl2) => anyoneWants(g.parties, pl2.dish))) return passSpot();
 
-  // Something ordered that is not yet on the heat.
-  const queued = new Map();
-  for (const st of g.kitchen.stations) for (const q of st.queue) queued.set(q, (queued.get(q) || 0) + 1);
-  for (const st of g.kitchen.stations) for (const o of st.output) queued.set(o.dish, (queued.get(o.dish) || 0) + 1);
-  for (const p of live) {
-    if (p.state !== 'waiting') continue;
-    for (let i = p.servedCount; i < p.ordered.length; i++) {
-      const id = p.ordered[i];
-      const have = queued.get(id) || 0;
-      if (have > 0) { queued.set(id, have - 1); continue; }
-      if (!isOpen(g.d, id)) continue;
-      const st = stationFor(g, id);
-      const bin = binFor(g, id);
-      if (!st || !bin) continue;
-      if (st.queue.length + st.output.length >= g.d.outputCap) continue;
-      return atBin(g, bin);
-    }
-  }
-  // Nothing to do: wait by the stove that needs a person.
-  const hot = g.kitchen.stations.find((s) => s.queue.length && s.rate < 1);
-  if (hot) return atStation(g, hot);
-  return null;
+  // Nothing to do: wait at the hatch, which is where the next thing happens.
+  return passSpot();
 }
 
 function step(g, dt) {
@@ -152,8 +120,11 @@ function step(g, dt) {
   g.cooldown = Math.max(0, g.cooldown - dt);
   if (g.cooldown <= 0) act(g);
 
-  const cooks = [pl, ...g.helpers.filter((h) => h.kind === 'staff' && h.tending)];
-  updateKitchen(g.kitchen, dt, g.d, cooks);
+  const held = [];
+  if (pl.carry) held.push(pl.carry.dishId);
+  for (const h of g.helpers) if (h.carry) held.push(h.carry.dishId);
+  syncOrders(g.kitchen, g.parties, held, g.d);
+  updateKitchen(g.kitchen, dt, g.d);
   // No practice opening: this is a balance run, not a first-timer's day.
   if (g.day.phase === 'service') {
     const every = spawnIntervalFor(g.day, g.d);
@@ -200,30 +171,22 @@ function act(g) {
   }
   if (!pl.carry) {
     if (pl.dropAt && Math.hypot(pl.dropAt.x - pl.x, pl.dropAt.y - pl.y) > 44) pl.dropAt = null;
-    const got = tryPickup(g.kitchen, pl.x, pl.y, g.d, 58, !!pl.dropAt);
-    if (got) { pl.carry = got; g.cooldown = 0.28; }
+    if (pl.dropAt || !atPass(pl.x, pl.y)) return;
+    const got = takeWanted(g.kitchen, (id) => anyoneWants(g.parties, id));
+    if (got) { pl.carry = { kind: 'dish', dishId: got }; g.cooldown = 0.28; }
     return;
   }
-  if (pl.carry.kind === 'ingredient') {
-    if (tryDeposit(g.kitchen, pl.carry, pl.x, pl.y, g.d)) { pl.carry = null; g.cooldown = 0.28; return; }
-    if (tryDiscard(g.kitchen, pl.carry, pl.x, pl.y, g.d)) {
-      pl.carry = null; pl.dropAt = { x: pl.x, y: pl.y }; g.cooldown = 0.28;
-    }
-    return;
+  let t = null;
+  let bd = 72;
+  for (const p of g.parties) {
+    if (p.gone) continue;
+    const d = near(pl, p);
+    if (d < bd) { bd = d; t = p; }
   }
-  if (pl.carry.kind === 'dish') {
-    let t = null;
-    let bd = 72;
-    for (const p of g.parties) {
-      if (p.gone) continue;
-      const d = near(pl, p);
-      if (d < bd) { bd = d; t = p; }
-    }
-    if (t && tryServe(t, pl.carry.dishId)) { pl.carry = null; g.cooldown = 0.28; return; }
-    const stranded = !anyoneWants(g.parties, pl.carry.dishId);
-    if (tryPutBack(g.kitchen, pl.carry, pl.x, pl.y, g.d, stranded)) {
-      pl.carry = null; pl.dropAt = { x: pl.x, y: pl.y }; g.cooldown = 0.28;
-    }
+  if (t && tryServe(t, pl.carry.dishId)) { pl.carry = null; g.cooldown = 0.28; return; }
+  if (!anyoneWants(g.parties, pl.carry.dishId) && atPass(pl.x, pl.y)
+      && putBack(g.kitchen, pl.carry.dishId, g.d)) {
+    pl.carry = null; pl.dropAt = { x: pl.x, y: pl.y }; g.cooldown = 0.28;
   }
 }
 

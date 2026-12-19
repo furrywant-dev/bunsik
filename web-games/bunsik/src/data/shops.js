@@ -24,6 +24,15 @@ export const SHOP_SIZES = {
     barSeats: 3,
     staffMax: 1,
     robotMax: 1,
+    // How many plates the kitchen behind the wall can have on at once, and who
+    // is back there. A ten pyeong kitchen is one person doing the cooking, the
+    // chopping and the washing up, so little of their time is spent cooking.
+    hobs: 1,
+    // And how much of the day that kitchen actually spends cooking. One
+    // person doing the prep, the cooking and the washing up spends most of it
+    // on the other two.
+    kitchenRate: 0.55,
+    kitchenCrew: ['chef'],
   },
   mid: {
     id: 'mid',
@@ -39,6 +48,11 @@ export const SHOP_SIZES = {
     barSeats: 3,
     staffMax: 2,
     robotMax: 2,
+    // The prep and the washing up come off the head cook, which is worth more
+    // than the second hob is on its own.
+    hobs: 2,
+    kitchenRate: 0.34,
+    kitchenCrew: ['chef', 'prep', 'dish'],
   },
   large: {
     id: 'large',
@@ -56,6 +70,9 @@ export const SHOP_SIZES = {
     barSeats: 3,
     staffMax: 3,
     robotMax: 2,
+    hobs: 3,
+    kitchenRate: 0.27,
+    kitchenCrew: ['chef', 'prep', 'dish', 'cook', 'fry'],
   },
 };
 

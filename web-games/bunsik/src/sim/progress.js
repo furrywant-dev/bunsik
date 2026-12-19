@@ -73,6 +73,12 @@ export function derive(progress) {
     rent: size.dailyRent,
     cookMult: valueAt('griddle', levelOf(progress, 'griddle')),
     outputCap: valueAt('pass', levelOf(progress, 'pass')),
+    // What the kitchen behind the wall can do. How many plates it has on at
+    // once is the shop you signed for; how fast it works them is 1 until the
+    // owner goes back there and pushes.
+    hobs: size.hobs,
+    kitchenCrew: size.kitchenCrew,
+    kitchenRate: size.kitchenRate,
     playerSpeed: valueAt('shoes', levelOf(progress, 'shoes')),
     takeaway: valueAt('takeaway', levelOf(progress, 'takeaway')),
     orderMode,
@@ -142,11 +148,10 @@ function named(src) {
   return { label: src.label, labelKo: src.labelKo, hint: src.hint, hintKo: src.hintKo };
 }
 
-function opsOffers(progress) {
+// The machines that change how an order is taken and how it is paid for.
+function kioskOffers(progress) {
   const ops = progress.ops;
-  const size = shopSize(progress.shop?.size);
   const list = [];
-
   if (ops.order !== 'kiosk') {
     list.push({
       id: 'order_kiosk', ...named(ORDER_MODES.kiosk),
@@ -159,6 +164,15 @@ function opsOffers(progress) {
       price: PAY_MODES.kiosk.cost, level: 0, max: 1, daily: PAY_MODES.kiosk.dailyUpkeep,
     });
   }
+  return list;
+}
+
+// Who works the floor with you.
+function crewOffers(progress) {
+  const ops = progress.ops;
+  const size = shopSize(progress.shop?.size);
+  const list = [];
+
   if (ops.staff < size.staffMax) {
     list.push({
       id: 'staff', ...named(STAFF),
@@ -215,12 +229,19 @@ function equipmentOffers(progress) {
 // instead of the cheapest kind crowding the others out: with a dozen dishes
 // still to unlock, a list sorted purely by price would never show a kiosk or a
 // bigger pass again.
+// Only five rows fit on the settlement screen, and the round robin below
+// hands one place to each queue in turn. With the kiosks and the hiring in a
+// single queue the two kiosks always sat at the front of it, so a part-timer
+// and a serving robot never once appeared on the screen that sells them until
+// both kiosks had been bought. They are two queues now, and every night shows
+// one of each.
 export function offers(progress, limit = 5) {
   const byPrice = (a, b) => a.price - b.price;
   const kit = equipmentOffers(progress).sort(byPrice);
   const queues = [
-    opsOffers(progress),
+    crewOffers(progress),
     kit.filter((o) => UPGRADES[o.id] && UPGRADES[o.id].menu),
+    kioskOffers(progress),
     kit.filter((o) => !UPGRADES[o.id] || !UPGRADES[o.id].menu),
   ];
 

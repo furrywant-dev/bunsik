@@ -366,20 +366,10 @@ function drawAccessory(ctx, L, x, headY, headR, bodyY, bodyH, bodyW) {
   }
 }
 
+// Nothing is carried across the floor now but a finished plate: the tubs and
+// the trips to the machines went when the kitchen did.
 export function drawCarried(ctx, carry, x, y) {
-  if (carry.kind === 'ingredient') {
-    const art = FOOD[carry.id];
-    if (art && ready(art.sheet)) {
-      drawSprite(ctx, art.sheet, art.frame, x, y, art.scale * 0.62, { anchor: 'center' });
-      return;
-    }
-    fillRound(ctx, x - 13, y - 9, 26, 17, 5, '#cfd6dd');
-    for (let i = 0; i < 3; i++) {
-      fillRound(ctx, x - 9 + i * 7, y - 13, 5, 10, 2.5, '#f7f1e3');
-    }
-  } else if (carry.kind === 'dish') {
-    drawDish(ctx, x, y, carry.dish, 1);
-  }
+  if (carry.kind === 'dish') drawDish(ctx, x, y, carry.dish, 1);
 }
 
 export function drawDish(ctx, x, y, dish, scale = 1) {

@@ -8,7 +8,7 @@
 // it fails to load at all, `ready` stays false and the caller falls back to
 // drawing the shape version, so the shop is always playable.
 
-import { SHEET_FILES } from '../data/sprites.js';
+import { SHEET_FILES, KITCHEN_FILES } from '../data/sprites.js';
 import { SHOP_LOOKS } from '../data/looks.js';
 
 const sheets = {};
@@ -19,12 +19,17 @@ const sheets = {};
 // picture share one download instead of fetching it once each.
 export const BACKGROUND = (room) => `background_${room.file.replace(/\W/g, '_')}`;
 
+// What is behind the hatch, one picture per size of shop. Loaded the same way
+// and for the same reason: the shop you signed for is picked at the door.
+export const KITCHEN = (sizeId) => `kitchen_${sizeId}`;
+
 export function loadSheets() {
   if (typeof Image === 'undefined') return;        // headless tests
   const files = { ...SHEET_FILES };
   for (const look of Object.values(SHOP_LOOKS)) {
     for (const room of Object.values(look.rooms)) files[BACKGROUND(room)] = room.file;
   }
+  for (const [sizeId, file] of Object.entries(KITCHEN_FILES)) files[KITCHEN(sizeId)] = file;
   for (const [name, file] of Object.entries(files)) {
     const entry = { img: new Image(), ok: false };
     entry.img.onload = () => { entry.ok = true; };
@@ -94,5 +99,22 @@ export function drawBackground(ctx, w, h, room) {
   const s = sheets[BACKGROUND(room)];
   if (!s || !s.ok) return false;
   ctx.drawImage(s.img, 0, 0, w, h);
+  return true;
+}
+
+// The kitchen seen through the hatch, cropped to the hole in the frame and
+// scaled so it covers it however the two shapes differ.
+export function drawThroughPass(ctx, sizeId, x, y, w, h) {
+  const s = sheets[KITCHEN(sizeId)];
+  if (!s || !s.ok) return false;
+  const cover = Math.max(w / s.img.width, h / s.img.height);
+  const sw = w / cover;
+  const sh = h / cover;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.drawImage(s.img, (s.img.width - sw) / 2, (s.img.height - sh) / 2, sw, sh, x, y, w, h);
+  ctx.restore();
   return true;
 }

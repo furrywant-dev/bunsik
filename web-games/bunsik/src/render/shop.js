@@ -7,14 +7,14 @@
 import { fillRound, circle, groundShadow, text, meter } from './draw.js';
 import {
   TABLES, BAR, TAKEAWAY, ENTRANCE, WORLD_W, WORLD_H, openTables, openBarSeats,
-  currentFurniture,
+  currentFurniture, PASS, shelfSpot,
 } from '../sim/layout.js';
-import { INGREDIENTS, MENU } from '../data/menu.js';
-import { FULL_SHOP, isOpen, stationOpen, cooking, cookTimeOf } from '../sim/kitchen.js';
+import { MENU } from '../data/menu.js';
+import { FULL_SHOP } from '../sim/kitchen.js';
 import { drawDish } from './character.js';
-import { ready, drawSprite, drawBackground } from './atlas.js';
-import { PROPS, FOOD, BINS, STATION_ART, STATION_BUSY, BIN_ART, PROPS_SHEET } from '../data/sprites.js';
-import { say, nameOf } from '../i18n.js';
+import { ready, drawSprite, drawBackground, drawThroughPass } from './atlas.js';
+import { PROPS, FOOD, BINS, PASS_ART, PROPS_SHEET } from '../data/sprites.js';
+import { say } from '../i18n.js';
 
 // Draws a prop by name. Returns false if that drawing is not available, so
 // the caller can fall back to shapes. Ingredient bins are looked up too: most
@@ -73,7 +73,7 @@ export function drawFloor(ctx, room) {
 }
 
 // A ring drawn round something the shop has only just gained, so the one new
-// thing on a counter of sixteen tubs is the thing the eye lands on.
+// thing on the pass is the thing the eye lands on.
 function spotlight(ctx, x, y, w, h, t) {
   const pulse = 0.5 + 0.5 * Math.sin(t * 4);
   ctx.save();
@@ -83,163 +83,54 @@ function spotlight(ctx, x, y, w, h, t) {
   ctx.restore();
 }
 
-// What the shop gained last night: its dish, and for how long the rings stay
-// up. Nothing is drawn for it once the player has used it.
-function isNew(focus, dish) {
-  return !!focus && focus.dish === dish;
+// The hatch: the kitchen seen through the opening, the frame around it, and
+// the plates standing on its shelf. All of it is drawn before anybody in the
+// room, because the hatch is set in the back wall and the floor somebody works
+// it from is nearer the camera: a cook who walks up to collect stands in front
+// of the shelf, not behind it.
+export function drawPass(ctx, kitchen, d = FULL_SHOP) {
+  const art = PASS_ART[currentFurniture()] || PASS_ART.wood;
+  const [, , fw] = art.frame;
+  const [ox, oy, ow, oh] = art.opening;
+  const k = PASS.w / fw;
+  const x = PASS.x - PASS.w / 2 + ox * k;
+  const y = PASS.y + oy * k;
+  if (!drawThroughPass(ctx, d.size?.id || 'mid', x, y, ow * k, oh * k)) {
+    ctx.fillStyle = '#2a2320';
+    ctx.fillRect(x, y, ow * k, oh * k);
+  }
+  if (!drawSprite(ctx, art.sheet, art.frame, PASS.x, PASS.shelfY, k, { anchor: 'feet' })) {
+    fillRound(ctx, PASS.x - PASS.w / 2, PASS.y, PASS.w, PASS.h, 10, 'rgba(60,48,40,.9)');
+  }
+
+  // What is ready, standing on the shelf. The kitchen holds a finished plate
+  // on the heat until there is room here, so a full shelf is the shop telling
+  // you the floor is what is slow, not the kitchen.
+  const cap = Math.max(d.outputCap, kitchen.shelf.length);
+  kitchen.shelf.forEach((plate, i) => {
+    const at = shelfSpot(i, cap);
+    drawDish(ctx, at.x, at.y - 4, MENU[plate.dish], 0.95);
+  });
 }
 
-export function drawKitchen(ctx, kitchen, d = FULL_SHOP, focus = null, t = 0) {
-  // The counter is painted into the shop once the background is up.
-  if (!ready(PROPS_SHEET)) {
-    fillRound(ctx, 200, 230, 950, 86, 14, '#b9c2c9');
-    fillRound(ctx, 200, 230, 950, 16, 8, '#d7dee3');
-  }
-
-  for (const bin of kitchen.bins) {
-    const ing = INGREDIENTS[bin.ingredient];
-    // Where the bin meets the worktop, measured off the background: any lower
-    // and it hangs over the front edge of the counter.
-    const base = bin.y + 5;
-    // A tub the shop has not bought is not drawn at all. A row of dashed grey
-    // boxes across the counter is the first thing a new player sees, and it
-    // pulls the eye away from the four tubs that actually hold anything.
-    if (!isOpen(d, bin.dish)) continue;
-    groundShadow(ctx, bin.x, base, 30, 7);
-    if (prop(ctx, BIN_ART[bin.ingredient], bin.x, base)) continue;
-    fillRound(ctx, bin.x - 26, base - 50, 52, 50, 8, ing.bin);
-    for (let i = 0; i < 4; i++) {
-      fillRound(ctx, bin.x - 19 + i * 10, base - 45, 7, 24, 3, ing.color);
-    }
-    fillRound(ctx, bin.x - 28, base - 56, 56, 11, 6, '#9aa6ae');
-  }
-
-  // The rings and their labels go over every tub, so a neighbour drawn after
-  // the new one cannot cover them.
-  if (focus) {
-    for (const bin of kitchen.bins) {
-      if (!isOpen(d, bin.dish) || !isNew(focus, bin.dish)) continue;
-      spotlight(ctx, bin.x, bin.y + 5, 62, 60, t);
-      text(ctx, say('shop.newBin'), bin.x, bin.y - 60, {
-        size: 12, color: '#8c5a12', stroke: '#fff6e2', align: 'center', weight: 800,
-      });
-    }
-  }
-}
-
-// One cooking station, drawn in its place among the people rather than behind
-// all of them. Standing at a stove used to put the cook on top of it, as if
-// they had climbed up, and nothing on screen said they had reached it.
-export function drawStation(ctx, st, d = FULL_SHOP, focus = null, t = 0) {
-  if (!stationOpen(d, st.id)) return;
-  const busyWith = cooking(st);
-  const dish = busyWith ? MENU[busyWith] : null;
-  groundShadow(ctx, st.x, st.y + 30, 42, 9);
-  // A stove with something in it is drawn with that something in it. The cart
-  // stays where it is and the cooking goes on top of it: the busy drawings are
-  // of the pan and the pot alone, so standing one in the cart's place took the
-  // cart away and left the food cooking on the floor at the cook's knee.
-  if (!prop(ctx, STATION_ART[st.id], st.x, st.y + 30)) {
-    fillRound(ctx, st.x - 44, st.y - 28, 88, 60, 9, '#8e9aa3');
-    fillRound(ctx, st.x - 38, st.y - 24, 76, 40, 6, dish ? dish.sauce : '#3f4750');
-  }
-  const working = busyWith && st.rate !== 0 && STATION_BUSY[st.id];
-  if (working && ready(working.sheet)) {
-    drawSprite(ctx, working.sheet, working.frame,
-      st.x, st.y + 30 - working.deck, working.scale);
-  }
-
-  if (dish) {
-    // A pan nobody is holding is a pan not cooking, and the player has to be
-    // able to see that from across the shop. The bar goes cold and the steam
-    // stops; what is left is a stove sitting there with food on it.
-    const stalled = st.rate !== undefined && st.rate < 1;
-    const dead = st.rate === 0;
-    if (dead) {
-      const t = st.progress / cookTimeOf(busyWith, d);
-      meter(ctx, st.x - 34, st.y + 20, 68, 7, t, '#9a8f84');
-      text(ctx, say('kitchen.comeHere'), st.x, st.y - 46,
-        { size: 14, color: '#fff', stroke: '#8c3b1e', align: 'center', weight: 700 });
-    } else if (!stalled) {
-      // Heat under the pan, pulsing. It sits behind whoever is standing at the
-      // stove, which is the right place for it: what shows is the light at
-      // their feet and around their legs.
-      const flare = 0.5 + 0.5 * Math.sin(performance.now() / 190 + st.x);
-      ctx.save();
-      ctx.globalAlpha = 0.16 + flare * 0.14;
-      ctx.fillStyle = '#ff9a3c';
-      ctx.beginPath();
-      ctx.ellipse(st.x, st.y - 12, 30 + flare * 4, 11 + flare * 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-  if (st.queue.length > 1) {
-    text(ctx, `+${st.queue.length - 1}`, st.x + 34, st.y - 30, { size: 15, color: '#fff', stroke: '#2b2b33', align: 'center' });
-  }
-
-  // Finished plates, on a shelf across the front of the cart. They used to be
-  // drawn below its feet, at the cook's own ankle height, where a plate of
-  // tteokbokki read as something painted on the floor rather than as the thing
-  // you came to collect.
-  if (st.output.length) {
-    const w = 30 + st.output.length * 26;
-    fillRound(ctx, st.x - w / 2, st.y + 14, w, 9, 4, '#b7c0c7');
-    fillRound(ctx, st.x - w / 2, st.y + 14, w, 4, 2, '#dde4e9');
-    st.output.forEach((o, i) => {
-      const x = st.x - (st.output.length - 1) * 13 + i * 26;
-      drawDish(ctx, x, st.y + 4, MENU[o.dish], 0.95);
+// What the hatch has to say, which belongs over whoever is standing at it.
+export function drawPassFront(ctx, kitchen, d = FULL_SHOP, focus = null, t = 0) {
+  // Both of these go under the shelf rather than over the hatch: in a thirty
+  // pyeong room the top of the hatch is up among the painted dish names, and a
+  // word dropped there lands on top of one of them.
+  if (kitchen.shelf.length >= d.outputCap) {
+    text(ctx, say('shop.full'), PASS.x, PASS.shelfY + 20, {
+      size: 14, color: '#ffd166', stroke: '#2b2b33', align: 'center',
     });
   }
-  if (st.output.length >= d.outputCap) {
-    text(ctx, say('shop.full'), st.x, st.y - 36, { size: 14, color: '#ffd166', stroke: '#2b2b33', align: 'center' });
-  }
 
-  // Newly installed, and the dish it was bought for. A tub on the counter and
-  // a fridge on the floor arriving on the same morning is two new things and
-  // no order to do them in, so each says what it is for.
-  if (focus && focus.station === st.id) {
-    spotlight(ctx, st.x, st.y + 32, 86, 64, t);
-    text(ctx, say('shop.newStation'), st.x, st.y - 40, {
+  // A dish the shop only bought last night, pointed at until it is used.
+  if (focus && focus.dish && kitchen.shelf.some((pl) => pl.dish === focus.dish)) {
+    spotlight(ctx, PASS.x, PASS.shelfY + 6, PASS.w * 0.8, PASS.h * 0.5, t);
+    text(ctx, say('shop.newDish'), PASS.x, PASS.shelfY + 36, {
       size: 12, color: '#8c5a12', stroke: '#fff6e2', align: 'center', weight: 800,
     });
   }
-}
-
-// How far a stove is, drawn after everybody so the one person it is about is
-// not standing in front of it.
-//
-// The bar used to sit at the stove's foot and the steam behind its shoulders,
-// which meant that the moment somebody walked up to cook — the only moment the
-// reading matters — the cook's own body covered both. Standing at a stove was
-// standing in the dark. Both now clear head height: the bar above the cook,
-// the steam above that, each puff on its own phase and drifting as it rises,
-// so the difference between a stove being worked and one left ticking over
-// reads from across the room.
-export function drawStationHeat(ctx, st, d = FULL_SHOP) {
-  if (!stationOpen(d, st.id)) return;
-  const busyWith = cooking(st);
-  if (!busyWith) return;
-  if (st.rate === 0) return;              // the bar and the shout say it instead
-  const stalled = st.rate !== undefined && st.rate < 1;
-
-  // The bar goes on the wall above the stove: the only clear space on that
-  // line, since the cook fills everything between the pan and the counter.
-  const t = st.progress / cookTimeOf(busyWith, d);
-  meter(ctx, st.x - 34, st.y - 104, 68, 8, t, stalled ? '#e9a13b' : '#ffd166');
-
-  // The steam still comes off the pan, and passes in front of whoever is
-  // standing at it, because that is where steam goes.
-  const now = performance.now();
-  ctx.save();
-  for (let i = 0; i < 5; i++) {
-    const p = (now / 760 + i * 0.2 + st.x * 0.013) % 1;
-    ctx.globalAlpha = (1 - p) * 0.5 * (stalled ? 0.4 : 1);
-    const drift = Math.sin(p * 3.1 + i) * 9;
-    circle(ctx, st.x - 26 + i * 13 + drift * p, st.y - 24 - p * 64,
-      4 + p * 5, 'rgba(255,255,255,.75)');
-  }
-  ctx.restore();
 }
 
 export function drawTakeaway(ctx, d = FULL_SHOP) {
