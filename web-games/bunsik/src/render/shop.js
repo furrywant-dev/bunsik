@@ -176,6 +176,42 @@ function drawNoren(ctx, o) {
   ctx.restore();
 }
 
+// The order board over the hatch.
+//
+// Real ones call a number; this one counts. The player has no way of seeing
+// the kitchen from the floor, and the kitchen is where three quarters of all
+// the waiting in this shop happens — so the one thing worth putting on a
+// board is how much it is behind: what has been asked for and is not out
+// yet, on the heat and waiting for a hob alike.
+//
+// That is the number the two decisions turn on. A board at nothing means the
+// kitchen is idle and the floor is what is slow. A board that climbs means
+// going back there and leaning on somebody, or hiring whoever is missing.
+const BOARD = { w: 82, h: 22, gap: 7 };
+const BOARD_LIT = ['#4a1f16', '#ff8a4c', '#ff4d3d'];   // nothing, a few, buried
+const BOARD_BUSY = 3;
+
+function drawPassBoard(ctx, kitchen) {
+  const behind = kitchen.orders.length + kitchen.hobs.length;
+  const top = PASS.y - BOARD.gap - BOARD.h;
+  // In a thirty pyeong room the wall over the hatch is nearly all menu board.
+  if (top < 4) return;
+  const x = PASS.x + PASS.w / 2 - BOARD.w;
+  fillRound(ctx, x, top, BOARD.w, BOARD.h, 4, '#15181d');
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,.14)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, top + 0.5, BOARD.w - 1, BOARD.h - 1);
+  ctx.restore();
+  const hot = behind === 0 ? 0 : (behind < BOARD_BUSY ? 1 : 2);
+  text(ctx, say('shop.cooking'), x + 6, top + BOARD.h / 2, {
+    size: 8, color: '#7d8894', align: 'left', baseline: 'middle', weight: 700,
+  });
+  text(ctx, String(behind), x + BOARD.w - 7, top + BOARD.h / 2 + 1, {
+    size: 15, color: BOARD_LIT[hot], align: 'right', baseline: 'middle', weight: 800,
+  });
+}
+
 // The head cook, leaning into the hatch from behind his own counter. He is
 // drawn into the hole and clipped to it, so he rises out of the kitchen rather
 // than appearing on the wall.
@@ -296,6 +332,7 @@ export function drawPass(ctx, kitchen, d = FULL_SHOP) {
   // After the frame: a noren hangs on the room's side of the opening, in front
   // of the lamps the hatch has inside it.
   drawNoren(ctx, o);
+  drawPassBoard(ctx, kitchen);
 
   // What is ready, standing on the shelf. The kitchen holds a finished plate
   // on the heat until there is room here, so a full shelf is the shop telling

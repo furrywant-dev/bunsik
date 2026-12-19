@@ -1119,6 +1119,10 @@ function sceneWords() {
   return say('a11y.shop', {
     waiting: game.hallState.waiting,
     ready: game.kitchen.shelf.length,
+    // The board over the hatch, in words. Three quarters of the waiting in
+    // this shop is waiting on the kitchen, and a player who cannot see the
+    // board cannot see the thing that decides the day.
+    cooking: game.kitchen.orders.length + game.kitchen.hobs.length,
     carry: game.player.carry
       ? say('a11y.carry', { dish: nameOf(MENU[game.player.carry.dishId]) }) : '',
   });
