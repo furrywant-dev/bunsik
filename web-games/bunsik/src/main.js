@@ -8,6 +8,7 @@ import {
   WORLD_W, WORLD_H, openTables, useLook, currentRoom, KIOSK, PAY_POINT, TAKEAWAY,
   keepOffCounter, PASS, atPass, SELF_BAR, atSelfBar,
 } from './sim/layout.js';
+import { goalFor as goalForTap, nearestParty as nearestPartyIn } from './sim/tap.js';
 import {
   createKitchen, updateKitchen, syncOrders, takeWanted, putBack, clearKitchen,
   kitchenHeat, holdPush,
@@ -290,46 +291,11 @@ function giveUpShop() {
 }
 
 function nearestParty(x, y, radius) {
-  let best = null;
-  let bestD = radius;
-  for (const p of game.parties) {
-    if (p.gone) continue;
-    for (const m of p.members) {
-      const d = Math.hypot(p.x + m.ox - x, p.y + m.oy - y);
-      if (d < bestD) { bestD = d; best = p; }
-    }
-  }
-  return best;
+  return nearestPartyIn(game.parties, x, y, radius);
 }
 
-// Where a tap sends the cook.
-//
-// Everything in this shop happens by standing next to it, so a tap does not
-// need to say what to do: it only needs to say where to stand, and the thing
-// that is there happens by itself when the cook arrives. Tapping a customer
-// puts the cook in front of them, tapping a stove or a bin puts the cook at
-// the floor in front of it, and tapping the floor is just a walk.
-const STAND_AT_SEAT = 54;
-
 function goalFor(x, y) {
-  const p = nearestParty(x, y, 64);
-  if (p) return { x: p.x, y: p.y + STAND_AT_SEAT };
-  // The hatch is worked from the floor in front of it. Tapping the window, the
-  // sill or a plate standing on it all mean the same thing: go and take it.
-  // The sill runs well wider than the hole, so a tap follows the sill and
-  // stops in front of whatever was tapped: tapping the sixth plate used to
-  // walk him to the middle of the hatch, three quarters of a metre short of
-  // the plate, where he stood doing nothing.
-  if (x > PASS.sillFrom - 24 && x < PASS.sillTo + 24
-      && y > PASS.y && y < PASS.shelfY + 40) {
-    const keep = PASS.w / 2;
-    const stand = Math.min(PASS.sillTo, Math.max(PASS.sillFrom, x));
-    // Inside the hole itself he stands dead centre, because that is the spot
-    // the way into the kitchen reads from.
-    const at = Math.abs(stand - PASS.x) < keep ? PASS.x : stand;
-    return { x: at, y: PASS.stand.y };
-  }
-  return { x, y };
+  return goalForTap(game.parties, x, y);
 }
 
 // Close enough to have arrived. Smaller than this and the cook jitters on the
@@ -416,7 +382,7 @@ function updatePlayer(dt) {
     // Only a plate somebody is waiting for. Reaching over the pass and coming
     // away with a dish nobody ordered is a wasted walk, and with both hands
     // full it is a wasted minute.
-    const got = takeWanted(game.kitchen, (id) => anyoneWants(game.parties, id));
+    const got = takeWanted(game.kitchen, (id) => anyoneWants(game.parties, id), pl.x);
     if (got) {
       pl.carry = {
         kind: 'dish', dishId: got.dish, dish: MENU[got.dish], rushed: !!got.rushed,

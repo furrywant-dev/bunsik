@@ -56,6 +56,7 @@ import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
 import { useLook, PASS, atPass, atHatch, seatKind, TABLES, TAKEAWAY,
   KIOSK_STAND, currentFurniture, shelfSpot } from '../src/sim/layout.js';
+import { goalFor, onPass } from '../src/sim/tap.js';
 import { coaching, nextStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
@@ -1780,6 +1781,77 @@ function fullService(w, p) {
   check('every hatch is in the same place along the wall',
     PASS.x === 803, String(PASS.x));
   useLook('wood', 'mid');
+}
+
+// --- A tap lands where the picture says it does ---------------------------
+// The plates are drawn in their slots along the sill. For a long time the tap
+// only knew about the hatch, so the two end plates of six were visible, were
+// on a shelf somebody could walk to, and could not be picked up.
+{
+  for (const look of ['wood', 'steel']) {
+    for (const id of ['small', 'mid', 'large']) {
+      useLook(look, id);
+      const mid = (PASS.y + PASS.shelfY) / 2;
+      for (let i = 0; i < 6; i++) {
+        const at = shelfSpot(i, 6).x;
+        check(`${look} ${id}: the tap sees plate ${i + 1} as the hatch`,
+          onPass(at, PASS.shelfY - 4), String(Math.round(at)));
+        const g = goalFor([], at, PASS.shelfY - 4);
+        const near = Math.abs(g.x - at) < 1 || g.x === PASS.x;
+        check('and sends him to it, not past it', near,
+          `tapped ${Math.round(at)} -> ${Math.round(g.x)}`);
+        check('and he can reach it from there', atPass(g.x, g.y),
+          `${Math.round(g.x)},${g.y}`);
+      }
+      // One plate stands in the middle of the hole, which is also the way in.
+      const one = shelfSpot(0, 1).x;
+      check('one plate is reachable too', atPass(goalFor([], one, mid).x, PASS.stand.y));
+      // The ends of a full sill are plates, never the way into the kitchen.
+      check('and tapping an end plate is not a tap on the way in',
+        !atHatch(shelfSpot(0, 6).x, PASS.stand.y)
+        && !atHatch(shelfSpot(5, 6).x, PASS.stand.y));
+    }
+  }
+  useLook('wood', 'mid');
+}
+
+// --- Tapping a plate comes away with that plate ---------------------------
+{
+  useLook('wood', 'mid');
+  const w = { kitchen: createKitchen() };
+  w.kitchen.shelf = [
+    { dish: 'tteokbokki' }, { dish: 'kimbap' }, { dish: 'sundae' },
+    { dish: 'odeng' }, { dish: 'ramen' }, { dish: 'twigim' },
+  ];
+  const left = shelfSpot(0, 6).x;
+  const right = shelfSpot(5, 6).x;
+  check('standing at the left end takes the left plate',
+    takeWanted(w.kitchen, () => true, left).dish === 'tteokbokki');
+  // Five left now, so the slots move under him; the far one is still the far
+  // one, which is the point.
+  check('and at the right end, the right plate',
+    takeWanted(w.kitchen, () => true, right).dish === 'twigim');
+  check('a dish nobody wants is still not taken',
+    takeWanted(w.kitchen, (d) => d === 'odeng', left).dish === 'odeng');
+  check('and with no spot named it takes the first it can',
+    takeWanted(w.kitchen, () => true).dish === 'kimbap');
+}
+
+// --- Customers outrank the hatch they are standing in front of ------------
+{
+  useLook('wood', 'mid');
+  const sitter = {
+    gone: false, x: PASS.x, y: PASS.shelfY + 20,
+    members: [{ ox: 0, oy: 0 }],
+  };
+  const on = goalFor([sitter], PASS.x, PASS.shelfY + 20);
+  check('a tap on somebody in front of the pass goes to them',
+    on.y === sitter.y + 54, `${on.x},${on.y}`);
+  const off = goalFor([sitter], PASS.sillTo - 4, PASS.shelfY - 4);
+  check('and a tap on the far end of the sill still goes to the sill',
+    off.y === PASS.stand.y, `${Math.round(off.x)},${off.y}`);
+  check('tapping bare floor is just a walk',
+    goalFor([], 400, 640).x === 400);
 }
 
 // --- What the play test turned up ----------------------------------------

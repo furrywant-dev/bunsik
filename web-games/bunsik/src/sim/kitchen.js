@@ -19,6 +19,7 @@
 import { MENU } from '../data/menu.js';
 import { ORDER_MODES, PAY_MODES } from '../data/operations.js';
 import { shopSize } from '../data/shops.js';
+import { shelfSpot } from './layout.js';
 
 // A shop with everything unlocked, run the way it starts: by hand.
 // Used as the default wherever a caller has no progress to hand.
@@ -269,11 +270,22 @@ export function takeFromShelf(kitchen, dishId) {
 // Take whichever plate somebody in the room is actually waiting for. Reaching
 // over the pass and coming away with a plate nobody ordered is how the old
 // kitchen wasted a cook's walk; `wanted` says which dishes are worth taking.
-export function takeWanted(kitchen, wanted) {
+// Take a plate somebody is waiting for. With nearX given, take the one
+// standing nearest that spot on the sill rather than the leftmost: the plates
+// are drawn in their slots, so a tap on the sixth plate has to come away with
+// the sixth plate and not with whatever happened to be at the far end.
+export function takeWanted(kitchen, wanted, nearX) {
+  let best = -1;
+  let gap = Infinity;
+  const of = kitchen.shelf.length;
   for (let i = 0; i < kitchen.shelf.length; i++) {
-    if (wanted(kitchen.shelf[i].dish)) return kitchen.shelf.splice(i, 1)[0];
+    if (!wanted(kitchen.shelf[i].dish)) continue;
+    if (nearX === undefined || nearX === null) return kitchen.shelf.splice(i, 1)[0];
+    const d = Math.abs(shelfSpot(i, of).x - nearX);
+    if (d < gap) { gap = d; best = i; }
   }
-  return null;
+  if (best < 0) return null;
+  return kitchen.shelf.splice(best, 1)[0];
 }
 
 // Putting a plate back, for a carrier whose party walked out from under them.

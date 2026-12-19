@@ -14,7 +14,7 @@
 import { MENU } from '../data/menu.js';
 import { needsOrderTaken, needsCollecting, nextWantedDish } from './customer.js';
 import { onShelf } from './kitchen.js';
-import { PASS } from './layout.js';
+import { PASS, shelfSpot } from './layout.js';
 
 export function coaching(game) {
   return game.wallet.served < 1 && game.day.phase === 'service';
@@ -25,8 +25,16 @@ function waitingFor(game, dishId) {
   return game.parties.find((p) => !p.gone && nextWantedDish(p) === dishId) || null;
 }
 
-// Where somebody stands to take a plate off the hatch.
-function atPass() {
+// Where somebody stands to take a plate off the hatch. With a dish named, the
+// spot in front of that plate's own place on the sill, so the ring on the
+// floor lands under the plate the line is talking about: six plates stand
+// three quarters of a metre apart and a ring in the middle points at nothing.
+function atPass(game, dishId) {
+  if (game && dishId) {
+    const of = game.kitchen.shelf.length;
+    const i = game.kitchen.shelf.findIndex((pl) => pl.dish === dishId);
+    if (i >= 0) return { x: Math.round(shelfSpot(i, of).x), y: PASS.stand.y };
+  }
   return { x: PASS.stand.x, y: PASS.stand.y };
 }
 
@@ -67,7 +75,7 @@ function practiceStep(game, p, carry) {
   }
 
   if (onShelf(game.kitchen, dishId)) {
-    return { key: 'take', dish: MENU[dishId], ...atPass() };
+    return { key: 'take', dish: MENU[dishId], ...atPass(game, dishId) };
   }
   if (onTheHeat(game, dishId)) {
     return { key: 'cooking', ...atPass() };
@@ -103,7 +111,7 @@ export function nextStep(game) {
     // A plate standing on the hatch that somebody is waiting for. It blocks
     // the pass while it stands there, so it comes before anything else.
     const up = game.kitchen.shelf.find((pl) => waitingFor(game, pl.dish));
-    if (up) return { key: 'take', dish: MENU[up.dish], ...atPass() };
+    if (up) return { key: 'take', dish: MENU[up.dish], ...atPass(game, up.dish) };
   }
 
   if (carry) return { key: 'serveNobody', dish: MENU[carry.dishId] };

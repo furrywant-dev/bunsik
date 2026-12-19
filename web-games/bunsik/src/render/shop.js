@@ -190,40 +190,69 @@ function drawNoren(ctx, o) {
 // That is the number the two decisions turn on. A board at nothing means the
 // kitchen is idle and the floor is what is slow. A board that climbs means
 // going back there and leaning on somebody, or hiring whoever is missing.
-const BOARD = { w: 82, h: 22, gap: 7 };
+const BOARD = { w: 86, h: 19, gap: 7 };
 const BOARD_LIT = ['#4a1f16', '#ff8a4c', '#ff4d3d'];   // nothing, a few, buried
 const BOARD_BUSY = 3;
+const READY_LIT = ['#1d3326', '#6fe09a', '#ffd166'];   // none, some, no room left
 // A strip along the bottom of the board, draining, for as long as the kitchen
 // is still running on whatever was said to it. Without it the one thing a
 // trip through the hatch buys is invisible from the floor, and a player has
 // no way of learning when the next one is worth taking.
+// The board stops here, short of the till and the takeaway counter.
+const BOARD_KEEP_RIGHT = 1060;
 const COAST_BAR = 3;
 const COAST_LIT = '#5fe08a';
 
-function drawPassBoard(ctx, kitchen) {
+function boardRow(ctx, x, top, label, n, colour) {
+  text(ctx, label, x + 6, top + BOARD.h / 2, {
+    size: 8, color: '#7d8894', align: 'left', baseline: 'middle', weight: 700,
+  });
+  text(ctx, n, x + BOARD.w - 7, top + BOARD.h / 2 + 1, {
+    size: 13, color: colour, align: 'right', baseline: 'middle', weight: 800,
+  });
+}
+
+// Two numbers, because they are two different problems with the same look
+// from the floor: a queue that will not move. COOKING climbing means the
+// kitchen is behind and the answer is back there. READY sitting still means
+// the food is already out and nobody has fetched it, and the answer is here.
+// Told as one number, the player cannot tell which shop he is running.
+function drawPassBoard(ctx, kitchen, d) {
   const behind = kitchen.orders.length + kitchen.hobs.length;
-  // Hung on the wall beside the hatch rather than over it. Over it, it sat on
-  // the painted menu and blacked out a dish name, and in a thirty pyeong room
-  // there is no wall over the hatch at all to hang it on.
-  const top = PASS.y + BOARD.gap;
-  const x = PASS.x + PASS.w / 2 + BOARD.gap;
-  fillRound(ctx, x, top, BOARD.w, BOARD.h, 4, '#15181d');
+  const up = kitchen.shelf.length;
+  const cap = d && d.outputCap ? d.outputCap : up;
+  const full = up >= cap;
+  const H = BOARD.h * 2;
+  // Propped on the counter just past the end of the sill. It has been over the
+  // hatch, where it blacked out a painted dish name, and level with it, where
+  // in a thirty pyeong room the plates stood in front of it. Down here it is
+  // beside the plates it counts and in the clear in all six shops.
+  const top = Math.round(PASS.shelfY + 14);
+  const x = Math.round(Math.min(PASS.sillTo + 10, BOARD_KEEP_RIGHT - BOARD.w));
+  fillRound(ctx, x, top, BOARD.w, H, 4, '#15181d');
   ctx.save();
   ctx.strokeStyle = 'rgba(255,255,255,.14)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(x + 0.5, top + 0.5, BOARD.w - 1, BOARD.h - 1);
+  ctx.strokeRect(x + 0.5, top + 0.5, BOARD.w - 1, H - 1);
+  ctx.fillStyle = 'rgba(255,255,255,.10)';
+  ctx.fillRect(x + 5, top + BOARD.h, BOARD.w - 10, 1);
   ctx.restore();
   const hot = behind === 0 ? 0 : (behind < BOARD_BUSY ? 1 : 2);
-  text(ctx, say('shop.cooking'), x + 6, top + BOARD.h / 2, {
-    size: 8, color: '#7d8894', align: 'left', baseline: 'middle', weight: 700,
-  });
-  text(ctx, String(behind), x + BOARD.w - 7, top + BOARD.h / 2 + 1, {
-    size: 15, color: BOARD_LIT[hot], align: 'right', baseline: 'middle', weight: 800,
-  });
+  boardRow(ctx, x, top, say('shop.cooking'), String(behind), BOARD_LIT[hot]);
+  if (full) {
+    // The word takes the whole row. Set beside the label it ran off the end
+    // of the board: 'FULL' is four letters where a count is one.
+    text(ctx, say('shop.full'), x + BOARD.w / 2, top + BOARD.h * 1.5 + 1, {
+      size: 12, color: READY_LIT[2], align: 'center', baseline: 'middle', weight: 800,
+    });
+  } else {
+    boardRow(ctx, x, top + BOARD.h, say('shop.ready'), String(up),
+      READY_LIT[up ? 1 : 0]);
+  }
   if (kitchen.coast > 0) {
     const left = Math.max(0, Math.min(1, kitchen.coast / COAST));
     ctx.fillStyle = COAST_LIT;
-    ctx.fillRect(x + 2, top + BOARD.h - COAST_BAR - 2, (BOARD.w - 4) * left, COAST_BAR);
+    ctx.fillRect(x + 2, top + H - COAST_BAR - 2, (BOARD.w - 4) * left, COAST_BAR);
   }
 }
 
@@ -390,7 +419,7 @@ export function drawPass(ctx, kitchen, d = FULL_SHOP) {
   // After the frame: a noren hangs on the room's side of the opening, in front
   // of the lamps the hatch has inside it.
   drawNoren(ctx, o);
-  drawPassBoard(ctx, kitchen);
+  drawPassBoard(ctx, kitchen, d);
 
   // What is ready, standing on the shelf. The kitchen holds a finished plate
   // on the heat until there is room here, so a full shelf is the shop telling
@@ -400,7 +429,11 @@ export function drawPass(ctx, kitchen, d = FULL_SHOP) {
   // carrying one of its own, and two plates in one place is the artefact that
   // gives the whole thing away.
   const held = handState(kitchen);
-  const cap = Math.max(d.outputCap, kitchen.shelf.length);
+  // Laid out for the plates that are actually there, not for the shelf the
+  // shop has paid for. Spaced by capacity, a single plate stood at the far
+  // left of an empty sill, which looks like a dropped plate and is a long
+  // walk for one bowl.
+  const cap = kitchen.shelf.length;
   kitchen.shelf.forEach((plate, i) => {
     if (held && held.holding && held.slot === i) return;
     const at = shelfSpot(i, cap);
@@ -422,11 +455,6 @@ export function drawPassFront(ctx, kitchen, d = FULL_SHOP, focus = null, t = 0) 
   // Both of these go under the shelf rather than over the hatch: in a thirty
   // pyeong room the top of the hatch is up among the painted dish names, and a
   // word dropped there lands on top of one of them.
-  if (kitchen.shelf.length >= d.outputCap) {
-    text(ctx, say('shop.full'), PASS.x, PASS.shelfY + 32, {
-      size: 14, color: '#ffd166', stroke: '#2b2b33', align: 'center',
-    });
-  }
 
   // A dish the shop only bought last night, pointed at until it is used.
   if (focus && focus.dish && kitchen.shelf.some((pl) => pl.dish === focus.dish)) {

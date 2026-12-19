@@ -55,7 +55,13 @@ export const BAND_H = WORLD_H - DOOR_Y;
 // How long you have to stand at the hatch with nothing to carry before you
 // end up behind it. Long enough that nobody goes through by walking into the
 // wall, short enough that somebody who meant to is not kept waiting.
-export const WAY_IN = 0.9;
+//
+// It was nine tenths of a second, which is about as long as somebody new
+// stands at an empty hatch wondering where his food is before the screen
+// changes under him and he has no idea why. The mark on the floor and the
+// filling ring say what is about to happen; this is how long he has to read
+// them and step off.
+export const WAY_IN = 1.4;
 
 // Where each of them is standing, in the order the kitchen lists them.
 export function crewSpot(i, of) {
