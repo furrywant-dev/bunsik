@@ -13,6 +13,7 @@ import {
   crewSpot, LINE_Y, PICTURE_TO, DOOR_Y, BAND_H, PUSH_REACH, WAY_IN,
 } from '../sim/kitchenroom.js';
 import { KITCHEN_CREW } from '../data/sprites.js';
+import { warmth, temperOf, BREAKAGE } from '../data/kitchen-crew.js';
 import { ready, drawSprite, drawThroughPass } from './atlas.js';
 import { drawCharacter } from './character.js';
 import { fillRound, text, groundShadow } from './draw.js';
@@ -107,12 +108,41 @@ export function drawKitchenRoom(ctx, game) {
       size: 13, color: near ? '#ffd166' : 'rgba(255,255,255,.62)',
       stroke: 'rgba(0,0,0,.55)', align: 'center', weight: 800,
     });
-    if (id === pushing) {
-      text(ctx, `+${Math.round((game.kitchen.push - 1) * 100)}%`, at.x, at.y - 122, {
-        size: 19, color: '#9be8a0', stroke: 'rgba(0,0,0,.55)', align: 'center', weight: 800,
-      });
+    // What this one does about being stood over. It is written up whether or
+    // not he is stood there, because the whole decision is which of them to
+    // walk to, and a reason you can only read after you have already walked
+    // over is not a reason you decided anything with.
+    text(ctx, say(`push.${id}`), at.x, at.y - 82, {
+      size: 11, color: near ? 'rgba(255,246,226,.9)' : 'rgba(255,255,255,.38)',
+      stroke: 'rgba(0,0,0,.5)', align: 'center', weight: 700,
+    });
+    if (id !== pushing) return;
+
+    const lift = Math.round((game.kitchen.push - 1) * 100);
+    const grown = warmth(id, game.pushHeat);
+    text(ctx, lift === 0 ? '0%' : `${lift > 0 ? '+' : ''}${lift}%`, at.x, at.y - 122, {
+      size: 19, color: lift > 0 ? '#9be8a0' : '#ff8f6b',
+      stroke: 'rgba(0,0,0,.55)', align: 'center', weight: 800,
+    });
+    // Somebody who takes a while to come round gets a bar for it, so standing
+    // still looks like it is doing something rather than nothing.
+    if (temperOf(id).warm && grown < 1) {
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.fillRect(at.x - 30, at.y - 110, 60, 5);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(at.x - 30, at.y - 110, 60 * grown, 5);
     }
   });
+
+  // A bowl just went. Said where the money went, not where the bowl went.
+  if (game.breakFlash > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, game.breakFlash);
+    text(ctx, say('kitchen.broke', { n: BREAKAGE.toLocaleString() }), view.x, view.y - 118, {
+      size: 17, color: '#ff8f6b', stroke: 'rgba(0,0,0,.6)', align: 'center', weight: 800,
+    });
+    ctx.restore();
+  }
 
   band(ctx, game.hallState, view.out / WAY_IN);
 }

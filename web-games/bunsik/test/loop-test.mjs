@@ -28,7 +28,9 @@ import {
 import {
   createProgress, derive, offers, buy, priceOf, canHireKitchen,
 } from '../src/sim/progress.js';
-import { KITCHEN_ROLES, pushLift } from '../src/data/kitchen-crew.js';
+import {
+  KITCHEN_ROLES, pushLift, rushOf, breakRate, warmth, BREAKAGE,
+} from '../src/data/kitchen-crew.js';
 import {
   canGoThrough, wayIn, wayOut, createKitchenView, kitchenGoal, updateKitchenView,
   crewSpot, roleAt, WAY_IN, FLOOR_FROM, LINE_Y, PUSH_REACH,
@@ -102,7 +104,7 @@ function cookAndServe(w, party, dishId) {
   }
   const plate = takeFromShelf(w.kitchen, dishId);
   if (!plate) return 'nothing cooked';
-  return tryServe(party, plate) ? 'served' : 'rejected';
+  return tryServe(party, plate.dish, false, plate.rushed) ? 'served' : 'rejected';
 }
 
 // Walk a party all the way through the shop, doing by hand whatever the
@@ -1450,7 +1452,7 @@ function fullService(w, p) {
     takeWanted(w.kitchen, () => false) === null);
   check('and the pass still has it', w.kitchen.shelf.length === 1);
   check('somebody waiting for it takes it',
-    takeWanted(w.kitchen, (id) => id === 'tteokbokki') === 'tteokbokki');
+    takeWanted(w.kitchen, (id) => id === 'tteokbokki').dish === 'tteokbokki');
   check('and the pass is clear', w.kitchen.shelf.length === 0);
 
   // A plate whose party walked out goes back on the pass rather than nowhere.
@@ -1630,6 +1632,71 @@ function fullService(w, p) {
   let o = 0;
   for (let i = 0; i < 400; i++) o = wayOut(view, STEP);
   check('standing in the doorway takes you back out', o === 1);
+}
+
+// --- What each of them does about being stood over -----------------------
+// One thing to do in the kitchen, five answers to it. The decision is which
+// of them to walk to, so the five had better not come out the same.
+{
+  const size = SHOP_SIZES.large;
+  const crew = ['chef', 'prep', 'dish', 'cook', 'fry'];
+  const at = (id, heat) => pushLift(size, crew, id, heat);
+
+  check('the head cook goes faster the moment you are there', at('chef', 0) > 1.05);
+  check('and what comes out while you are is hurried', rushOf('chef') === 1);
+  check('which is the only one of them that happens to',
+    ['prep', 'dish', 'cook', 'fry'].every((id) => rushOf(id) === 0));
+
+  check('the prep hand does nothing at all at first', at('prep', 0) === 1);
+  check('and is still coming round halfway', warmth('prep', 4.5) > 0.4
+    && warmth('prep', 4.5) < 0.6);
+  check('and in the end beats the head cook', at('prep', 60) > at('chef', 60),
+    `${at('prep', 60)} vs ${at('chef', 60)}`);
+  check('the head cook does not need warming up', at('chef', 0) === at('chef', 60));
+
+  check('the kitchen hand goes faster', at('dish', 60) > 1);
+  check('and starts breaking things', breakRate('dish', 60) > 0);
+  check('which is the only one of them that does',
+    ['chef', 'prep', 'cook', 'fry'].every((id) => breakRate(id) === 0));
+  check('a broken bowl costs real money', BREAKAGE > 0);
+
+  check('the second cook does not care either way', at('cook', 60) === 1);
+  check('and the fry cook goes to pieces', at('fry', 60) < 0.9, String(at('fry', 60)));
+  check('though never to a standstill', at('fry', 60) >= 0.5);
+
+  // Walking off and coming back is not the same as having stayed.
+  check('wandering away loses the prep hand', at('prep', 0) < at('prep', 9));
+}
+
+// --- A hurried plate -----------------------------------------------------
+{
+  const w = makeWorld();
+  const d = w.d;
+  w.kitchen.rush = 1;
+  w.kitchen.orders.push('tteokbokki');
+  for (let i = 0; i < 60 * 20 && !w.kitchen.shelf.length; i++) updateKitchen(w.kitchen, STEP, d);
+  check('a plate cooked under a push comes out marked',
+    w.kitchen.shelf[0] && w.kitchen.shelf[0].rushed === true);
+
+  const plate = takeWanted(w.kitchen, () => true);
+  check('and carries the mark off the shelf', plate.rushed === true);
+
+  // Two identical parties, one handed the hurried plate.
+  const mk = () => {
+    const p = { state: 'waiting', servedCount: 0, ordered: ['tteokbokki'],
+      patience: CUSTOMER_TYPES.exam_student.patience * 0.5,
+      type: CUSTOMER_TYPES.exam_student };
+    return p;
+  };
+  const calm = mk();
+  const cross = mk();
+  tryServe(calm, 'tteokbokki', false, false);
+  tryServe(cross, 'tteokbokki', false, true);
+  check('the table that got it is less happy about the place',
+    satisfactionOf(cross) < satisfactionOf(calm),
+    `${satisfactionOf(cross)} vs ${satisfactionOf(calm)}`);
+  check('and the one that did not is untouched', cross.servedRushed === true
+    && calm.servedRushed === undefined);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

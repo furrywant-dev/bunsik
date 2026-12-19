@@ -59,6 +59,10 @@ export function createKitchen() {
     chef: { mood: 'calm', hold: 0, wait: CHEF_IDLE },
     // 1, or more while the owner is in the kitchen leaning on somebody.
     push: 1,
+    // How much of what is coming out right now is being hurried, 0 to 1.
+    // Set by whoever is being stood over; the head cook is the only one who
+    // works this way.
+    rush: 0,
   };
 }
 
@@ -163,7 +167,10 @@ export function updateKitchen(kitchen, dt, d = FULL_SHOP) {
     if (kitchen.hobs[i].left > 0) continue;
     if (kitchen.shelf.length >= d.outputCap) continue;
     const dish = kitchen.hobs[i].dish;
-    kitchen.shelf.push({ dish });
+    // A plate that came off the heat while somebody was being hurried over
+    // it carries that to the table. It looks the same on the shelf bar one
+    // mark, and the person who eats it can tell.
+    kitchen.shelf.push({ dish, rushed: Math.random() < (kitchen.rush || 0) });
     kitchen.hobs.splice(i, 1);
     // The newest plate is the one the hand is still setting down. Only one at
     // a time: two arms through one hatch is not a thing a kitchen does.
@@ -194,13 +201,12 @@ export function onShelf(kitchen, dishId) {
   return kitchen.shelf.some((p) => p.dish === dishId);
 }
 
-// Take a named plate off the shelf. Returns the dish id, or null if somebody
-// got there first.
+// Take a named plate off the shelf. Returns the plate — `{ dish, rushed }` —
+// or null if somebody got there first.
 export function takeFromShelf(kitchen, dishId) {
   const at = kitchen.shelf.findIndex((p) => p.dish === dishId);
   if (at < 0) return null;
-  kitchen.shelf.splice(at, 1);
-  return dishId;
+  return kitchen.shelf.splice(at, 1)[0];
 }
 
 // Take whichever plate somebody in the room is actually waiting for. Reaching
@@ -208,7 +214,7 @@ export function takeFromShelf(kitchen, dishId) {
 // kitchen wasted a cook's walk; `wanted` says which dishes are worth taking.
 export function takeWanted(kitchen, wanted) {
   for (let i = 0; i < kitchen.shelf.length; i++) {
-    if (wanted(kitchen.shelf[i].dish)) return kitchen.shelf.splice(i, 1)[0].dish;
+    if (wanted(kitchen.shelf[i].dish)) return kitchen.shelf.splice(i, 1)[0];
   }
   return null;
 }
@@ -216,9 +222,9 @@ export function takeWanted(kitchen, wanted) {
 // Putting a plate back, for a carrier whose party walked out from under them.
 // It goes back on the shelf if the shelf will take it, and otherwise it is
 // simply lost, the same as it would be in a real kitchen.
-export function putBack(kitchen, dishId, d = FULL_SHOP) {
+export function putBack(kitchen, dishId, d = FULL_SHOP, rushed = false) {
   if (kitchen.shelf.length >= d.outputCap) return false;
-  kitchen.shelf.push({ dish: dishId });
+  kitchen.shelf.push({ dish: dishId, rushed });
   return true;
 }
 
@@ -231,4 +237,6 @@ export function clearKitchen(kitchen) {
   kitchen.chef.mood = 'calm';
   kitchen.chef.hold = 0;
   kitchen.chef.wait = CHEF_IDLE;
+  kitchen.push = 1;
+  kitchen.rush = 0;
 }

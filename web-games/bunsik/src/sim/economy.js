@@ -20,6 +20,9 @@ function ops(d) {
   };
 }
 
+// What a hurried plate does to how the table feels about the place.
+export const RUSHED = 0.72;
+
 export function createWallet() {
   return { money: 0, served: 0, walkouts: 0, covered: 0, unpaid: 0, wages: 0 };
 }
@@ -34,6 +37,9 @@ export function satisfactionOf(party, d = FULL_SHOP) {
   if (party.servedByRobot) {
     sat *= party.type.prefersPeople ? 0.86 : 1.05;
   }
+  // Something that came off the heat with the owner stood over the cook
+  // telling him to hurry.
+  if (party.servedRushed) sat *= RUSHED;
   return Math.max(0, Math.min(1, sat));
 }
 

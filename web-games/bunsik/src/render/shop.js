@@ -226,6 +226,14 @@ export function drawPass(ctx, kitchen, d = FULL_SHOP) {
     if (held && held.holding && held.slot === i) return;
     const at = shelfSpot(i, cap);
     drawDish(ctx, at.x, at.y - 4, MENU[plate.dish], 0.95);
+    // A plate that came off the heat with somebody being hurried over it.
+    // Marked, because being handed one and finding out at the table that the
+    // table minded would be a rule the shop never told you.
+    if (plate.rushed) {
+      text(ctx, say('kitchen.rushed'), at.x, at.y + 16, {
+        size: 10, color: '#ff8f6b', stroke: 'rgba(0,0,0,.6)', align: 'center', weight: 800,
+      });
+    }
   });
   drawHand(ctx, kitchen, cap, o);
 }

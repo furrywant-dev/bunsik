@@ -156,7 +156,7 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
       // to first, took a cooked dish with it, and the kitchen had already been
       // paid for it in the one thing the shop cannot make more of, which is
       // the time it spent on the heat.
-      if (h.carry && h.carry.kind === 'dish') putBack(kitchen, h.carry.dishId, d);
+      if (h.carry && h.carry.kind === 'dish') putBack(kitchen, h.carry.dishId, d, h.carry.rushed);
       h.task = null;
       h.carry = null;
     }
@@ -188,14 +188,17 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
       h.cooldown = 0.3 * waitOf(h);
     } else if (task.type === 'deliver') {
       if (!h.carry) {
-        if (takeFromShelf(kitchen, task.dish)) {
-          h.carry = { kind: 'dish', dishId: task.dish, dish: MENU[task.dish] };
+        const plate = takeFromShelf(kitchen, task.dish);
+        if (plate) {
+          h.carry = {
+            kind: 'dish', dishId: task.dish, dish: MENU[task.dish], rushed: !!plate.rushed,
+          };
         } else {
           h.task = null;              // somebody else got there first
         }
         h.cooldown = 0.25 * waitOf(h);
       } else {
-        tryServe(task.party, h.carry.dishId, h.kind === 'robot');
+        tryServe(task.party, h.carry.dishId, h.kind === 'robot', h.carry.rushed);
         h.carry = null;
         h.task = null;
         h.cooldown = 0.3 * waitOf(h);

@@ -301,13 +301,16 @@ export function nextWantedDish(p) {
   return p.ordered[p.servedCount] || null;
 }
 
-export function tryServe(p, dishId, byRobot = false) {
+export function tryServe(p, dishId, byRobot = false, rushed = false) {
   if (p.state !== 'waiting') return false;
   if (p.ordered[p.servedCount] !== dishId) return false;
   p.servedCount += 1;
   p.flash = 0.8;
   p.pop = 1;
   if (byRobot) p.servedByRobot = true;
+  // One hurried plate is enough to colour the whole table's opinion of the
+  // place, which is roughly how it works.
+  if (rushed) p.servedRushed = true;
   if (p.servedCount >= p.ordered.length) {
     p.state = 'eating';
     p.timer = p.type.eatTime || 3;

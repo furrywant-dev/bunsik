@@ -66,7 +66,9 @@ import {
   canGoThrough, WAY_IN,
 } from './sim/kitchenroom.js';
 import { drawKitchenRoom, drawWayIn } from './render/kitchenroom.js';
-import { pushLift } from './data/kitchen-crew.js';
+import {
+  pushLift, rushOf, breakRate, BREAKAGE,
+} from './data/kitchen-crew.js';
 import { setLang, detectLang, getLang } from './i18n.js';
 import { say, nameOf, LANGS, LANG_LABELS } from './i18n.js';
 
@@ -166,6 +168,11 @@ const game = {
   // nothing to carry, which is how you get back there.
   kitchenView: null,
   pushing: null,
+  // How long he has been stood over that one person, which is what decides
+  // how far into their nature you have got.
+  pushHeat: 0,
+  breakT: 0,
+  breakFlash: 0,
   throughT: 0,
   hallState: { waiting: 0, walkouts: 0 },
   elapsed: 0,
@@ -380,7 +387,9 @@ function updatePlayer(dt) {
     // full it is a wasted minute.
     const got = takeWanted(game.kitchen, (id) => anyoneWants(game.parties, id));
     if (got) {
-      pl.carry = { kind: 'dish', dishId: got, dish: MENU[got] };
+      pl.carry = {
+        kind: 'dish', dishId: got.dish, dish: MENU[got.dish], rushed: !!got.rushed,
+      };
       cue('pickup');
       pl.pop = 0.5;
       game.actionCooldown = 0.28;
@@ -389,7 +398,7 @@ function updatePlayer(dt) {
   }
 
   const target = nearestParty(pl.x, pl.y, 72);
-  if (target && tryServe(target, pl.carry.dishId)) {
+  if (target && tryServe(target, pl.carry.dishId, false, pl.carry.rushed)) {
     cue('serve');
     pl.carry = null;
     pl.pop = 1;
@@ -398,7 +407,7 @@ function updatePlayer(dt) {
   }
   // Nobody in the shop is waiting for it: the pass will take it back.
   if (!anyoneWants(game.parties, pl.carry.dishId) && atPass(pl.x, pl.y)
-      && putBack(game.kitchen, pl.carry.dishId, game.derived)) {
+      && putBack(game.kitchen, pl.carry.dishId, game.derived, pl.carry.rushed)) {
     cue('place');
     pl.carry = null;
     pl.dropAt = { x: pl.x, y: pl.y };
@@ -677,8 +686,28 @@ function update(dt) {
   if (game.kitchenView) {
     if (tap) game.kitchenView.goal = kitchenGoal(tap.x, tap.y);
     updateKitchenView(game.kitchenView, dt);
-    game.pushing = roleAt(game.kitchenView, game.derived.kitchenCrew);
-    game.kitchen.push = pushLift(game.derived.size, game.derived.kitchenCrew, game.pushing);
+    const over = roleAt(game.kitchenView, game.derived.kitchenCrew);
+    // How long he has been stood over this one. Moving on resets it, which is
+    // what makes the prep hand a decision rather than a free bonus: she only
+    // gets going once you have stayed put, and the moment you wander off to
+    // lean on somebody else you start again.
+    game.pushHeat = over && over === game.pushing ? game.pushHeat + dt : 0;
+    game.pushing = over;
+    const { size, kitchenCrew } = game.derived;
+    game.kitchen.push = pushLift(size, kitchenCrew, over, game.pushHeat);
+    game.kitchen.rush = rushOf(over, game.pushHeat);
+    // The kitchen hand drops things when he is watched, and a dropped bowl is
+    // money off the day. It lands as it happens rather than at settlement, so
+    // it is obvious what caused it.
+    game.breakT = (game.breakT || 0) + breakRate(over, game.pushHeat) * dt;
+    while (game.breakT >= 1) {
+      game.breakT -= 1;
+      game.wallet.money -= BREAKAGE;
+      game.wallet.breakages = (game.wallet.breakages || 0) + 1;
+      game.breakFlash = 1;
+      cue('bad');
+    }
+    game.breakFlash = Math.max(0, (game.breakFlash || 0) - dt * 1.4);
     // Standing in the doorway long enough puts him back on the floor, at the
     // hatch, which is where he went in.
     if (wayOut(game.kitchenView, dt) >= 1) leaveKitchen();
@@ -769,7 +798,9 @@ function enterKitchen() {
 function leaveKitchen() {
   game.kitchenView = null;
   game.pushing = null;
+  game.pushHeat = 0;
   game.kitchen.push = 1;
+  game.kitchen.rush = 0;
   game.throughT = 0;
   cue('button');
 }

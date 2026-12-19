@@ -26,6 +26,10 @@ export const KITCHEN_ROLES = {
     // The shop is his kitchen. There is no version of this game where you
     // turn up on the first morning and sack him.
     permanent: true,
+    // He has run kitchens longer than you have owned one, and he will go
+    // faster if you ask. What comes out while you are asking is not his best
+    // work, and he knows it, and that is the trade.
+    temper: { lift: 1, warm: 0, rush: 1 },
   },
   prep: {
     id: 'prep',
@@ -34,6 +38,10 @@ export const KITCHEN_ROLES = {
     hint: 'Does the chopping, so the head cook does not.',
     hintKo: '재료를 다듬는다. 주방장이 칼을 놓는다.',
     pace: 0.14,
+    // Nobody has stood next to her and watched her work in years. Stay a
+    // while and she speeds up more than anyone, but she does not warm up to
+    // somebody who puts his head round the door and leaves.
+    temper: { lift: 3.0, warm: 9 },
     hireCost: 9000,
     dailyWage: 6000,
   },
@@ -44,6 +52,9 @@ export const KITCHEN_ROLES = {
     hint: 'Washing up and fetching. Cheapest pair of hands back there.',
     hintKo: '설거지와 잔심부름. 주방에서 제일 싼 일손이다.',
     pace: 0.14,
+    // Young, quick, and all over the place when somebody is watching. Things
+    // get dropped.
+    temper: { lift: 1.8, warm: 1.5, breaks: 0.05 },
     hireCost: 7000,
     dailyWage: 5000,
   },
@@ -54,6 +65,8 @@ export const KITCHEN_ROLES = {
     hint: 'A second line. Expensive, and steady whatever you say to him.',
     hintKo: '조리 둘째 라인. 비싸지만 뭐라 하든 흔들리지 않는다.',
     pace: 0.14,
+    // Does the job at the speed the job takes. You can stand there all day.
+    temper: { lift: 0, warm: 0 },
     hireCost: 20000,
     dailyWage: 9000,
   },
@@ -64,6 +77,9 @@ export const KITCHEN_ROLES = {
     hint: 'Takes the fryer off everyone else.',
     hintKo: '튀김을 전담한다.',
     pace: 0.14,
+    // First kitchen. Somebody standing over the fryer is the last thing he
+    // needs, and his hands say so.
+    temper: { lift: -2.0, warm: 0 },
     hireCost: 8000,
     dailyWage: 5000,
   },
@@ -111,11 +127,53 @@ export function kitchenWages(hired = []) {
 // ever go, and he is also the one who minds.
 export const PUSH = 0.5;
 
-export function pushLift(size, crew, who) {
-  if (!who || !crew.includes(who)) return 1;
+// What a broken bowl costs, which is the only way the kitchen hand's nerves
+// reach the books.
+export const BREAKAGE = 1500;
+
+const DEFAULT_TEMPER = { lift: 1, warm: 0, rush: 0, breaks: 0 };
+
+export function temperOf(who) {
+  return (KITCHEN_ROLES[who] && KITCHEN_ROLES[who].temper) || DEFAULT_TEMPER;
+}
+
+// How far along somebody is in reacting to being stood over, 0 to 1. The ones
+// with `warm` at 0 are there the moment you arrive; the prep hand takes the
+// better part of ten seconds, which is the whole of her character.
+export function warmth(who, heat = Infinity) {
+  const t = temperOf(who);
+  if (!t.warm) return 1;
+  return Math.max(0, Math.min(1, heat / t.warm));
+}
+
+// The share of the kitchen's work that one person is doing.
+function shareOf(size, crew, who) {
   const pace = paceOf(size, crew);
-  if (!pace) return 1;
+  if (!pace) return 0;
   const at = crew.indexOf(who);
   const own = KITCHEN_ROLES[who].pace * (at < size.kitchenRoom ? 1 : 0.5);
-  return 1 + PUSH * (own / pace);
+  return own / pace;
+}
+
+// `heat` is how long he has been stood there. Leave it out for the full
+// reaction, which is what an offer screen or a test wants to compare.
+export function pushLift(size, crew, who, heat = Infinity) {
+  if (!who || !crew.includes(who)) return 1;
+  const t = temperOf(who);
+  const lift = 1 + PUSH * shareOf(size, crew, who) * t.lift * warmth(who, heat);
+  // However badly it goes, a kitchen with somebody shouting in it is still a
+  // kitchen that is cooking.
+  return Math.max(0.5, lift);
+}
+
+// How much of what comes out while he is stood there is rushed, 0 to 1.
+export function rushOf(who, heat = Infinity) {
+  if (!who) return 0;
+  return (temperOf(who).rush || 0) * warmth(who, heat);
+}
+
+// Breakages a second while he is stood there.
+export function breakRate(who, heat = Infinity) {
+  if (!who) return 0;
+  return (temperOf(who).breaks || 0) * warmth(who, heat);
 }
