@@ -290,6 +290,11 @@ function fillKitchen(size) {
 const FLOW = Number(process.env.FLOW || 1);
 const MAGIC = !!process.env.MAGIC;
 if (process.env.FAST) (await import('../src/data/operations.js')).STAFF.speed = 1200;
+// KITCHEN=1.4 is every cook turning out four tenths more than they do today.
+if (process.env.KITCHEN) {
+  const mult = Number(process.env.KITCHEN);
+  for (const role of Object.values(KITCHEN_ROLES)) role.pace *= mult;
+}
 
 function runProbe(g) {
   let starved = 0;
@@ -328,6 +333,7 @@ const CASES = [
 const RUNS = Number(process.env.RUNS || 10);
 const size = process.env.SIZE || 'mid';
 const knobs = [FLOW !== 1 ? `유입 x${FLOW}` : null, MAGIC ? '주방 무제한' : null,
+  process.env.KITCHEN ? `주방 x${process.env.KITCHEN}` : null,
   process.env.FAST ? '알바 순간이동' : null].filter(Boolean);
 console.log(`${SHOP_SIZES[size].pyeong}평${knobs.length ? `  (${knobs.join(' · ')})` : ''}`
   + `  —  하루 평균. 대기 시간은 그날 손님 전원을 더한 초`);
