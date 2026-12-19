@@ -54,7 +54,7 @@ import { KIOSK, PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
 import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations.js';
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
 import { useLook, PASS, atPass, seatKind, TABLES, TAKEAWAY, KIOSK_STAND,
-  currentFurniture } from '../src/sim/layout.js';
+  currentFurniture, shelfSpot } from '../src/sim/layout.js';
 import { coaching, nextStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
@@ -1697,6 +1697,45 @@ function fullService(w, p) {
     `${satisfactionOf(cross)} vs ${satisfactionOf(calm)}`);
   check('and the one that did not is untouched', cross.servedRushed === true
     && calm.servedRushed === undefined);
+}
+
+// --- The hatch is a hatch ------------------------------------------------
+// It used to be sized to whatever wall was going spare, which made the ten
+// pyeong shop — the one with the most bare wall — a picture window.
+{
+  const sizes = ['small', 'mid', 'large'];
+  const got = {};
+  for (const look of ['wood', 'steel']) {
+    for (const id of sizes) {
+      useLook(look, id);
+      got[`${look}.${id}`] = { w: PASS.w, h: PASS.h, y: PASS.y, shelfY: PASS.shelfY };
+      const room = shopRoom(look, id);
+
+      check(`the ${look} ${id} hatch is no wider than a hatch`, PASS.w <= 285,
+        String(PASS.w));
+      check('and not a letterbox either', PASS.w >= 230, String(PASS.w));
+      check('it stands on its own shelf', PASS.y + PASS.h === PASS.shelfY,
+        `${PASS.y}+${PASS.h} vs ${PASS.shelfY}`);
+      check('and clear of the menu board', PASS.y > room.boardBottom,
+        `${PASS.y} vs ${room.boardBottom}`);
+      check('somebody at the hatch is in reach of it',
+        atPass(PASS.stand.x, PASS.stand.y));
+
+      // Six plates is what the pass holds fully upgraded.
+      const ends = [shelfSpot(0, 6).x, shelfSpot(5, 6).x];
+      const gap = (ends[1] - ends[0]) / 5;
+      check('six plates stand side by side rather than on each other', gap >= 45,
+        String(Math.round(gap)));
+      check('and none of them off the end of the ledge',
+        ends[0] >= PASS.x - PASS.w / 2 && ends[1] <= PASS.x + PASS.w / 2);
+      check('one plate stands in the middle', shelfSpot(0, 1).x === PASS.x);
+    }
+  }
+  check('the ten and twenty pyeong shops get the same hatch',
+    got['wood.small'].w === got['wood.mid'].w);
+  check('and the thirty pyeong one only shrinks it because the wall is short',
+    got['wood.large'].w <= got['wood.mid'].w);
+  useLook('wood', 'mid');
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

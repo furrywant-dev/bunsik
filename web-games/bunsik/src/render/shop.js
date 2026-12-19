@@ -187,6 +187,11 @@ function drawHand(ctx, kitchen, cap, o) {
     const art = PASS_HAND[p < 0.58 ? 0 : 1];
     const plateY = rest - 34 * (1 - ease);
     reach(ctx, art, s, spot.x - art.plate[0] * s, plateY - art.plate[1] * s, o);
+    // The food on it. The arm was drawn carrying a bare plate, and the arm's
+    // scale was set so that plate comes out the size of a plate on the shelf,
+    // which means the dish sits straight on top of it. Without this the
+    // kitchen hands out an empty plate and the food appears once it lets go.
+    drawDish(ctx, spot.x, plateY, MENU[h.dish], 0.95);
     return;
   }
   // Let go. The empty hand lifts away and fades as it goes.
@@ -244,7 +249,7 @@ export function drawPassFront(ctx, kitchen, d = FULL_SHOP, focus = null, t = 0) 
   // pyeong room the top of the hatch is up among the painted dish names, and a
   // word dropped there lands on top of one of them.
   if (kitchen.shelf.length >= d.outputCap) {
-    text(ctx, say('shop.full'), PASS.x, PASS.shelfY + 20, {
+    text(ctx, say('shop.full'), PASS.x, PASS.shelfY + 32, {
       size: 14, color: '#ffd166', stroke: '#2b2b33', align: 'center',
     });
   }
@@ -252,7 +257,7 @@ export function drawPassFront(ctx, kitchen, d = FULL_SHOP, focus = null, t = 0) 
   // A dish the shop only bought last night, pointed at until it is used.
   if (focus && focus.dish && kitchen.shelf.some((pl) => pl.dish === focus.dish)) {
     spotlight(ctx, PASS.x, PASS.shelfY + 6, PASS.w * 0.8, PASS.h * 0.5, t);
-    text(ctx, say('shop.newDish'), PASS.x, PASS.shelfY + 36, {
+    text(ctx, say('shop.newDish'), PASS.x, PASS.shelfY + 50, {
       size: 12, color: '#8c5a12', stroke: '#fff6e2', align: 'center', weight: 800,
     });
   }

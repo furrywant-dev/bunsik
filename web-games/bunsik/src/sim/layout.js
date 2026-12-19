@@ -86,6 +86,20 @@ const PASS_GAP = 10;
 const PASS_DROP = 0.82;
 // The drawing's own shape, from the sheet: 845 across by 414 down.
 const PASS_RATIO = 414 / 845;
+// How wide a serving hatch is.
+//
+// It used to be whatever the wall would take, which meant a ten pyeong shop —
+// the one with the most bare wall between its menu board and its counter —
+// had a hatch half the width of the room: a picture window onto a kitchen,
+// with the head cook the size of a customer and three plates strung out along
+// a ledge too long for them. A hatch is a hatch. It is the same hole in a
+// ten pyeong shop and a thirty pyeong one, and what the room decides is how
+// much wall there is around it, not how big it is.
+//
+// Measured off the twenty pyeong room, which was already about right: wide
+// enough to read a plate on, small enough that what you see through it is a
+// glimpse of a kitchen rather than the kitchen.
+const PASS_WIDTH = 285;
 
 // Where the hatch is, and where a plate stands on it. Rebuilt by useLook
 // rather than replaced, so anything holding a reference keeps working.
@@ -97,10 +111,18 @@ export const PASS = {
 
 // How many plates fit side by side on the shelf, and where each one stands.
 // The shop's pass upgrade says how many it may hold; this says where they go.
+// A plate is about forty-five across, so this is a plate and a finger's worth
+// of air. Spacing the slots rather than dividing the ledge between them means
+// a pass upgraded to hold six does not hold six plates on top of each other.
+const PLATE_PITCH = 58;
+
 export function shelfSpot(i, of) {
-  const span = PASS.w * 0.62;
-  const step = of > 1 ? span / (of - 1) : 0;
-  return { x: PASS.x + (of > 1 ? -span / 2 + i * step : 0), y: PASS.shelfY };
+  if (of <= 1) return { x: PASS.x, y: PASS.shelfY };
+  // Never wider than the hatch itself: a plate standing out past the frame is
+  // a plate standing on the wall.
+  const span = Math.min(PASS.w * 0.92, PLATE_PITCH * (of - 1));
+  const step = span / (of - 1);
+  return { x: PASS.x - span / 2 + i * step, y: PASS.shelfY };
 }
 
 // How close somebody has to stand to take a plate off the shelf.
@@ -112,12 +134,15 @@ export function atPass(x, y) {
 }
 
 function layOutPass(room) {
-  const top = room.boardBottom + PASS_GAP;
+  // The shelf is the fixed point: it sits on the front of the counter, where
+  // a hand reaching out of a kitchen would put a plate down, and the hatch is
+  // hung above it. A narrow room simply gets more wall over the top.
   const bottom = Math.round(room.counterTop + (room.workLine - room.counterTop) * PASS_DROP);
-  PASS.h = bottom - top;
-  PASS.w = Math.round(PASS.h / PASS_RATIO);
+  const headroom = bottom - (room.boardBottom + PASS_GAP);
+  PASS.w = Math.round(Math.min(PASS_WIDTH, headroom / PASS_RATIO));
+  PASS.h = Math.round(PASS.w * PASS_RATIO);
   PASS.x = Math.round((room.counterFrom + room.counterTo) / 2);
-  PASS.y = top;
+  PASS.y = bottom - PASS.h;
   PASS.shelfY = bottom;
   PASS.stand.x = PASS.x;
   PASS.stand.y = room.workLine;
