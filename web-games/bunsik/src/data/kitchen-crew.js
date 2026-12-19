@@ -15,6 +15,19 @@
 // about a third of what he is, which is what it looks like when one person is
 // doing three jobs and you take one of them away.
 
+// What these paces are worth, and why they were doubled.
+//
+// Measured with test/bottleneck.mjs: with the kitchen at its old pace the
+// twenty pyeong shop served 25 parties a day, and three quarters of all the
+// time anybody spent waiting was spent waiting on the kitchen. A part-timer
+// made no difference to that, and could not: a part-timer who walked at eight
+// times his speed still moved the day by a fifth of a party, because the
+// plates he would have carried had not been cooked. The kitchen was the shop.
+//
+// So every pace here is well over half as much again as it was, and the hands
+// are up more than the head cook is — he was two thirds of a full kitchen and
+// is now a bit under half, which is what makes hiring into the kitchen worth
+// the wage.
 export const KITCHEN_ROLES = {
   chef: {
     id: 'chef',
@@ -22,7 +35,7 @@ export const KITCHEN_ROLES = {
     labelKo: '주방장',
     hint: 'Runs the kitchen. Comes with the shop.',
     hintKo: '주방을 맡는다. 가게에 딸려 온다.',
-    pace: 0.40,
+    pace: 0.66,
     // The shop is his kitchen. There is no version of this game where you
     // turn up on the first morning and sack him.
     permanent: true,
@@ -37,7 +50,7 @@ export const KITCHEN_ROLES = {
     labelKo: '찬모',
     hint: 'Does the chopping, so the head cook does not.',
     hintKo: '재료를 다듬는다. 주방장이 칼을 놓는다.',
-    pace: 0.14,
+    pace: 0.26,
     // Nobody has stood next to her and watched her work in years. Stay a
     // while and she speeds up more than anyone, but she does not warm up to
     // somebody who puts his head round the door and leaves.
@@ -51,7 +64,7 @@ export const KITCHEN_ROLES = {
     labelKo: '주방 알바',
     hint: 'Washing up and fetching. Cheapest pair of hands back there.',
     hintKo: '설거지와 잔심부름. 주방에서 제일 싼 일손이다.',
-    pace: 0.14,
+    pace: 0.26,
     // Young, quick, and all over the place when somebody is watching. Things
     // get dropped.
     temper: { lift: 1.8, warm: 1.5, breaks: 0.05 },
@@ -64,7 +77,7 @@ export const KITCHEN_ROLES = {
     labelKo: '정직원 요리사',
     hint: 'A second line. Expensive, and steady whatever you say to him.',
     hintKo: '조리 둘째 라인. 비싸지만 뭐라 하든 흔들리지 않는다.',
-    pace: 0.14,
+    pace: 0.26,
     // Does the job at the speed the job takes. You can stand there all day.
     temper: { lift: 0, warm: 0 },
     hireCost: 20000,
@@ -76,7 +89,7 @@ export const KITCHEN_ROLES = {
     labelKo: '튀김 막내',
     hint: 'Takes the fryer off everyone else.',
     hintKo: '튀김을 전담한다.',
-    pace: 0.14,
+    pace: 0.26,
     // First kitchen. Somebody standing over the fryer is the last thing he
     // needs, and his hands say so.
     temper: { lift: -2.0, warm: 0 },

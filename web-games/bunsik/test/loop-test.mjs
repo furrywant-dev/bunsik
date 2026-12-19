@@ -281,7 +281,7 @@ function fullService(w, p) {
   const first = spawnIntervalFor(day);
   day.number = 40;
   check('later days are busier', spawnIntervalFor(day) < first);
-  check('spawn interval has a floor', spawnIntervalFor(day) >= 2.4);
+  check('spawn interval has a floor', spawnIntervalFor(day) >= 1.33);
 }
 
 // --- 11. settlement hit tests ----------------------------------------------
@@ -1477,8 +1477,13 @@ function fullService(w, p) {
   check('a large shop sees more', large < mid, `${large} vs ${mid}`);
   check('the rent of the big room buys custom, not only seats',
     large / mid < 0.95);
-  check('and the room never changes the pace by more than a fifth',
-    small / mid <= 1.18 + 1e-9 && large / mid >= 0.92 - 1e-9);
+  // Half the seats really does mean a good deal less custom. It used to be
+  // clamped to a fifth either way, which sent the ten pyeong shop a crowd it
+  // had nowhere to seat and turned a fifth of a day away at the door.
+  check('and half the seats sees about two thirds of the people',
+    small / mid >= 1.35 && small / mid <= 1.5, String(small / mid));
+  check('while the room still cannot change the pace without limit',
+    small / mid <= 1.45 + 1e-9 && large / mid >= 0.86 - 1e-9);
 }
 
 // --- who is in the kitchen -------------------------------------------------

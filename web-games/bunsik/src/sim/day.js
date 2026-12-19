@@ -40,16 +40,25 @@ export function noteArrival(day, typeId) {
 // day and nothing like the rent. Measured over two days the small shop cleared
 // more than twice what the large one did, so the opening choice had one right
 // answer. A bigger place draws a bigger crowd; that is what the rent buys.
+// Getting on for twice as many people come through the door as used to.
+//
+// The old pace was set when the owner stood at a griddle and cooked, and one
+// pair of hands could not take a crowd. The kitchen does the cooking now, and
+// measured with test/bottleneck.mjs the owner alone was clearing every single
+// party that walked in and still had time to spare — which is why a part-timer
+// earned nothing: the floor was never the thing that was short. Now the door
+// brings more people than one person can get to.
 export function spawnIntervalFor(day, d = null) {
-  const base = Math.max(2.4, 4.4 - (day.number - 1) * 0.28);
+  const base = Math.max(1.33, 2.42 - (day.number - 1) * 0.15);
   if (!d) return base;
   const seats = (d.tableCount || 0) * 3 + (d.barCount || 0);
-  // 12 seats is the mid shop, which is the pace the game was tuned at. The
-  // spread is deliberately narrow: measured at a full quarter faster, the
-  // large shop went backwards — one person cannot serve a crowd, and the extra
-  // arrivals only filled the seats with people who left angry and soured the
-  // room on the way out. Footfall is worth having; it is not worth drowning in.
-  return base * Math.max(0.92, Math.min(1.18, Math.sqrt(12 / Math.max(1, seats))));
+  // 12 seats is the mid shop, which is the pace the game is tuned at. The
+  // spread used to be clamped almost shut, which meant the ten pyeong shop —
+  // half the seats — got nearly the mid shop's crowd and turned a fifth of a
+  // day away at the door for want of anywhere to put them. It now follows the
+  // seats properly: a bigger place draws a bigger crowd, and that is what the
+  // rent buys.
+  return base * Math.max(0.86, Math.min(1.45, Math.sqrt(12 / Math.max(1, seats))));
 }
 
 export function updateDay(day, dt, world) {
