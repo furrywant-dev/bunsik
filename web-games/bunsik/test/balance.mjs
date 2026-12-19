@@ -20,7 +20,7 @@ import { createProgress, derive, buy } from '../src/sim/progress.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
-import { KITCHEN_ROLES, KITCHEN_ROLE_IDS } from '../src/data/kitchen-crew.js';
+import { KITCHEN_ROLES, KITCHEN_ROLE_IDS, pushLift } from '../src/data/kitchen-crew.js';
 import { inHandOf } from '../src/render/start.js';
 import { shopRoom } from '../src/data/looks.js';
 
@@ -61,6 +61,11 @@ function build(size, ops, seed) {
     rand: rng(seed),
     walked: 0,
   };
+  // Standing over the head cook all service, with the floor left to whoever
+  // was hired for it. The extreme of the choice, which is what makes it
+  // readable: the push is on the whole time and the owner's hands are off.
+  g.inKitchen = !!ops.inKitchen;
+  g.kitchen.push = g.inKitchen ? pushLift(SHOP_SIZES[size], d.kitchenCrew, 'chef') : 1;
   g.world = { parties: g.parties, wallet, occupancy: g.occupancy, derived: d, cues: [] };
   g.room = shopRoom('wood', size);
   snapshotWallet(g.day, wallet);
@@ -99,8 +104,41 @@ function decide(g) {
   return passSpot();
 }
 
+// The same day with the owner behind the wall: no hands on the floor, and
+// the kitchen running at the pushed rate.
+function stepKitchen(g, dt) {
+  g.player.moving = false;
+  const held = [];
+  for (const h of g.helpers) if (h.carry) held.push(h.carry.dishId);
+  syncOrders(g.kitchen, g.parties, held, g.d);
+  updateKitchen(g.kitchen, dt, g.d);
+  if (g.day.phase === 'service') {
+    const every = spawnIntervalFor(g.day, g.d);
+    g.spawnTimer -= dt;
+    if (g.pending.length && g.spawnTimer < every - 1.1) {
+      const t = g.pending.shift();
+      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d);
+      if (r) noteArrival(g.day, r.party.type.id);
+    }
+    if (g.spawnTimer <= 0) {
+      g.spawnTimer = every;
+      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d);
+      if (r) {
+        noteArrival(g.day, r.party.type.id);
+        if (r.companion) g.pending.push(r.companion);
+      }
+    }
+  }
+  updateHelpers(g.helpers, dt, g.world, g.kitchen, g.d);
+  for (const p of g.parties) updateParty(p, dt, g.world);
+  for (let i = g.parties.length - 1; i >= 0; i--) if (g.parties[i].gone) g.parties.splice(i, 1);
+  updateDay(g.day, dt, g.world);
+  g.world.cues.length = 0;
+}
+
 function step(g, dt) {
   const pl = g.player;
+  if (g.inKitchen) { stepKitchen(g, dt); return; }
   pl.goal = decide(g);
   pl.moving = false;
   if (pl.goal) {
@@ -233,6 +271,11 @@ const OPS = [
   ['주방 한 명 더', { staff: 0, order: 'inperson', pay: 'inperson', kitchen: 'one' }],
   ['주방 가득', { staff: 0, order: 'inperson', pay: 'inperson', kitchen: 'fill' }],
   ['주방 가득 · 알바 1', { staff: 1, order: 'inperson', pay: 'inperson', kitchen: 'fill' }],
+  ['주방에 들어가 지시 · 알바 1', { staff: 1, order: 'inperson', pay: 'inperson', inKitchen: true }],
+  ['주방에 들어가 지시 · 알바 최대', { staff: 'max', order: 'inperson', pay: 'inperson', inKitchen: true }],
+  ['주방에 들어가 지시 · 알바 0', { staff: 0, order: 'inperson', pay: 'inperson', inKitchen: true }],
+  ['주방 가득 · 알바 최대 · 사장 주방', { staff: 'max', order: 'inperson', pay: 'inperson', kitchen: 'fill', inKitchen: true }],
+  ['주방 가득 · 알바 최대', { staff: 'max', order: 'inperson', pay: 'inperson', kitchen: 'fill' }],
 ];
 
 // Whoever the kitchen would still take, cheapest first.

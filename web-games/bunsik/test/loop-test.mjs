@@ -29,6 +29,10 @@ import {
   createProgress, derive, offers, buy, priceOf, canHireKitchen,
 } from '../src/sim/progress.js';
 import { KITCHEN_ROLES, pushLift } from '../src/data/kitchen-crew.js';
+import {
+  canGoThrough, wayIn, wayOut, createKitchenView, kitchenGoal, updateKitchenView,
+  crewSpot, roleAt, WAY_IN, FLOOR_FROM, LINE_Y, PUSH_REACH,
+} from '../src/sim/kitchenroom.js';
 import { SHOP_SIZE_IDS } from '../src/data/shops.js';
 import { OWNER_CHOICES } from '../src/data/sprites.js';
 import { setLang, getLang, say, nameOf, hintOf } from '../src/i18n.js';
@@ -1548,6 +1552,84 @@ function fullService(w, p) {
   for (let i = 0; i < 30; i++) { updateKitchen(k, STEP, d); updateKitchen(slow, STEP, d); }
   check('a kitchen somebody is pushing is ahead of one nobody is',
     k.hobs[0].left < slow.hobs[0].left, `${k.hobs[0].left} vs ${slow.hobs[0].left}`);
+}
+
+// --- Behind the hatch ----------------------------------------------------
+// Walking into the kitchen costs you the floor, so getting in and out has to
+// be something you do on purpose and never something you do by accident.
+{
+  useLook('wood', 'mid');
+  const far = { x: PASS.stand.x, y: PASS.stand.y + 400 };
+  const game = () => ({
+    day: { phase: 'service' },
+    player: { x: PASS.stand.x, y: PASS.stand.y, carry: null },
+    kitchen: { shelf: [] },
+    throughT: 0,
+  });
+
+  check('standing empty-handed at the hatch is the way in', canGoThrough(game()));
+
+  const away = game();
+  away.player.x = far.x; away.player.y = far.y;
+  check('standing anywhere else is not', canGoThrough(away) === false);
+
+  const holding = game();
+  holding.player.carry = { dish: 'tteokbokki' };
+  check('a plate in your hands means you are there to work the hatch',
+    canGoThrough(holding) === false);
+
+  const waiting = game();
+  waiting.kitchen.shelf.push({ dish: 'tteokbokki' });
+  check('and so does a plate waiting on the shelf', canGoThrough(waiting) === false);
+
+  const shut = game();
+  shut.day.phase = 'settle';
+  check('the kitchen is not somewhere to wander after closing',
+    canGoThrough(shut) === false);
+
+  // Holding the spot, not pressing anything.
+  const g = game();
+  let p = 0;
+  for (let i = 0; i < Math.round(WAY_IN / STEP) - 2; i++) p = wayIn(g, STEP);
+  check('a moment at the hatch is only part of the way through', p > 0 && p < 1);
+  g.player.y = far.y;
+  check('stepping away drops it', wayIn(g, STEP) === 0);
+  g.player.y = PASS.stand.y;
+  for (let i = 0; i < 400; i++) p = wayIn(g, STEP);
+  check('standing there long enough takes you through', p === 1);
+
+  // Inside, he walks a strip of floor and cannot climb into the pots.
+  const view = createKitchenView();
+  check('he comes in on the kitchen floor',
+    view.y >= FLOOR_FROM - 40 && view.y <= WORLD_H);
+  const high = kitchenGoal(640, 100);
+  check('a tap up by the hobs stops at the floor', high.y === FLOOR_FROM);
+  const wide = kitchenGoal(-500, 700);
+  check('and a tap off the side stops at the wall', wide.x === 60);
+
+  view.goal = kitchenGoal(200, LINE_Y);
+  for (let i = 0; i < 600; i++) updateKitchenView(view, STEP);
+  check('he gets where he was sent', Math.abs(view.x - 200) < 4, String(view.x));
+  check('and faces that way', view.facing === -1);
+  check('and stops when he is there', view.moving === false);
+
+  // Who he ends up standing over.
+  const crew = ['chef', 'prep', 'dish'];
+  const mid = crewSpot(1, crew.length);
+  view.x = mid.x;
+  check('standing in front of somebody is leaning on them',
+    roleAt(view, crew) === 'prep');
+  view.x = mid.x + PUSH_REACH + 20;
+  check('and standing between them is leaning on nobody',
+    roleAt(view, crew) === null);
+
+  // The way out is the same shape as the way in.
+  view.y = FLOOR_FROM;
+  check('the floor of the kitchen is not the door', wayOut(view, STEP) === 0);
+  view.y = WORLD_H - 20;
+  let o = 0;
+  for (let i = 0; i < 400; i++) o = wayOut(view, STEP);
+  check('standing in the doorway takes you back out', o === 1);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

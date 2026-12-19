@@ -61,6 +61,12 @@ import { shopSize, DEFAULT_SHOP_SIZE, SHOP_SIZES, SHOP_SIZE_IDS } from './data/s
 import { DEFAULT_LOOK, floorTop, SHOP_LOOKS, LOOK_IDS } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { drawRotate } from './render/rotate.js';
+import {
+  createKitchenView, updateKitchenView, kitchenGoal, wayIn, wayOut, roleAt,
+  canGoThrough, WAY_IN,
+} from './sim/kitchenroom.js';
+import { drawKitchenRoom, drawWayIn } from './render/kitchenroom.js';
+import { pushLift } from './data/kitchen-crew.js';
 import { setLang, detectLang, getLang } from './i18n.js';
 import { say, nameOf, LANGS, LANG_LABELS } from './i18n.js';
 
@@ -154,6 +160,14 @@ const game = {
   spawnTimer: 2,
   pending: [],
   actionCooldown: 0,
+  // Behind the hatch. `kitchenView` is null out on the floor and is where the
+  // owner is standing in the kitchen when he is in it; `pushing` is whoever he
+  // is leaning on; `throughT` is how long he has been stood at the hatch with
+  // nothing to carry, which is how you get back there.
+  kitchenView: null,
+  pushing: null,
+  throughT: 0,
+  hallState: { waiting: 0, walkouts: 0 },
   elapsed: 0,
   // 'start' until the shop is opened for the first time. A returning player
   // never sees it: their shop is already chosen and already running.
@@ -656,9 +670,19 @@ function update(dt) {
     return;
   }
 
-  // A tap the interface did not answer is a place to walk to.
+  // A tap the interface did not answer is a place to walk to. Behind the
+  // hatch it is a place to walk to in the kitchen instead, and the floor is
+  // left to run itself, which is the entire cost of being back there.
   const tap = consumeTap();
-  if (tap) {
+  if (game.kitchenView) {
+    if (tap) game.kitchenView.goal = kitchenGoal(tap.x, tap.y);
+    updateKitchenView(game.kitchenView, dt);
+    game.pushing = roleAt(game.kitchenView, game.derived.kitchenCrew);
+    game.kitchen.push = pushLift(game.derived.size, game.derived.kitchenCrew, game.pushing);
+    // Standing in the doorway long enough puts him back on the floor, at the
+    // hatch, which is where he went in.
+    if (wayOut(game.kitchenView, dt) >= 1) leaveKitchen();
+  } else if (tap) {
     const g = goalFor(tap.x, tap.y);
     const room = currentRoom();
     const x = clamp(g.x, 40, WORLD_W - 40);
@@ -667,7 +691,12 @@ function update(dt) {
     game.player.goal = { x, y: clamp(g.y, floorTop(room, x), WORLD_H - 30) };
   }
 
-  updatePlayer(dt);
+  if (!game.kitchenView) {
+    updatePlayer(dt);
+    // Stood at the hatch with nothing to carry and nothing waiting on it: the
+    // only reason to be there is to go round the back.
+    if (wayIn(game, dt) >= 1) enterKitchen();
+  }
   // Who is actually working a stove. A serving robot carries plates; it does
   // Whatever the room has asked for and nobody is dealing with yet. Counted
   // afresh each tick, because an order can arrive three ways and a party can
@@ -693,6 +722,20 @@ function update(dt) {
   if (!world.practice) updateDay(game.day, dt, world);
   if (wasPhase === 'service' && game.day.phase !== 'service') cue('dayEnd');
 
+  // What the floor is doing, for the strip along the bottom of the kitchen.
+  // Worked out whether or not anybody is back there to read it, because it
+  // costs nothing and the alternative is a number that is a tick stale the
+  // one time it matters.
+  // Waiting on you: sitting down with an order not yet taken or not yet
+  // served, and sitting with the bill. Not the ones eating, who are fine.
+  game.hallState.waiting = game.parties.filter(
+    (p) => !p.gone && (p.state === 'waiting' || p.state === 'billing' || p.state === 'entering'),
+  ).length;
+  game.hallState.walkouts = game.wallet.walkouts;
+  // The shutters coming down puts him back on the floor: there is no kitchen
+  // to stand in once the day is over, and the books are the next screen.
+  if (game.kitchenView && game.day.phase !== 'service') leaveKitchen();
+
   // Whatever the simulation did on its own this tick.
   for (const name of world.cues) cue(name);
   world.cues.length = 0;
@@ -711,6 +754,26 @@ function update(dt) {
 
 // Recomputed whenever an upgrade lands, so the shop and the offer list on
 // screen never disagree with what was bought.
+// Going through the hatch and coming back. The shop keeps running either way:
+// nothing is paused, nobody waits, and what the floor does without you is the
+// price of whatever the kitchen gains.
+function enterKitchen() {
+  game.kitchenView = createKitchenView();
+  game.throughT = 0;
+  game.player.goal = null;
+  game.player.x = PASS.stand.x;
+  game.player.y = PASS.stand.y;
+  cue('button');
+}
+
+function leaveKitchen() {
+  game.kitchenView = null;
+  game.pushing = null;
+  game.kitchen.push = 1;
+  game.throughT = 0;
+  cue('button');
+}
+
 function refreshShop() {
   game.derived = derive(game.progress);
   game.offers = offers(game.progress);
@@ -788,6 +851,11 @@ function drawHud() {
   drawPauseButton(ctx);
   drawSoundButton(ctx, sfxOn() || musicOn());
 
+  // Neither the hint nor the coaching belongs behind the hatch: both of them
+  // are about the floor, and the strip along the bottom of the kitchen has
+  // the only thing worth saying back there.
+  if (game.kitchenView) return;
+
   if (!input.anyInputSeen && game.elapsed < 14) {
     const a = 0.55 + Math.sin(game.elapsed * 3) * 0.2;
     ctx.save();
@@ -842,6 +910,15 @@ function render() {
   if (game.phase === 'start') {
     if (game.choice.stage === 'custom') drawStart(ctx, game.choice, game.elapsed);
     else drawGate(ctx, game.choice, game.elapsed);
+    ctx.restore();
+    return;
+  }
+
+  // Behind the hatch the shop is not drawn at all: the floor is still running
+  // and still costing, but it is out of sight, which is the point.
+  if (game.kitchenView) {
+    drawKitchenRoom(ctx, game);
+    drawHud();
     ctx.restore();
     return;
   }
@@ -926,6 +1003,11 @@ function render() {
   // The hatch frame, its lamps and the plates on its shelf go over whoever is
   // standing at it, so the shelf reads as being between them and the kitchen.
   drawPassFront(ctx, game.kitchen, game.derived, focus, game.elapsed);
+  // The ring that fills while he stands at the hatch on his way round the
+  // back of it. Over the hatch, because that is what it is about.
+  if (canGoThrough(game)) {
+    drawWayIn(ctx, PASS.stand.x, PASS.stand.y, Math.min(1, game.throughT / WAY_IN));
+  }
   // Bubbles and floating money always sit above the furniture.
   for (const p of game.parties) drawPartyOverlay(ctx, p);
 
