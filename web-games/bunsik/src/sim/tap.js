@@ -21,6 +21,12 @@ export const STAND_AT_SEAT = 54;
 // close somebody has to be tapped for them to outrank it.
 const SILL_SLACK = 24;
 const ON_SOMEBODY = 44;
+// A tap this near the middle of the hole is a tap on the hole, and goes to
+// the one spot the way into the kitchen reads from. It is a fixed span and
+// not half the hatch: the letterbox hatch is wide enough to hold four of the
+// six plates, and snapping all four to the middle meant tapping the second
+// plate walked him to the middle and handed him the third.
+const ON_THE_HOLE = 30;
 
 export function nearestParty(parties, x, y, radius) {
   let best = null;
@@ -48,7 +54,7 @@ export function goalFor(parties, x, y) {
     const stand = Math.min(PASS.sillTo, Math.max(PASS.sillFrom, x));
     // Inside the hole itself he stands dead centre, because that is the spot
     // the way into the kitchen reads from.
-    const at = Math.abs(stand - PASS.x) < PASS.w / 2 ? PASS.x : stand;
+    const at = Math.abs(stand - PASS.x) < ON_THE_HOLE ? PASS.x : stand;
     // Somebody tapped squarely outranks it, so a tap on a customer who has
     // wandered in front of the pass still goes to them. Their speech bubble
     // sits over their head, well inside this, and is theirs too.

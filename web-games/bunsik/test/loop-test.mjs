@@ -1781,13 +1781,19 @@ function fullService(w, p) {
       check('one plate stands in the middle', shelfSpot(0, 1).x === PASS.x);
     }
   }
-  // The hatch is as big as the wall it is cut into. The thirty pyeong room is
-  // drawn with the menu board almost down on the counter, so its hatch is the
-  // smallest of the three — which is backwards, and is why a letterbox frame
-  // that fits every wall at one size is still wanted.
-  check('a repaint does not resize the hatch',
-    got['wood.mid'].w === got['steel.mid'].w,
-    `${got['wood.mid'].w} vs ${got['steel.mid'].w}`);
+  // One hatch, the same in all six shops. It is a hole cut in a wall, not a
+  // thing that grows with the rent, and for a while it did grow: the frame
+  // was half as tall as it was wide, the thirty pyeong room has fifty-four
+  // pixels of wall between its painted menu and its counter, and the hatch
+  // shrank to fit — so the biggest shop had the smallest hatch, with a head
+  // cook nobody could make out. The letterbox frame fits that wall at full
+  // width. The margin in the thirty pyeong room is two pixels, so if this
+  // ever fails, that is what moved.
+  const boxes = new Set(Object.values(got).map((g) => `${g.w}x${g.h}`));
+  check('every shop has the same hatch', boxes.size === 1,
+    [...boxes].join(' '));
+  check('and it is a letterbox', got['wood.mid'].w > got['wood.mid'].h * 2,
+    `${got['wood.mid'].w}x${got['wood.mid'].h}`);
   check('every hatch is in the same place along the wall',
     PASS.x === 803, String(PASS.x));
   useLook('wood', 'mid');

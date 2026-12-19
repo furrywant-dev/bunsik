@@ -118,13 +118,19 @@ function opening() {
 // frame it has more room for the words and it also swallows the hatch, and a
 // black band on a wall with no woodwork round it is not a hatch at all.
 //
-// It stops a third of the way down the hole, and that is not an aesthetic
+// It stops a fifth of the way down the hole, and that is not an aesthetic
 // choice. A full-length one would be right and would also hide the head cook,
 // who is the kitchen's only way of telling the room its shelf is full, so it
 // is cut to the length that leaves him looking out from under it — his head
-// comes up to exactly the hem, which is why NOREN_DROP and the 0.88 in
+// comes up to exactly the hem, which is why NOREN_DROP and the 0.95 in
 // drawChef are one number in two places and have to move together.
-const NOREN_DROP = 0.36;
+//
+// It used to be a third, with the words printed on it, back when the hole was
+// ninety-six pixels tall. The letterbox hole is forty-six, and a third of
+// that is a black band across half the kitchen with the cook's forehead gone.
+// The words moved to a sign on the lintel above, where they have the whole
+// width of the frame and take nothing from the hole.
+const NOREN_DROP = 0.2;
 const NOREN = {
   wood: { cloth: '#2b1d14', hem: '#120c08', band: '#c6a35e', ink: '#f3e4c8' },
   steel: { cloth: '#171b21', hem: '#0a0d10', band: '#8e9aa6', ink: '#e8eef4' },
@@ -135,6 +141,25 @@ const NOREN_PANELS = 5;
 // into the hole.
 function norenBox(o) {
   return { x: o.x, y: o.y, w: o.w, h: o.h * NOREN_DROP };
+}
+
+// The words, on a board screwed to the lintel over the hole. On the cloth
+// they cost the kitchen a third of its hole; up here they cost it nothing and
+// have the whole width of the frame to be read across.
+function drawPassSign(ctx, o) {
+  const top = PASS.y + 2;
+  const h = Math.max(9, Math.round(o.y - PASS.y - 3));
+  if (h < 9) return;
+  const w = PASS.w - 16;
+  const x = PASS.x - w / 2;
+  const skin = NOREN[currentFurniture()] || NOREN.wood;
+  fillRound(ctx, x, top, w, h, 3, skin.cloth);
+  const str = say('shop.passSign');
+  let size = Math.max(7, Math.round(h * 0.74));
+  while (size > 6 && textWidth(ctx, str, size, 800) > w * 0.92) size -= 1;
+  text(ctx, str, PASS.x, top + h / 2 + 0.5, {
+    size, color: skin.ink, align: 'center', baseline: 'middle', weight: 800,
+  });
 }
 
 function drawNoren(ctx, o) {
@@ -165,17 +190,6 @@ function drawNoren(ctx, o) {
     ctx.lineTo(x, b.y + b.h);
     ctx.stroke();
   }
-  // What it says. Sized to the cloth both ways, because the English line is
-  // three times the length of the Korean one and the cloth is the same width
-  // in either: set at one size it runs off the ends in English or sits in the
-  // middle of an empty sheet in Korean.
-  const str = say('shop.passSign');
-  const room = b.h - rod - hem;
-  let size = Math.max(8, Math.round(room * 0.78));
-  while (size > 7 && textWidth(ctx, str, size, 800) > b.w * 0.86) size -= 1;
-  text(ctx, str, PASS.x, b.y + rod + room / 2, {
-    size, color: skin.ink, align: 'center', baseline: 'middle', weight: 800,
-  });
   ctx.restore();
 }
 
@@ -269,11 +283,12 @@ function drawChef(ctx, kitchen, o) {
   const face = CHEF_FACE[chef.mood] || CHEF_FACE.calm;
   // Up over about a fifth of a second at each end, held in between.
   const p = Math.min(1, (CHEF_HOLD - chef.hold) / 0.22, chef.hold / 0.22);
-  const h = o.h * 0.52;
+  const h = o.h * 0.72;
   const scale = h / face.frame[3];
-  // Low enough that the noren clears his face. He used to come up to a fifth
-  // from the top of the hole, which the cloth now covers.
-  const foot = o.y + o.h * 0.88 + h * (1 - p);
+  // Low enough that the noren clears his face, and as tall as that leaves
+  // room for: in a letterbox hole a cook drawn at half its height is a thumb
+  // print, and he is the kitchen's only way of telling the room anything.
+  const foot = o.y + o.h * 0.95 + h * (1 - p);
   ctx.save();
   ctx.beginPath();
   ctx.rect(o.x, o.y, o.w, o.h);
@@ -419,6 +434,7 @@ export function drawPass(ctx, kitchen, d = FULL_SHOP) {
   // After the frame: a noren hangs on the room's side of the opening, in front
   // of the lamps the hatch has inside it.
   drawNoren(ctx, o);
+  drawPassSign(ctx, o);
   drawPassBoard(ctx, kitchen, d);
 
   // What is ready, standing on the shelf. The kitchen holds a finished plate

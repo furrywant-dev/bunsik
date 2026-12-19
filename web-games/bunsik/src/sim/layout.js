@@ -86,9 +86,9 @@ const PASS_ALONG = 2 / 3;
 
 // How much of the wall the hatch may take. The top stops clear of the painted
 // menu board so the dish names stay readable.
-const PASS_GAP = 8;
+const PASS_GAP = 2;
 // The drawing's own shape, from the sheet: 845 across by 414 down.
-const PASS_RATIO = 414 / 845;
+const PASS_RATIO = 349 / 986;
 // How wide a serving hatch is.
 //
 // It used to be whatever the wall would take, which meant a ten pyeong shop —
@@ -109,7 +109,7 @@ const PASS_STEP = 12;
 // counter at shin height with nothing underneath them, which is the one thing
 // a serving hatch must never look like. The sill is the counter top now and
 // the hatch is sized to whatever wall is left above it.
-const SILL_DROP = 8;
+const SILL_DROP = 16;
 
 // The stainless sill, and how far it runs either side of the hole.
 //

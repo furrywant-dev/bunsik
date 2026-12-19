@@ -534,9 +534,12 @@ export const ROOM_ART = {
 // The serving hatch, one per look, measured off the sheet's alpha. `opening`
 // is the hole in the middle, relative to the frame's own top left corner: the
 // kitchen is drawn there first, then the hatch over it.
+// Measured off the sheet's alpha, not guessed. Both frames are given the same
+// box on purpose: they are drawn a pixel apart, and a hatch that changes size
+// when the shop is repainted is a bug nobody can explain.
 export const PASS_ART = {
-  wood: { sheet: PASS_SHEET, frame: [28, 127, 845, 414], opening: [88, 65, 670, 286] },
-  steel: { sheet: PASS_SHEET, frame: [1124, 127, 847, 414], opening: [83, 59, 683, 298] },
+  wood: { sheet: PASS_SHEET, frame: [50, 188, 986, 349], opening: [83, 74, 820, 237] },
+  steel: { sheet: PASS_SHEET, frame: [1136, 188, 986, 349], opening: [83, 74, 820, 237] },
 };
 
 // The hand coming through the hatch. The three drawings do not share a box,
