@@ -113,10 +113,20 @@ export function canGoThrough(game) {
 // Standing at the hatch with nothing to do there for long enough. Returns the
 // part of the way there, 0 to 1, and goes through at 1.
 export function wayIn(game, dt) {
-  // The latch comes off the moment he is anywhere but the hatch. Stepping
-  // away and coming back is the only thing that arms it again, which is what
-  // going in is meant to take.
-  if (!atHatch(game.player.x, game.player.y)) {
+  // The latch comes off when he is anywhere but the hatch and is not on his
+  // way there. Stepping away, or asking to be somewhere else, is what takes
+  // it off again, which is what going in is meant to take.
+  //
+  // It used to come off on standing anywhere but the hatch, full stop, and
+  // that meant it came off on the first frame of the walk over: the tap armed
+  // it from across the room and the next tick disarmed it, so the only way in
+  // was to tap the hole, walk over, and tap it a second time. Nobody is told
+  // to tap twice, and the shop's own lesson says to tap the hatch and go
+  // through. Taking the hands to the keys clears the goal, so a walk somebody
+  // has steered out of still does not end up in the kitchen.
+  const goal = game.player.goal;
+  const headed = !!goal && atHatch(goal.x, goal.y);
+  if (!headed && !atHatch(game.player.x, game.player.y)) {
     game.throughHeld = false;
     game.aimedAtHatch = false;
   }
