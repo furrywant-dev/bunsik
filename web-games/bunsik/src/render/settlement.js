@@ -211,10 +211,27 @@ function drawCounts(ctx, record) {
       size: 11, color: '#8a8070', align: 'center', weight: 600,
     });
   });
+
+  // Under the boxes, on one line: how many hands went up today, how many of
+  // them somebody went over to, and what the apologies cost in food. A shop
+  // that served forty and heard out none of the six who complained reads very
+  // differently from one that heard out all six, and the five boxes above
+  // cannot tell the two apart.
+  const n = record.complaints || 0;
+  if (n > 0) {
+    const fixed = record.complaintsFixed || 0;
+    text(ctx, say('settle.heard', { n, fixed }), PX + 40, PY + 290, {
+      size: 12, color: fixed >= n ? '#1f6f52' : fixed ? '#8a8070' : '#c22a3f', weight: 700,
+    });
+    if (record.comped) {
+      text(ctx, say('settle.comped', { won: record.comped.toLocaleString() }),
+        PX + 462, PY + 290, { size: 12, color: '#8a8070', align: 'right', weight: 600 });
+    }
+  }
 }
 
 function drawFaces(ctx, record) {
-  text(ctx, say('settle.whoCame'), PX + 40, PY + 306, { size: 14, color: '#8a8070', weight: 800 });
+  text(ctx, say('settle.whoCame'), PX + 40, PY + 312, { size: 14, color: '#8a8070', weight: 800 });
   const entries = Object.entries(record.met).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
   if (entries.length === 0) {

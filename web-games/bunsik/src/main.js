@@ -17,7 +17,7 @@ import { coaching, nextStep } from './sim/coach.js';
 import { createWallet, dailyCostOf } from './sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, anyoneWants,
-  needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect,
+  needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, needsSoothing, trySoothe,
 } from './sim/customer.js';
 import { createHelpers, updateHelpers } from './sim/helper.js';
 import {
@@ -353,6 +353,15 @@ function updatePlayer(dt) {
     restockSelfBar(game.selfbar, dt);
   }
 
+  // Answering a complaint is not an action with a cooldown, it is standing
+  // there: the same gesture as filling the jug or leaning on the cooker. Both
+  // hands may be full while you do it — you can hear somebody out with a
+  // plate in your hand.
+  if (game.day.phase !== 'settlement') {
+    const cross = nearestParty(pl.x, pl.y, 76);
+    if (cross && needsSoothing(cross)) trySoothe(cross, dt, game.world);
+  }
+
   game.actionCooldown = Math.max(0, game.actionCooldown - dt);
   if (game.actionCooldown > 0) return;
 
@@ -387,6 +396,7 @@ function updatePlayer(dt) {
     if (got) {
       pl.carry = {
         kind: 'dish', dishId: got.dish, dish: MENU[got.dish], rushed: !!got.rushed,
+        age: got.age || 0,
       };
       cue('pickup');
       pl.pop = 0.5;
@@ -396,7 +406,8 @@ function updatePlayer(dt) {
   }
 
   const target = nearestParty(pl.x, pl.y, 72);
-  if (target && tryServe(target, pl.carry.dishId, false, pl.carry.rushed)) {
+  if (target && tryServe(target, pl.carry.dishId, false, pl.carry.rushed,
+    game.world, pl.carry.age)) {
     cue('serve');
     pl.carry = null;
     pl.pop = 1;
@@ -405,7 +416,8 @@ function updatePlayer(dt) {
   }
   // Nobody in the shop is waiting for it: the pass will take it back.
   if (!anyoneWants(game.parties, pl.carry.dishId) && atPass(pl.x, pl.y)
-      && putBack(game.kitchen, pl.carry.dishId, game.derived, pl.carry.rushed)) {
+      && putBack(game.kitchen, pl.carry.dishId, game.derived, pl.carry.rushed,
+        pl.carry.age)) {
     cue('place');
     pl.carry = null;
     pl.dropAt = { x: pl.x, y: pl.y };
@@ -1136,7 +1148,21 @@ function sceneWords() {
     // see the strip on the board has any other way of knowing it is running.
     coasting: game.kitchen.coast > 0
       ? say('a11y.coasting', { secs: Math.ceil(game.kitchen.coast) }) : '',
+    // Hands in the air. A complaint is a bubble over a head, so without this
+    // a player who cannot see the screen has no way of knowing there is one,
+    // let alone what it is about or that standing there answers it.
+    complaints: complaintWords(),
   });
+}
+
+// The tables with their hands up, named rather than counted, because what
+// they are unhappy about is what tells the player whether to walk over or
+// fix the thing itself.
+function complaintWords() {
+  const up = game.parties.filter((p) => !p.gone && needsSoothing(p));
+  if (!up.length) return '';
+  const kinds = [...new Set(up.map((p) => say(`complaint.${p.complaint.id}`)))];
+  return say('a11y.complaints', { n: up.length, what: kinds.join(', ') });
 }
 
 function describeScene() {

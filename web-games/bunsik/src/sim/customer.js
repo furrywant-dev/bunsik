@@ -14,10 +14,12 @@ import { ENTRANCE, EXIT, TAKEAWAY, claimSeats, seatPos, seatKind } from './layou
 import {
   roomPressureFor, settleBill, registerWalkout, registerUnpaid,
 } from './economy.js';
-import { noteServed } from './day.js';
+import { noteServed, noteSoothed } from './day.js';
 import { FULL_SHOP } from './kitchen.js';
 import { selfBarCalm } from './selfbar.js';
 import { cue } from './cues.js';
+import { checkComplaints, checkPlate, pending, speed, tend } from './complaint.js';
+import { COMPLAINTS } from '../data/complaints.js';
 
 let nextSeed = 1;
 
@@ -63,6 +65,8 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP) {
     angry: false,
     payout: null,
     servedByRobot: false,
+    complaint: null,
+    noiseT: 0,
     flash: 0,
   };
 }
@@ -169,8 +173,10 @@ function drain(p, dt, world, mult = 1) {
   // to cook while the first person you ever served gets up and walks out
   // teaches one thing, and it is not how to cook.
   if (world.practice) return false;
-  // A stocked self-serve bar buys this off for everybody waiting.
-  p.patience -= dt * roomPressureFor(p, world.parties) * mult * selfBarCalm(world);
+  // A stocked self-serve bar buys this off for everybody waiting, and a
+  // complaint nobody has answered spends it faster than anything else can.
+  p.patience -= dt * roomPressureFor(p, world.parties) * mult
+    * selfBarCalm(world) * speed(p);
   if (p.patience <= 0) {
     cue(world, 'walkout');
     registerWalkout(world.wallet);
@@ -184,6 +190,10 @@ export function updateParty(p, dt, world) {
   if (p.gone) return;
   const d = world.derived || FULL_SHOP;
   p.flash = Math.max(0, p.flash - dt);
+  if (p.complaint && p.complaint.cheer > 0) {
+    p.complaint.cheer = Math.max(0, p.complaint.cheer - dt);
+  }
+  if (p.complaint && !p.complaint.done) p.complaint.t += dt;
   p.pop = Math.max(0, p.pop - dt * 3.4);
   // The clock runs whether or not they are walking, so people standing still
   // still breathe, and nobody starts a stride from the same foot.
@@ -206,11 +216,13 @@ export function updateParty(p, dt, world) {
       break;
     }
     case 'awaiting_order': {
-      drain(p, dt, world);
+      if (drain(p, dt, world)) break;
+      checkComplaints(p, dt, world);
       break;
     }
     case 'waiting': {
-      drain(p, dt, world);
+      if (drain(p, dt, world)) break;
+      checkComplaints(p, dt, world);
       break;
     }
     case 'eating': {
@@ -253,6 +265,23 @@ export function updateParty(p, dt, world) {
 
 export function needsOrderTaken(p) { return p.state === 'awaiting_order'; }
 export function needsCollecting(p) { return p.state === 'billing'; }
+export function needsSoothing(p) { return pending(p); }
+
+// Standing at a table whose hand is up. There is no apology button: you go
+// over, you stay there, and when you have been there long enough it is dealt
+// with. Some of them cost a dish on top, which comes off the till the moment
+// it is settled — a cold plate is not talked warm.
+export function trySoothe(p, dt, world) {
+  if (!pending(p)) return false;
+  if (!tend(p, dt)) return false;
+  const comp = COMPLAINTS[p.complaint.id].appease;
+  if (comp && world && world.wallet) world.wallet.money -= comp;
+  if (world) {
+    cue(world, comp ? 'coin' : 'order');
+    noteSoothed(world.day, comp);
+  }
+  return true;
+}
 
 export function tryTakeOrder(p) {
   if (p.state !== 'awaiting_order') return false;
@@ -276,7 +305,7 @@ export function nextWantedDish(p) {
   return p.ordered[p.servedCount] || null;
 }
 
-export function tryServe(p, dishId, byRobot = false, rushed = false) {
+export function tryServe(p, dishId, byRobot = false, rushed = false, world = null, age = 0) {
   if (p.state !== 'waiting') return false;
   if (p.ordered[p.servedCount] !== dishId) return false;
   p.servedCount += 1;
@@ -284,8 +313,10 @@ export function tryServe(p, dishId, byRobot = false, rushed = false) {
   p.pop = 1;
   if (byRobot) p.servedByRobot = true;
   // One hurried plate is enough to colour the whole table's opinion of the
-  // place, which is roughly how it works.
+  // place, which is roughly how it works. They say so out loud now, rather
+  // than taking it off the bill in silence.
   if (rushed) p.servedRushed = true;
+  checkPlate(p, { rushed, age }, world || { practice: false });
   if (p.servedCount >= p.ordered.length) {
     p.state = 'eating';
     p.timer = p.type.eatTime || 3;

@@ -143,7 +143,10 @@ function act(g) {
     if (pl.dropAt && Math.hypot(pl.dropAt.x - pl.x, pl.dropAt.y - pl.y) > 44) pl.dropAt = null;
     if (pl.dropAt || !atPass(pl.x, pl.y)) return;
     const got = takeWanted(g.kitchen, (id) => anyoneWants(g.parties, id));
-    if (got) { pl.carry = { kind: 'dish', dishId: got.dish, rushed: got.rushed }; g.cooldown = 0.28; }
+    if (got) {
+      pl.carry = { kind: 'dish', dishId: got.dish, rushed: got.rushed, age: got.age || 0 };
+      g.cooldown = 0.28;
+    }
     return;
   }
   let t = null;
@@ -153,9 +156,11 @@ function act(g) {
     const d = near(pl, p);
     if (d < bd) { bd = d; t = p; }
   }
-  if (t && tryServe(t, pl.carry.dishId, false, pl.carry.rushed)) { pl.carry = null; g.cooldown = 0.28; return; }
+  if (t && tryServe(t, pl.carry.dishId, false, pl.carry.rushed, g.world, pl.carry.age)) {
+    pl.carry = null; g.cooldown = 0.28; return;
+  }
   if (!anyoneWants(g.parties, pl.carry.dishId) && atPass(pl.x, pl.y)
-      && putBack(g.kitchen, pl.carry.dishId, g.d)) {
+      && putBack(g.kitchen, pl.carry.dishId, g.d, pl.carry.rushed, pl.carry.age)) {
     pl.carry = null; pl.dropAt = { x: pl.x, y: pl.y }; g.cooldown = 0.28;
   }
 }

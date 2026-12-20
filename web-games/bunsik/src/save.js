@@ -165,6 +165,12 @@ function readSettling(raw, day) {
   // or neither: the books show which way it moved, and half of that is worse
   // than none of it. A save from before the shop had a name to lose simply
   // leaves the box blank, which is what an unknown shop deserves.
+  // What the day heard. Optional, so a save from before the shop had anybody
+  // to complain simply shows no line rather than being thrown away.
+  for (const key of ['complaints', 'complaintsFixed', 'comped']) {
+    const v = moneyIn(r[key]);
+    if (v !== null && v >= 0) record[key] = v;
+  }
   const inRange = (v) => (typeof v === 'number' && v >= 0 && v <= 1);
   if (inRange(r.reputation) && inRange(r.repWas)) {
     record.reputation = r.reputation;

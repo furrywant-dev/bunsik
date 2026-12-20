@@ -3,6 +3,7 @@
 import { MENU } from '../data/menu.js';
 import { CUSTOMER_TYPES } from '../data/customers.js';
 import { FULL_SHOP } from './kitchen.js';
+import { regard } from './complaint.js';
 import { ORDER_MODES, PAY_MODES, STAFF, ROBOT } from '../data/operations.js';
 import { kitchenWages } from '../data/kitchen-crew.js';
 
@@ -20,7 +21,9 @@ function ops(d) {
   };
 }
 
-// What a hurried plate does to how the table feels about the place.
+// What a hurried plate used to do to how the table feels about the place,
+// silently. It is a complaint now — see `rushed` in data/complaints.js, whose
+// unresolved figure is this one, and which can be answered by going over.
 export const RUSHED = 0.72;
 
 export function createWallet() {
@@ -37,9 +40,10 @@ export function satisfactionOf(party, d = FULL_SHOP) {
   if (party.servedByRobot) {
     sat *= party.type.prefersPeople ? 0.86 : 1.05;
   }
-  // Something that came off the heat with the owner stood over the cook
-  // telling him to hurry.
-  if (party.servedRushed) sat *= RUSHED;
+  // Whatever they put their hand up about, and whether anybody came over.
+  // A hurried plate used to be taken off the bill in silence here; it is a
+  // complaint now, and this is where answering one is worth something.
+  sat *= regard(party);
   return Math.max(0, Math.min(1, sat));
 }
 

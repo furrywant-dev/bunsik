@@ -7,6 +7,7 @@ import { bubble, meter, text, textWidth, circle } from './draw.js';
 import { ready, drawSprite } from './atlas.js';
 import { STATUS_ART, FEELING_ART } from '../data/sprites.js';
 import { TEMPERS } from '../data/customers.js';
+import { COMPLAINTS } from '../data/complaints.js';
 import { MENU } from '../data/menu.js';
 import { say, nameOf } from '../i18n.js';
 
@@ -139,6 +140,90 @@ function wantsBubble(ctx, p, hx, hy, alpha) {
   return w;
 }
 
+// What somebody is complaining about, drawn without a word of type.
+//
+// The shop speaks two languages and these have to be read at a run, so each
+// one is a shape rather than a sentence: a clock for a kitchen that is behind,
+// a flake for a plate that stood on the pass, a flame for one that came off
+// the heat early, a cup for an empty jug, two bars for a room gone loud. The
+// bar underneath fills while somebody stands at the table, so the player can
+// see that staying put is doing something — without it, answering a complaint
+// looks exactly like standing still.
+function complaintIcon(ctx, id, x, y, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  if (id === 'clock') {
+    ctx.beginPath(); ctx.arc(x, y, 8.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + 5, y + 2); ctx.stroke();
+  } else if (id === 'cold') {
+    for (let i = 0; i < 3; i++) {
+      const a = (Math.PI / 3) * i;
+      ctx.beginPath();
+      ctx.moveTo(x - Math.cos(a) * 9, y - Math.sin(a) * 9);
+      ctx.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9);
+      ctx.stroke();
+    }
+  } else if (id === 'flame') {
+    ctx.beginPath();
+    ctx.moveTo(x, y - 9);
+    ctx.quadraticCurveTo(x + 8, y - 1, x + 4, y + 6);
+    ctx.quadraticCurveTo(x, y + 10, x - 4, y + 6);
+    ctx.quadraticCurveTo(x - 8, y - 1, x, y - 9);
+    ctx.fill();
+  } else if (id === 'cup') {
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y - 7); ctx.lineTo(x + 6, y - 7);
+    ctx.lineTo(x + 4, y + 8); ctx.lineTo(x - 4, y + 8);
+    ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 5.2, y - 1); ctx.lineTo(x + 5.2, y - 1); ctx.stroke();
+  } else {
+    for (let i = -1; i <= 1; i += 2) {
+      ctx.beginPath();
+      ctx.arc(x, y, 5 + (i + 1) * 2, -Math.PI / 3, Math.PI / 3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, 5 + (i + 1) * 2, Math.PI * 2 / 3, Math.PI * 4 / 3);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawComplaint(ctx, p, hx, hy) {
+  const c = p.complaint && COMPLAINTS[p.complaint.id];
+  if (!c) return;
+  const settled = p.complaint.done;
+  if (settled && p.complaint.cheer <= 0) return;
+  const w = 44;
+  const h = 34;
+  const box = bubble(ctx, hx, hy, w, h, settled ? '#e8f8f0' : '#fff1e8');
+  const cx = hx;
+  const cy = box.y + 16;
+  if (settled) {
+    ctx.save();
+    ctx.strokeStyle = '#2dbd8a';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 7, cy); ctx.lineTo(cx - 2, cy + 5); ctx.lineTo(cx + 7, cy - 6);
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    complaintIcon(ctx, c.icon, cx, cy, c.color);
+  }
+  // The bar only while somebody is actually at the table. An empty one drawn
+  // under every grievance in the room read as a dead grey slab and said
+  // nothing; appearing is what makes it mean 'this is being dealt with'.
+  const t = settled ? 1 : p.complaint.tend / c.tend;
+  if (t > 0) {
+    meter(ctx, hx - w / 2 + 7, box.y + h - 8, w - 14, 4,
+      Math.min(1, t), '#2dbd8a');
+  }
+}
+
 export function drawPartyOverlay(ctx, p) {
   if (p.gone) return;
   let topY = Infinity;
@@ -198,6 +283,13 @@ export function drawPartyOverlay(ctx, p) {
         size: 13, color: '#c22a3f', align: 'center', baseline: 'middle', weight: 800,
       });
     }
+  }
+
+  // Last, and above everything else they might be showing: a hand up is the
+  // one thing on this table the player has to see from across the room.
+  if (p.complaint) {
+    const over = p.state === 'waiting' || p.state === 'awaiting_order' ? 54 : 0;
+    drawComplaint(ctx, p, hx, hy - over);
   }
 
   if (p.flash > 0 && p.payout) {

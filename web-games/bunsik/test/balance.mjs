@@ -13,7 +13,7 @@ import {
   createKitchen, updateKitchen, syncOrders, takeWanted, putBack,
 } from '../src/sim/kitchen.js';
 import { createWallet, dailyCostOf } from '../src/sim/economy.js';
-import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect } from '../src/sim/customer.js';
+import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, needsSoothing, trySoothe } from '../src/sim/customer.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
 import { createDay, updateDay, startNextDay, snapshotWallet, noteArrival, spawnIntervalFor } from '../src/sim/day.js';
 import { createProgress, derive, buy } from '../src/sim/progress.js';
@@ -103,6 +103,15 @@ function decide(g) {
   // and while it stands there the pass is one plate smaller.
   if (g.kitchen.shelf.some((pl2) => anyoneWants(g.parties, pl2.dish))) return passSpot();
 
+  // A table with its hand up. Last of the things worth walking to, because
+  // every one of those is somebody else's walkout if it waits. SOOTHE=0 runs
+  // the same day with the owner never going over, which is how much the
+  // answering is worth.
+  if (SOOTHE) {
+    const cross = live.find(needsSoothing);
+    if (cross) return { x: cross.x, y: cross.y + STAND_AT_SEAT };
+  }
+
   // Nothing to do: wait at the hatch, which is where the next thing happens.
   return passSpot();
 }
@@ -159,6 +168,17 @@ function step(g, dt) {
     }
   }
 
+  if (SOOTHE) {
+    let heard = null;
+    let gap = 76;
+    for (const p of g.parties) {
+      if (p.gone || !needsSoothing(p)) continue;
+      const d = near(pl, p);
+      if (d < gap) { gap = d; heard = p; }
+    }
+    if (heard) trySoothe(heard, dt, g.world);
+  }
+
   g.cooldown = Math.max(0, g.cooldown - dt);
   if (g.cooldown <= 0) act(g);
 
@@ -198,6 +218,9 @@ function near(pl, p) {
   return best;
 }
 
+// SOOTHE=0 to measure the shop that never answers anybody.
+const SOOTHE = process.env.SOOTHE !== '0';
+
 function act(g) {
   const pl = g.player;
   let close = null;
@@ -215,7 +238,10 @@ function act(g) {
     if (pl.dropAt && Math.hypot(pl.dropAt.x - pl.x, pl.dropAt.y - pl.y) > 44) pl.dropAt = null;
     if (pl.dropAt || !atPass(pl.x, pl.y)) return;
     const got = takeWanted(g.kitchen, (id) => anyoneWants(g.parties, id));
-    if (got) { pl.carry = { kind: 'dish', dishId: got.dish, rushed: got.rushed }; g.cooldown = 0.28; }
+    if (got) {
+      pl.carry = { kind: 'dish', dishId: got.dish, rushed: got.rushed, age: got.age || 0 };
+      g.cooldown = 0.28;
+    }
     return;
   }
   let t = null;
@@ -225,9 +251,11 @@ function act(g) {
     const d = near(pl, p);
     if (d < bd) { bd = d; t = p; }
   }
-  if (t && tryServe(t, pl.carry.dishId, false, pl.carry.rushed)) { pl.carry = null; g.cooldown = 0.28; return; }
+  if (t && tryServe(t, pl.carry.dishId, false, pl.carry.rushed, g.world, pl.carry.age)) {
+    pl.carry = null; g.cooldown = 0.28; return;
+  }
   if (!anyoneWants(g.parties, pl.carry.dishId) && atPass(pl.x, pl.y)
-      && putBack(g.kitchen, pl.carry.dishId, g.d)) {
+      && putBack(g.kitchen, pl.carry.dishId, g.d, pl.carry.rushed, pl.carry.age)) {
     pl.carry = null; pl.dropAt = { x: pl.x, y: pl.y }; g.cooldown = 0.28;
   }
 }
@@ -249,6 +277,9 @@ function runDay(g) {
     money: g.wallet.money,
     satSum: rec.satSum || 0,
     satCount: rec.satCount || 0,
+    complaints: rec.complaints || 0,
+    fixed: rec.complaintsFixed || 0,
+    comped: rec.comped || 0,
     reputation: g.progress.reputation,
   };
   startNextDay(g.day, g.world);
@@ -321,7 +352,7 @@ const ONLY = process.env.ONLY || '';
 for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
-  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판');
+  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일');
   for (const size of ['small', 'mid', 'large']) {
     let ops = ops0;
     const s = SHOP_SIZES[size];
@@ -337,6 +368,7 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     if (hand < 0 && !process.env.CEILING) { console.log(`${s.pyeong}평  (시작 자금 부족)`); continue; }
     let served = 0; let walk = 0; let take = 0; let net = 0; let walked = 0; let end = 0;
     let satSum = 0; let satCount = 0; let rep = 0;
+    let gripes = 0; let fixed = 0; let comped = 0;
     for (let r = 0; r < RUNS; r++) {
       const g = build(size, ops, 1234 + r * 7919);
       for (let dyn = 0; dyn < DAYS; dyn++) {
@@ -344,6 +376,7 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
         served += o.served; walk += o.walkouts; take += o.takings;
         net += o.takings - o.cost; walked += o.walked;
         satSum += o.satSum; satCount += o.satCount;
+        gripes += o.complaints; fixed += o.fixed; comped += o.comped;
       }
       end += g.wallet.money;
       rep += g.progress.reputation;
@@ -355,7 +388,10 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
       + ` ${(served / n).toFixed(1).padStart(8)} ${(walk / n).toFixed(1).padStart(7)}`
       + ` ${f(take / n)} ${f(net / n)} ${f(walked / n)} ${f(end / RUNS)}`
       + ` ${(satCount ? satSum / satCount : 0).toFixed(2).padStart(5)}`
-      + ` ${(rep / RUNS).toFixed(2).padStart(5)}`,
+      + ` ${(rep / RUNS).toFixed(2).padStart(5)}`
+      + ` ${(gripes / n).toFixed(1).padStart(6)}`
+      + ` ${(gripes ? fixed / gripes : 0).toFixed(2).padStart(5)}`
+      + ` ${Math.round(comped / n).toLocaleString().padStart(7)}`,
     );
   }
 }

@@ -9,7 +9,10 @@ import { STAFF, ROBOT, MORALE, moraleRate } from '../data/operations.js';
 import { makeLook } from '../render/character.js';
 import { MENU } from '../data/menu.js';
 import { takeFromShelf, putBack } from './kitchen.js';
-import { needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, tryServe } from './customer.js';
+import {
+  needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, tryServe,
+  needsSoothing, trySoothe,
+} from './customer.js';
 import { seatPos, keepOffCounter, idleSpot, PASS, SELF_BAR } from './layout.js';
 import { restockSelfBar, needsRestock } from './selfbar.js';
 
@@ -108,6 +111,19 @@ function pickTask(self, world, kitchen, helpers, d) {
     }
   }
 
+  // A table with its hand up. After the money, because the money is already
+  // earned, and before the jug, because a person at a table is worth more
+  // than a jug. A robot never gets here: a machine cannot say sorry, and a
+  // shop run on robots is a shop where every complaint waits for the owner.
+  // That is the robot's real limit, and it is meant to be felt.
+  if (canPerson) {
+    for (const p of world.parties) {
+      if (!p.gone && needsSoothing(p) && !taken(helpers, self, p)) {
+        return { type: 'soothe', party: p };
+      }
+    }
+  }
+
   // Last of all, and only when there is nothing else: the self-serve bar
   // wants filling. It comes last on purpose. A part-timer who stops to top up
   // the water while a plate goes cold on the pass has got the order of the
@@ -150,6 +166,7 @@ function stillValid(task, world, d) {
   if (!p || p.gone) return false;
   if (task.type === 'order') return needsOrderTaken(p);
   if (task.type === 'collect') return needsCollecting(p);
+  if (task.type === 'soothe') return needsSoothing(p);
   if (task.type === 'deliver') return p.state === 'waiting' && p.ordered[p.servedCount] === task.dish;
   return false;
 }
@@ -210,19 +227,28 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
       tryCollect(task.party, world);
       h.task = null;
       h.cooldown = 0.3 * waitOf(h);
+    } else if (task.type === 'soothe') {
+      // Standing at the table hearing them out. It takes the time it takes,
+      // and a dispirited one takes longer over it.
+      if (trySoothe(task.party, dt / Math.max(0.01, waitOf(h)), world)) {
+        h.task = null;
+        h.cooldown = 0.3 * waitOf(h);
+      }
     } else if (task.type === 'deliver') {
       if (!h.carry) {
         const plate = takeFromShelf(kitchen, task.dish);
         if (plate) {
           h.carry = {
             kind: 'dish', dishId: task.dish, dish: MENU[task.dish], rushed: !!plate.rushed,
+            age: plate.age || 0,
           };
         } else {
           h.task = null;              // somebody else got there first
         }
         h.cooldown = 0.25 * waitOf(h);
       } else {
-        tryServe(task.party, h.carry.dishId, h.kind === 'robot', h.carry.rushed);
+        tryServe(task.party, h.carry.dishId, h.kind === 'robot', h.carry.rushed,
+          world, h.carry.age);
         h.carry = null;
         h.task = null;
         h.cooldown = 0.3 * waitOf(h);

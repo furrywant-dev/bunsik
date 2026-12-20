@@ -16,7 +16,10 @@ export function createDay() {
     closing: 0,
     met: {},
     satSum: 0,
-    satCount: 0,                       // customer type id -> how many came today
+    satCount: 0,
+    complaints: 0,                     // hands that went up today
+    complaintsFixed: 0,                // and how many of them somebody answered
+    comped: 0,                         // what the apologies cost in food
     record: null,
     snapshot: null,
   };
@@ -124,6 +127,9 @@ function closeDay(day, world) {
     met: day.met,
     satSum: day.satSum || 0,
     satCount: day.satCount || 0,
+    complaints: day.complaints || 0,
+    complaintsFixed: day.complaintsFixed || 0,
+    comped: day.comped || 0,
   };
   // What the day did to the shop's name. Kept on progress, because it is the
   // one thing a day leaves behind besides the money.
@@ -146,6 +152,9 @@ export function startNextDay(day, world) {
   day.met = {};
   day.satSum = 0;
   day.satCount = 0;
+  day.complaints = 0;
+  day.complaintsFixed = 0;
+  day.comped = 0;
   day.record = null;
   snapshotWallet(day, world.wallet);
 }
@@ -155,4 +164,18 @@ export function noteServed(day, satisfaction) {
   if (!day || typeof satisfaction !== 'number') return;
   day.satSum = (day.satSum || 0) + satisfaction;
   day.satCount = (day.satCount || 0) + 1;
+}
+
+// A hand went up. Counted whether or not anybody gets to it, because the
+// books have to be able to say both numbers: how often the shop let somebody
+// down, and how often somebody went over.
+export function noteComplaint(day) {
+  if (!day) return;
+  day.complaints = (day.complaints || 0) + 1;
+}
+
+export function noteSoothed(day, comped) {
+  if (!day) return;
+  day.complaintsFixed = (day.complaintsFixed || 0) + 1;
+  day.comped = (day.comped || 0) + (comped || 0);
 }

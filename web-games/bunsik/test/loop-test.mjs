@@ -2242,5 +2242,103 @@ function fullService(w, p) {
     `${rate(0.9, REPUTATION.crowd).toFixed(2)} vs ${rate(0.2, REPUTATION.crowd).toFixed(2)}`);
 }
 
+// --- complaints -------------------------------------------------------------
+//
+// The shop's failings have faces now. Each one has to come up when the thing
+// that causes it happens, cost something while it stands, and be worth
+// answering — and answering has to be the same gesture as everything else in
+// this game, which is standing there.
+{
+  const { COMPLAINTS, WHEN } = await import('../src/data/complaints.js');
+  const { raise, pending, speed, tend, regard, checkPlate } =
+    await import('../src/sim/complaint.js');
+  const { needsSoothing, trySoothe } = await import('../src/sim/customer.js');
+
+  // Nobody raises two at once: a queue of grievances over one head is a wall
+  // of text nobody reads in the middle of a lunch rush.
+  {
+    const w = makeWorld();
+    const p = spawnInto(w.parties, w.occupancy, Math.random,
+      CUSTOMER_TYPES.office_worker, w.d).party;
+    check('somebody can put their hand up', raise(p, 'slow', w.world) === true);
+    check('and it is waiting to be answered', needsSoothing(p) === true);
+    check('but only one thing at a time', raise(p, 'cold', w.world) === false);
+    check('and only about something real', raise(p, 'nonsense', w.world) === false);
+
+    // While it stands, their patience goes faster. This is what turns a
+    // complaint into a walkout.
+    check('an unanswered one spends their patience faster',
+      speed(p) === COMPLAINTS.slow.drain && speed(p) > 1);
+    check('and costs the shop at the till', regard(p) === COMPLAINTS.slow.unresolved);
+
+    // Standing at the table. Not an instant, and not a button.
+    check('a moment at the table is not enough', tend(p, 0.2) === false);
+    check('still waiting', pending(p) === true);
+    // Worn down to nearly nothing, which is when people actually speak up.
+    p.patience = p.type.patience * 0.2;
+    const was = p.patience;
+    check('standing there long enough settles it', tend(p, COMPLAINTS.slow.tend) === true);
+    check('and it stops costing what it cost',
+      regard(p) === COMPLAINTS.slow.resolved && regard(p) > COMPLAINTS.slow.unresolved);
+    check('they calm down again', p.patience > was, `${was} -> ${p.patience}`);
+    check('but never past what they came in with', p.patience <= p.type.patience);
+    check('and their patience runs at its own speed once more', speed(p) === 1);
+    check('nothing more to answer', needsSoothing(p) === false);
+  }
+
+  // Answering is the only thing that ever helps, so it has to be worth more
+  // than it costs. Every complaint has to settle above where it stood.
+  for (const c of Object.values(COMPLAINTS)) {
+    check(`'${c.id}' is better answered than ignored`, c.resolved > c.unresolved);
+    check(`and '${c.id}' takes a moment of somebody's day`, c.tend > 0 && c.tend <= 3);
+    check(`and ignoring '${c.id}' costs patience`, c.drain > 1);
+  }
+
+  // A plate carries its own history to the table.
+  {
+    const w = makeWorld();
+    const hot = spawnInto(w.parties, w.occupancy, Math.random,
+      CUSTOMER_TYPES.office_worker, w.d).party;
+    checkPlate(hot, { rushed: false, age: 1 }, w.world);
+    check('a plate taken straight over is nothing to complain about',
+      hot.complaint === null);
+    const cold = spawnInto(w.parties, w.occupancy, Math.random,
+      CUSTOMER_TYPES.office_worker, w.d).party;
+    checkPlate(cold, { rushed: false, age: WHEN.coldAfter + 1 }, w.world);
+    check('one left standing on the pass is', cold.complaint && cold.complaint.id === 'cold');
+    const raw = spawnInto(w.parties, w.occupancy, Math.random,
+      CUSTOMER_TYPES.office_worker, w.d).party;
+    checkPlate(raw, { rushed: true, age: 0 }, w.world);
+    check('and so is one the owner hurried the cook over',
+      raw.complaint && raw.complaint.id === 'rushed');
+  }
+
+  // Some apologies cost a dish. It comes off the till when it is settled, not
+  // when it is raised: you pay for the comp, not for being complained at.
+  {
+    const w = makeWorld();
+    w.world.wallet = w.wallet;
+    w.wallet.money = 50000;
+    const p = spawnInto(w.parties, w.occupancy, Math.random,
+      CUSTOMER_TYPES.office_worker, w.d).party;
+    raise(p, 'cold', w.world);
+    check('being complained at costs nothing by itself', w.wallet.money === 50000);
+    trySoothe(p, COMPLAINTS.cold.tend, w.world);
+    check('comping the plate does', w.wallet.money === 50000 - COMPLAINTS.cold.appease,
+      String(w.wallet.money));
+  }
+
+  // Nobody is barracked during the practice opening. Being taught to carry a
+  // plate while somebody shouts about a cold one teaches one thing, and it is
+  // not how to carry a plate.
+  {
+    const w = makeWorld();
+    w.world.practice = true;
+    const p = spawnInto(w.parties, w.occupancy, Math.random,
+      CUSTOMER_TYPES.office_worker, w.d).party;
+    check('the first lesson is never interrupted', raise(p, 'slow', w.world) === false);
+  }
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
 process.exit(failures ? 1 : 0);

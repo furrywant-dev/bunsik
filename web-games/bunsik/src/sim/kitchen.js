@@ -217,6 +217,10 @@ export function updateKitchen(kitchen, dt, d = FULL_SHOP) {
   }
 
   let finished = 0;
+  // How long each plate has stood there. Nobody has to be told a plate goes
+  // cold; the shop has to be told, because an uncleared pass is invisible
+  // from the floor until somebody eats off it.
+  for (const plate of kitchen.shelf) plate.age = (plate.age || 0) + dt;
   for (const job of kitchen.hobs) {
     if (job.left > 0) job.left = Math.max(0, job.left - dt * rate);
   }
@@ -228,7 +232,7 @@ export function updateKitchen(kitchen, dt, d = FULL_SHOP) {
     // A plate that came off the heat while somebody was being hurried over
     // it carries that to the table. It looks the same on the shelf bar one
     // mark, and the person who eats it can tell.
-    kitchen.shelf.push({ dish, rushed: Math.random() < (kitchen.rush || 0) });
+    kitchen.shelf.push({ dish, rushed: Math.random() < (kitchen.rush || 0), age: 0 });
     kitchen.hobs.splice(i, 1);
     // The newest plate is the one the hand is still setting down. Only one at
     // a time: two arms through one hatch is not a thing a kitchen does.
@@ -291,9 +295,10 @@ export function takeWanted(kitchen, wanted, nearX) {
 // Putting a plate back, for a carrier whose party walked out from under them.
 // It goes back on the shelf if the shelf will take it, and otherwise it is
 // simply lost, the same as it would be in a real kitchen.
-export function putBack(kitchen, dishId, d = FULL_SHOP, rushed = false) {
+export function putBack(kitchen, dishId, d = FULL_SHOP, rushed = false, age = 0) {
   if (kitchen.shelf.length >= d.outputCap) return false;
-  kitchen.shelf.push({ dish: dishId, rushed });
+  // It does not get any warmer for having been carried round the room.
+  kitchen.shelf.push({ dish: dishId, rushed, age });
   return true;
 }
 
