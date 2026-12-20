@@ -27,7 +27,7 @@ import { CUSTOMER_TYPES } from './data/customers.js';
 import { MENU } from './data/menu.js';
 import { makeLook, drawCharacter, drawRobot } from './render/character.js';
 import {
-  drawFloor, drawPass, drawPassFront, drawTakeaway, drawStools,
+  drawFloor, drawPass, drawPassFront, drawPassBoard, passBoardRect, drawTakeaway, drawStools,
   drawTableTop, drawKiosk, drawSelfBar,
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
@@ -1229,7 +1229,14 @@ function render() {
     drawWayIn(ctx, PASS.stand.x, PASS.stand.y, Math.min(1, game.throughT / WAY_IN));
   }
   // Bubbles and floating money always sit above the furniture.
-  for (const p of game.parties) drawPartyOverlay(ctx, p);
+  const boardRect = passBoardRect();
+  for (const p of game.parties) drawPartyOverlay(ctx, p, boardRect);
+  // The two kitchen counts go over everybody, bubbles included. They were
+  // painted on the counter with the rest of the room, which read well in an
+  // empty shop and not at all in a busy one: a customer at the end table puts
+  // a speech bubble straight through them, and a readout you cannot read when
+  // the shop is full is a readout for the wrong half of the game.
+  drawPassBoard(ctx, game.kitchen, game.derived);
 
   drawHud();
   drawOverlays();

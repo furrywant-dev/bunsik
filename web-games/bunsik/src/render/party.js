@@ -87,6 +87,25 @@ function statusIcon(ctx, key, x, y, scale = 1) {
 // What this party still wants, and how long they will go on wanting it.
 const ORDER_NAME = 11;
 
+// The same dish counted rather than repeated, and how wide that comes out.
+// Measured in two places - once to draw the bubble, once to decide whether it
+// is about to land on the kitchen counts - so it is worked out in one.
+function stackWants(left) {
+  const stack = [];
+  for (const id of left) {
+    const seen = stack.find((s) => s.id === id);
+    if (seen) seen.n += 1;
+    else stack.push({ id, n: 1 });
+  }
+  return stack;
+}
+
+function measureWants(ctx, stack) {
+  const labels = stack.map((s) => (s.n > 1 ? `${nameOf(MENU[s.id])} ×${s.n}` : nameOf(MENU[s.id])));
+  const cell = Math.max(30, ...labels.map((n) => textWidth(ctx, n, ORDER_NAME, 700) + 6));
+  return { labels, cell, w: 12 + stack.length * cell };
+}
+
 function wantsBubble(ctx, p, hx, hy, alpha) {
   const left = p.ordered.slice(p.servedCount);
   if (!left.length) return;
@@ -104,16 +123,9 @@ function wantsBubble(ctx, p, hx, hy, alpha) {
   // sits in is tighter: the player has to read these at a glance while
   // running, so what matters is which dish and how many, not how much room the
   // reading takes.
-  const stack = [];
-  for (const id of left) {
-    const seen = stack.find((s) => s.id === id);
-    if (seen) seen.n += 1;
-    else stack.push({ id, n: 1 });
-  }
+  const stack = stackWants(left);
 
-  const labels = stack.map((s) => (s.n > 1 ? `${nameOf(MENU[s.id])} ×${s.n}` : nameOf(MENU[s.id])));
-  const cell = Math.max(30, ...labels.map((n) => textWidth(ctx, n, ORDER_NAME, 700) + 6));
-  const w = 12 + stack.length * cell;
+  const { labels, cell, w } = measureWants(ctx, stack);
   const h = 46;
   // Laid out from the box the bubble actually drew, not from hy. bubble()
   // puts its box fourteen pixels above the point it is given, to leave room
@@ -224,12 +236,35 @@ function drawComplaint(ctx, p, hx, hy) {
   }
 }
 
-export function drawPartyOverlay(ctx, p) {
+// How far out from the head each bubble below reaches. The order bubble is
+// as wide as the dishes in it, so it is measured rather than assumed: a party
+// of four wanting three different things is half a shop wide.
+function bubbleReach(ctx, p) {
+  if (p.state === 'awaiting_order' || p.state === 'waiting') {
+    const left = p.ordered.slice(p.servedCount);
+    if (!left.length) return 0;
+    return measureWants(ctx, stackWants(left)).w / 2;
+  }
+  if (p.state === 'billing') return 35;
+  return 26;
+}
+
+export function drawPartyOverlay(ctx, p, keepOut = null) {
   if (p.gone) return;
   let topY = Infinity;
   for (const m of p.members) topY = Math.min(topY, p.y + m.oy);
   const hx = p.x;
-  const hy = topY - 76;
+  let hy = topY - 76;
+  // The kitchen counts are the one thing on the floor that must stay readable
+  // whatever else is happening, so a bubble that would land on them goes up
+  // instead. Only the party sat under them is moved, and only while it has
+  // something to say: the tail still points at the right head, from higher up.
+  if (keepOut && hy > keepOut.y) {
+    const reach = bubbleReach(ctx, p);
+    if (reach && hx + reach > keepOut.x && hx - reach < keepOut.x + keepOut.w) {
+      hy = keepOut.y;
+    }
+  }
 
   // Somebody who has not ordered yet already knows what they want, so the
   // bubble shows it — faded, because you have not been told. A row of
