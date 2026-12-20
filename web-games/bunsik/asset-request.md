@@ -775,3 +775,63 @@ no background, no shadows on the ground.
 
 용량은 3장 합쳐 약 1.2MB 늘어납니다. 현재 5.0MB / CrazyGames 한도 20MB라
 여유 있습니다.
+
+---
+
+## 프롬프트 16 — 벽 메뉴판의 영어판 (배경 6장)
+
+영어로 들어온 사람의 첫 화면에 한글 열 글자(떡볶이·순대·오뎅…)가 그대로 보입니다. 이 명패는 배경 그림 안에 그려져 있어서 코드로는 못 바꿉니다.
+
+바꿔야 할 것은 벽 명패 열 칸뿐이고, 방의 나머지는 한 픽셀도 달라지면 안 됩니다. 바닥선·창구 위치·카운터 높이가 전부 그 그림 기준으로 측정돼 있어서, 방이 다시 그려지면 좌표가 전부 어긋납니다.
+
+**한 번에 한 장씩, 여섯 번 요청**하세요. 매번 해당 파일 하나만 첨부합니다.
+
+- `bg-shop-wood-small.webp`
+- `bg-shop-wood-mid.webp`
+- `bg-shop-wood-large.webp`
+- `bg-shop-steel-small.webp`
+- `bg-shop-steel-mid.webp`
+- `bg-shop-steel-large.webp`
+
+재어 둔 값(10평 원목 기준): 명패 열 칸은 가로 336~1600px, 세로 247~326px 자리에 있고, 한 칸이 가로 약 110px · 세로 80px입니다. 영어 단어는 한글 두세 글자보다 훨씬 길어서 글자 크기를 칸마다 달리 잡아야 하고, 두 칸은 두 줄로 앉혀야 합니다.
+
+```
+A picture of a Korean snack bar is attached.
+
+Change one thing only: the row of ten small sign plaques on the back wall.
+Everything else in the room must come back exactly as it is — the awning, the
+hanging lamp, the wall shelves, the counter and its panels, the serving hatch,
+the window, the doorway, the floor, the wall colour, the light falling across
+it. Do not re-stage it, do not re-light it, do not re-crop it, do not restyle
+it, do not move the camera.
+
+Each plaque keeps its own position, size, shape, rounded border, fill colour,
+drop shadow and the way the light sits on it. Only the lettering inside
+changes. Replace the Korean word on each plaque, left to right, with:
+
+  1  Tteokbokki
+  2  Sundae
+  3  Fish Cake
+  4  Fritters
+  5  Ramen
+  6  Chewy Noodles
+  7  Bibimbap
+  8  Dumplings
+  9  Kimbap
+  10 Drinks
+
+Set them in the same bold, slightly rounded hand-painted sign lettering, in
+the same dark brown the Korean was, with the same soft highlight. English
+words are much longer than two or three Korean characters, so let the type
+size differ from plaque to plaque: each word should fill its own plaque with a
+small even margin on all four sides, and no word may overflow its plaque or
+touch its border. Set "Fish Cake" and "Chewy Noodles" on two lines, centred.
+
+Spell every word exactly as written above. No other text anywhere in the
+picture.
+
+Return the whole room, same framing, 1920 x 1080. No watermark, no border,
+no frame.
+```
+
+받으시면 `web-games/bunsik/store/` 아무 데나 두고 파일 이름만 알려 주세요. 방이 미세하게 달라져도 괜찮게, 제가 명패 띠만 잘라내 투명 오버레이로 저장하고 영어일 때만 그 위에 덮어 그리겠습니다. 배경 파일 자체는 건드리지 않으므로 좌표도 용량도 그대로입니다.
