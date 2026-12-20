@@ -16,7 +16,7 @@ import { createWallet, dailyCostOf } from '../src/sim/economy.js';
 import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, needsSoothing, trySoothe } from '../src/sim/customer.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
 import { createDay, updateDay, startNextDay, snapshotWallet, noteArrival, spawnIntervalFor } from '../src/sim/day.js';
-import { createProgress, derive, buy } from '../src/sim/progress.js';
+import { createProgress, derive, buy, offers } from '../src/sim/progress.js';
 import { applyEvent, DAY_EVENTS } from '../src/data/events.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
@@ -77,6 +77,11 @@ function build(size, ops, seed) {
     parties: g.parties, wallet, occupancy: g.occupancy, derived: d, cues: [],
     day: g.day, progress,
   };
+  g.day.number = Number(process.env.FROM_DAY || 1);
+  g.progress.day = g.day.number;
+  g.d = applyEvent(derive(progress), EVENT, rng(seed ^ 0x9e3779b9));
+  g.world.derived = g.d;
+  g.helpers = createHelpers(g.d, []);
   g.room = shopRoom('wood', size);
   if (EVENT) g.day.event = EVENT;
   snapshotWallet(g.day, wallet);
@@ -237,6 +242,7 @@ const EVENT = DAY_EVENTS[process.env.EVENT || ''] ? process.env.EVENT : null;
 // The day's own weather reaches the shop the way it does in the game: through
 // the derived numbers, remade each morning.
 function reshape(g) {
+  g.progress.day = g.day.number;
   g.d = applyEvent(derive(g.progress), g.day.event, g.rand);
   g.world.derived = g.d;
   g.helpers = createHelpers(g.d, g.helpers);
@@ -316,6 +322,18 @@ function runDay(g) {
     }
   }
   reshape(g);
+  // SURVIVE=1 plays the settlement screen the way somebody trying to stay
+  // open plays it: spend what is there, cheapest useful thing first, and keep
+  // two days' wages back. A shop that banks its takings and buys nothing dies
+  // to the rent, and a shop that spends to the last won is dead by Thursday.
+  if (SURVIVE) {
+    for (let i = 0; i < 6; i++) {
+      const keep = dailyCostOf(g.d) * 2;
+      const want = offers(g.progress).find((o) => g.wallet.money - o.price > keep);
+      if (!want || !buy(g.progress, want.id, g.wallet)) break;
+      reshape(g);
+    }
+  }
   snapshotWallet(g.day, g.wallet);
   return out;
 }
@@ -363,6 +381,10 @@ function fillKitchen(size) {
 }
 const HIRE = process.argv.includes('--hire');
 const DISHES = Number(process.env.DISHES || 0);
+// SURVIVE=1 asks a different question from the rest of this file: not what a
+// shop earns in three days, but how many days it lasts before it cannot pay
+// for its own opening.
+const SURVIVE = !!process.env.SURVIVE;
 const DAYS = Number(process.env.DAYS || 3);
 // Twelve runs of three days is quick but loose: the same settings measured
 // twice came back four to five per cent apart, so a gap under about a tenth
@@ -375,7 +397,8 @@ const ONLY = process.env.ONLY || '';
 for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
-  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일');
+  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
+    + (SURVIVE ? '  버틴날' : ''));
   for (const size of ['small', 'mid', 'large']) {
     let ops = ops0;
     const s = SHOP_SIZES[size];
@@ -390,11 +413,13 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     // afforded on day one is held back by its price or by its shape.
     if (hand < 0 && !process.env.CEILING) { console.log(`${s.pyeong}평  (시작 자금 부족)`); continue; }
     let served = 0; let walk = 0; let take = 0; let net = 0; let walked = 0; let end = 0;
-    let satSum = 0; let satCount = 0; let rep = 0;
+    let satSum = 0; let satCount = 0; let rep = 0; let lasted = 0;
     let gripes = 0; let fixed = 0; let comped = 0;
     for (let r = 0; r < RUNS; r++) {
       const g = build(size, ops, 1234 + r * 7919);
       for (let dyn = 0; dyn < DAYS; dyn++) {
+        if (g.progress.closed) { lasted += dyn; break; }
+        if (dyn === DAYS - 1) lasted += DAYS;
         const o = runDay(g);
         served += o.served; walk += o.walkouts; take += o.takings;
         net += o.takings - o.cost; walked += o.walked;
@@ -407,14 +432,15 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     const n = RUNS * DAYS;
     const f = (v) => Math.round(v).toLocaleString().padStart(8);
     console.log(
-      `${String(s.pyeong).padStart(2)}평 ${f(hand)} ${f(dailyCostOf(derive(Object.assign(createProgress(), { shop: { size, owner: 'owner', look: 'wood' }, ops: { ...createProgress().ops, ...ops } }))))}`
+      `${String(s.pyeong).padStart(2)}평 ${f(hand)} ${f(dailyCostOf(derive(Object.assign(createProgress(), { day: Number(process.env.FROM_DAY || 1), shop: { size, owner: 'owner', look: 'wood' }, ops: { ...createProgress().ops, ...ops } }))))}`
       + ` ${(served / n).toFixed(1).padStart(8)} ${(walk / n).toFixed(1).padStart(7)}`
       + ` ${f(take / n)} ${f(net / n)} ${f(walked / n)} ${f(end / RUNS)}`
       + ` ${(satCount ? satSum / satCount : 0).toFixed(2).padStart(5)}`
       + ` ${(rep / RUNS).toFixed(2).padStart(5)}`
       + ` ${(gripes / n).toFixed(1).padStart(6)}`
       + ` ${(gripes ? fixed / gripes : 0).toFixed(2).padStart(5)}`
-      + ` ${Math.round(comped / n).toLocaleString().padStart(7)}`,
+      + ` ${Math.round(comped / n).toLocaleString().padStart(7)}`
+      + (SURVIVE ? ` ${(lasted / RUNS).toFixed(1).padStart(6)}일` : ''),
     );
   }
 }

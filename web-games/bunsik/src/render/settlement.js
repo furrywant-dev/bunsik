@@ -9,7 +9,7 @@ import { CUSTOMER_TYPES, TEMPERS } from '../data/customers.js';
 import { MENU } from '../data/menu.js';
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import { say, nameOf, hintOf } from '../i18n.js';
-import { MORALE } from '../data/operations.js';
+import { MORALE, BROKE } from '../data/operations.js';
 import { DAY_EVENTS } from '../data/events.js';
 
 const PANEL = { w: 940, h: 560 };
@@ -73,23 +73,28 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
   fillRound(ctx, PX, PY, PANEL.w, PANEL.h, 20, '#fdf6ea');
   fillRound(ctx, PX, PY, PANEL.w, 60, 20, '#c0442f');
   fillRound(ctx, PX, PY + 40, PANEL.w, 20, 0, '#c0442f');
-  text(ctx, say('settle.closed', { n: record.number }), WORLD_W / 2, PY + 39, {
-    size: 26, color: '#fff', align: 'center', weight: 800,
-  });
+  const shut = (record.arrears || 0) >= BROKE.grace;
+  text(ctx, shut ? say('settle.shut') : say('settle.closed', { n: record.number }),
+    WORLD_W / 2, PY + 39, {
+      size: 26, color: '#fff', align: 'center', weight: 800,
+    });
 
   drawBooks(ctx, record);
   drawCounts(ctx, record);
-  drawTomorrow(ctx, record);
+  // Owing money outranks the weather: if the shop may not open again there is
+  // no point telling anybody it is going to rain.
+  if (record.arrears) drawArrears(ctx, record, wallet);
+  else drawTomorrow(ctx, record);
   if (crew && crew.staff > 0) drawCrew(ctx, crew);
   drawFaces(ctx, record);
-  drawUpgrades(ctx, offers, wallet, fixed);
-  if (bought) drawBought(ctx, bought);
+  if (!shut) drawUpgrades(ctx, offers, wallet, fixed);
+  if (bought && !shut) drawBought(ctx, bought);
 
-  drawButton(ctx, NEXT_BUTTON, say('settle.openTomorrow'), 0);
-  if (rewardOffered(record, adState)) drawRewardButton(ctx, record);
+  drawButton(ctx, NEXT_BUTTON, say(shut ? 'settle.startAgain' : 'settle.openTomorrow'), 0);
+  if (!shut && rewardOffered(record, adState)) drawRewardButton(ctx, record);
   // What came of the last offer, said where the offer was, so the answer lands
   // where the player was looking.
-  if (adState && adState.note) {
+  if (!shut && adState && adState.note) {
     text(ctx, say(adState.note), REWARD_BUTTON.x + REWARD_BUTTON.w / 2,
       REWARD_BUTTON.y - 14, {
         size: 14, color: adState.note === 'settle.adDone' ? '#1f6f52' : '#8a8070',
@@ -239,25 +244,61 @@ function drawCounts(ctx, record) {
 const EVENT_INK = {
   rain: '#3d8bfd', festival: '#e08b00', hot: '#c22a3f', shortage: '#8a5cf0',
   rowdy: '#c22a3f', noshow: '#5a4a3c', buzz: '#1f6f52',
+  group: '#11769c', takeout: '#b06018', critic: '#3c3c48',
 };
 
 function drawTomorrow(ctx, record) {
   const id = record.nextEvent;
-  if (!id || !DAY_EVENTS[id]) return;
-  const ink = EVENT_INK[id] || '#5a4a3c';
+  const rise = record.rentRise || 0;
+  if ((!id || !DAY_EVENTS[id]) && !rise) return;
+  const ink = id && EVENT_INK[id] ? EVENT_INK[id] : '#b07a16';
   const x = PX + 40;
   const w = 422;
   fillRound(ctx, x, PY + 438, w, 48, 12, '#f1e8d8');
   fillRound(ctx, x, PY + 438, 5, 48, 2.5, ink);
   text(ctx, say('day.tomorrow'), x + 16, PY + 457, {
-    size: 10, color: '#b5ab99', weight: 800,
+    size: 11, color: '#a8a090', weight: 800, spacing: 0.6,
   });
-  const name = say(`day.${id}.name`);
+  // A rent rise is a kind of day too, and the only one the player cannot
+  // spend their way out of on the night. When it lands on a day that already
+  // has a name, it is said after it rather than instead of it: both are
+  // things tomorrow does, and leaving either out makes the books a lie.
+  const name = id && DAY_EVENTS[id] ? say(`day.${id}.name`) : say('settle.rentUpName');
   text(ctx, name, x + 16, PY + 476, { size: 15, color: ink, weight: 800 });
   const at = x + 16 + textWidth(ctx, name, 15, 800) + 12;
-  const note = say(`day.${id}.note`);
+  const parts = [];
+  if (id && DAY_EVENTS[id]) parts.push(say(`day.${id}.note`));
+  if (rise) parts.push(say('settle.rentUp', { money: rise.toLocaleString() }));
+  const note = parts.join(' ');
   text(ctx, note, at, PY + 475, {
     size: fit(ctx, note, 12, x + w - 14 - at, 600), color: '#8a8070', weight: 600,
+  });
+}
+
+function drawArrears(ctx, record, wallet) {
+  const n = record.arrears || 0;
+  if (!n) return;
+  const shut = n >= BROKE.grace;
+  const x = PX + 40;
+  const w = 422;
+  const y = PY + 438;
+  fillRound(ctx, x, y, w, 48, 12, shut ? '#f6dcd8' : '#f6ecd3');
+  fillRound(ctx, x, y, 5, 48, 2.5, shut ? '#c0442f' : '#e08b00');
+  text(ctx, say(shut ? 'settle.shutTitle' : 'settle.oweTitle'), x + 16, y + 19, {
+    size: 11, color: shut ? '#c0442f' : '#b07a16', weight: 800, spacing: 0.6,
+  });
+  // The rent rise still gets said on a warning night. That night is the one
+  // where knowing it matters most, and the warning took the band the weather
+  // would have used: a player told they have one day left, and not told the
+  // room costs more from tomorrow, has been warned about the wrong thing.
+  const parts = [say(shut ? 'settle.shutNote' : 'settle.oweNote',
+    { money: Math.abs(Math.round(wallet.money)).toLocaleString() })];
+  if (!shut && record.rentRise) {
+    parts.push(say('settle.rentUp', { money: record.rentRise.toLocaleString() }));
+  }
+  const note = parts.join(' ');
+  text(ctx, note, x + 16, y + 38, {
+    size: fit(ctx, note, 13, w - 30, 600), color: '#6b6355', weight: 600,
   });
 }
 

@@ -25,12 +25,14 @@ import { MENU } from './menu.js';
 // problems is turned up and another is turned down.
 //
 //   crowd     multiplies the gap between arrivals. Above 1 is a quiet day.
+//   favour    a kind of customer the day keeps sending, and how often
 //   patience  multiplies how long everybody will sit there
 //   thirst    multiplies how fast the self-serve bar empties
 //   off       how many dishes are short today
 //   rowdy     chance that an arrival is one of the difficult ones
 //   staffOut  part-timers who did not turn up. The wage is paid regardless.
 //   tipMult   multiplies the chance of a tip
+//   repMult   multiplies how far today's showing moves what people think
 //
 //   needs     what has to be true of the shop for this day to be drawn at all
 //   weight    how often it comes up against the others, and against PLAIN
@@ -38,34 +40,34 @@ import { MENU } from './menu.js';
 export const DAY_EVENTS = {
   rain: {
     id: 'rain',
-    weight: 16,
-    crowd: 1.42, patience: 1.26,
+    weight: 14,
+    crowd: 1.5, patience: 1.26,
   },
   festival: {
     id: 'festival',
-    weight: 13,
-    crowd: 0.6,
+    weight: 14,
+    crowd: 0.52,
   },
   hot: {
     id: 'hot',
-    weight: 12,
-    thirst: 2.4, patience: 0.88,
+    weight: 13,
+    thirst: 2.8, patience: 0.84,
   },
   shortage: {
     id: 'shortage',
-    weight: 11,
-    off: 2, crowd: 1.22,
+    weight: 12,
+    off: 3, crowd: 1.3,
     needs: (d) => d.dishes.size >= 4,
   },
   rowdy: {
     id: 'rowdy',
-    weight: 11,
-    rowdy: 0.38,
+    weight: 13,
+    rowdy: 0.46,
   },
   // Not the day to have been counting on a second pair of hands.
   noshow: {
     id: 'noshow',
-    weight: 10,
+    weight: 12,
     staffOut: 1,
     needs: (d) => (d.staff || 0) >= 1,
   },
@@ -73,17 +75,44 @@ export const DAY_EVENTS = {
   // gets written about, so this is the only event the player can make happen.
   buzz: {
     id: 'buzz',
-    weight: 12,
+    weight: 11,
     crowd: 0.72, patience: 1.15, tipMult: 2.4,
     needs: (d) => (d.reputation ?? 0) >= 0.62,
+  },
+  // A coach party, a club, a class let out early: whatever the reason, they
+  // come in threes and they want the big tables. A small room fills on the
+  // first one and spends the day turning singles away at the door.
+  group: {
+    id: 'group',
+    weight: 12,
+    favour: { type: 'school_group', chance: 0.5 },
+  },
+  // Everybody wants it in a bag. Nobody takes a seat, so the room is not the
+  // thing that runs out — the pass is. The shop that bought the takeaway
+  // counter has a very good day and the shop that did not has a queue.
+  takeout: {
+    id: 'takeout',
+    weight: 11,
+    crowd: 0.78, favour: { type: 'delivery_rider', chance: 0.55 },
+  },
+  // Somebody is in with a notebook. Today counts for more than today: whatever
+  // the shop does, people hear about it twice as loudly. The one day where
+  // answering a raised hand is worth more than the plate it costs.
+  critic: {
+    id: 'critic',
+    weight: 9,
+    repMult: 2.6,
+    needs: (d) => (d.reputation ?? 0) >= 0.3,
   },
 };
 
 // How much of the time nothing in particular happens. Set against the weights
-// above this puts something on about two days in five: often enough that the
-// night before is worth reading, rare enough that an ordinary day still feels
-// like the shop's own baseline rather than a gap between events.
-export const PLAIN_WEIGHT = 86;
+// above this puts something on about three days in five. It was two in five to
+// begin with, and an ordinary day stopped being the shop's own baseline and
+// became the gap between the days worth planning for — which is the wrong way
+// round when the night before is where the planning happens. A week with four
+// kinds of day in it is a week with four decisions in it.
+export const PLAIN_WEIGHT = 58;
 
 // The first two days are always ordinary. The opening day is a lesson and the
 // one after it is the first time the player runs the place unaided; neither is
@@ -119,6 +148,8 @@ export function applyEvent(d, id, rand = Math.random) {
   if (e.patience) out.patience = (d.patience || 1) * e.patience;
   if (e.thirst) out.thirst = (d.thirst || 1) * e.thirst;
   if (e.rowdy) out.rowdy = Math.max(d.rowdy || 0, e.rowdy);
+  if (e.favour) out.favour = e.favour;
+  if (e.repMult) out.repMult = (d.repMult || 1) * e.repMult;
   if (e.tipMult) out.tipMult = (d.tipMult || 1) * e.tipMult;
   // The hands that did not turn up. The wage is left where it is on purpose:
   // `dailyCost` is not touched, so a shop that was counting on two people

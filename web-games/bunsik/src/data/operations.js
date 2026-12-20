@@ -103,6 +103,16 @@ export function moraleRate(morale, [low, high]) {
 // `settle` is how much of a day's verdict the reputation takes on, so one bad
 // service is a dent and a bad week is a quiet shop. `crowd` is what it is
 // worth: the interval between arrivals at nothing, and at everything.
+// How long a shop may trade while it owes money. Two settlements: the first
+// is a bad night, the second is the end of it. One would be a coin toss on a
+// quiet day and three is a number nobody can hold in their head while they
+// are deciding whether to take on another pair of hands.
+//
+// The warning on the first night is the whole point of the grace. A game that
+// ends without having told you it was about to end has not set you a problem,
+// it has played a trick on you.
+export const BROKE = { grace: 2 };
+
 export const REPUTATION = {
   start: 0.5,
   settle: 0.34,
@@ -126,10 +136,13 @@ export function dayVerdict(record) {
   return kept * (1 - REPUTATION.careShare + REPUTATION.careShare * care);
 }
 
-export function reputationAfter(rep, record) {
+// `loudness` is how far today travels. It is 1 on an ordinary day and higher
+// when somebody was in with a notebook: the same day's work, heard twice over.
+export function reputationAfter(rep, record, loudness = 1) {
   const v = dayVerdict(record);
   if (v === null) return rep;
-  return Math.max(0, Math.min(1, rep + (v - rep) * REPUTATION.settle));
+  const settle = Math.min(0.95, REPUTATION.settle * loudness);
+  return Math.max(0, Math.min(1, rep + (v - rep) * settle));
 }
 
 export const STAFF = {

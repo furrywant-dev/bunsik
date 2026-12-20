@@ -9,7 +9,7 @@ import {
   ORDER_MODES, PAY_MODES, STAFF, ROBOT, BONUS, MORALE, REPUTATION,
 } from '../data/operations.js';
 import { MENU } from '../data/menu.js';
-import { shopSize, DEFAULT_SHOP_SIZE } from '../data/shops.js';
+import { shopSize, DEFAULT_SHOP_SIZE, rentFor } from '../data/shops.js';
 import {
   KITCHEN_ROLES, KITCHEN_ROLE_IDS, crewOf, paceOf, kitchenWages,
 } from '../data/kitchen-crew.js';
@@ -28,6 +28,12 @@ export function createProgress() {
     reputation: REPUTATION.start,
     // Chosen before the first customer, and never changed after.
     shop: { size: DEFAULT_SHOP_SIZE, owner: OWNER_CHOICES[0], look: DEFAULT_LOOK },
+    // Which day the shop is on, and how many settlements in a row it has
+    // finished owing money. Both live here rather than on the day because
+    // both outlive a day: the rent is worked out from the first and the shop
+    // is shut on the second.
+    day: 1,
+    arrears: 0,
   };
 }
 
@@ -86,6 +92,10 @@ export function priceOf(progress, id) {
 export function derive(progress) {
   const ops = progress.ops;
   const size = shopSize(progress.shop?.size);
+  // What the shop is paying for the room this week. `progress.day` is kept in
+  // step with the day count by whoever opens the shop, because the rent is the
+  // one derived number that depends on how long the place has been open.
+  const rent = rentFor(size, progress.day || 1);
   const dishes = new Set();
   for (const dish of Object.values(MENU)) {
     if (!dish.unlockCost || valueAt(dish.id, levelOf(progress, dish.id))) dishes.add(dish.id);
@@ -109,7 +119,7 @@ export function derive(progress) {
     barCount: size.barSeats,
     staffMax: size.staffMax,
     robotMax: size.robotMax,
-    rent: size.dailyRent,
+    rent,
     cookMult: valueAt('griddle', levelOf(progress, 'griddle')),
     outputCap: valueAt('pass', levelOf(progress, 'pass')),
     // What the kitchen behind the wall can do. How many plates it has on at
@@ -131,7 +141,7 @@ export function derive(progress) {
     payMode,
     staff: ops.staff,
     robots: ops.robots,
-    dailyCost: size.dailyRent + ops.staff * STAFF.dailyWage + ops.robots * ROBOT.dailyUpkeep
+    dailyCost: rent + ops.staff * STAFF.dailyWage + ops.robots * ROBOT.dailyUpkeep
       + kitchenWages(hired)
       + (orderMode.dailyUpkeep || 0) + (payMode.dailyUpkeep || 0),
   };

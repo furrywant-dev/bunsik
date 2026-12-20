@@ -265,7 +265,11 @@ function giveUpShop() {
   game.progress.levels = fresh.levels;
   game.progress.ops = fresh.ops;
   game.progress.morale = fresh.morale;
+  game.progress.reputation = fresh.reputation;
   game.progress.shop = fresh.shop;
+  game.progress.day = 1;
+  game.progress.arrears = 0;
+  game.progress.closed = false;
   Object.assign(game.day, createDay());
   for (const p of game.parties) {
     for (const k of p.seatKeys) game.occupancy.delete(k);
@@ -496,6 +500,13 @@ const FIRST_AD_DAY = 3;
 // ad for the bonus is left alone — two adverts in one breath is the thing that
 // makes people close the tab.
 function openTomorrow() {
+  // A shop that has shut does not open tomorrow. The button under the books
+  // says so, and pressing it puts the opening screen back: a real choice
+  // again, not the old shop wearing a new front.
+  if (game.progress.closed) {
+    giveUpShop();
+    return;
+  }
   if (game.day.number >= FIRST_AD_DAY && !game.ad.rewardedUsed) {
     // Both ways out open tomorrow. An ad that was never filled, or one an
     // adblocker stopped, must not leave somebody stuck on last night's books
@@ -639,6 +650,16 @@ function update(dt) {
     const press = consumePress();
     if (!press) return;
 
+    // Nothing on this screen but the one button once the shop has closed:
+    // the rows are not drawn, so a press that lands where one used to be is a
+    // press on nothing.
+    if (game.progress.closed) {
+      if (press.confirm || hitNextButton(press.x, press.y)) {
+        cue('button');
+        openTomorrow();
+      }
+      return;
+    }
     if (!press.confirm && hitRewardButton(press.x, press.y, game.day.record, game.ad)) {
       watchForBonus();
       return;
@@ -844,6 +865,11 @@ function refreshShop() {
   // The shop as it is, bent into whatever shape today happens to be. One
   // place, so there is no way for the screen and the sim to be running
   // different days.
+  //
+  // The day count goes onto progress first, because the rent is worked out
+  // from it and derive() has no other way to know how long the place has
+  // been open.
+  game.progress.day = game.day ? game.day.number : 1;
   game.derived = applyEvent(derive(game.progress), game.day && game.day.event);
   game.offers = offers(game.progress);
   game.helpers = createHelpers(game.derived, game.helpers);
@@ -889,6 +915,9 @@ const EVENT_TINT = {
   rowdy: 'rgba(194,42,63,.82)',
   noshow: 'rgba(90,74,60,.86)',
   buzz: 'rgba(31,111,82,.86)',
+  group: 'rgba(17,118,156,.86)',
+  takeout: 'rgba(176,96,24,.86)',
+  critic: 'rgba(60,60,72,.88)',
 };
 
 // Today's dishes that are not coming, as words.
@@ -1167,7 +1196,14 @@ function sceneWords() {
   if (view.portrait) return say('a11y.turn');
   if (game.phase === 'start') return say('a11y.start');
   if (game.paused) return say('a11y.paused');
-  if (game.day.phase === 'settlement') return say('a11y.settle');
+  if (game.day.phase === 'settlement') {
+    // Owing money is the one thing on this screen somebody must not have to
+    // see to know about.
+    const r = game.day.record;
+    if (r && r.closed) return say('a11y.settleShut');
+    if (r && r.arrears) return say('a11y.settleOwing');
+    return say('a11y.settle');
+  }
   if (game.kitchenView) {
     return say('a11y.kitchen', {
       who: game.pushing ? say(`crew.${game.pushing}`) : say('a11y.nobody'),
@@ -1280,16 +1316,21 @@ function a11yControls() {
   }
 
   if (game.day.phase === 'settlement') {
-    game.offers.forEach((o, i) => {
-      if (i >= 6) return;
-      add(`buy-${o.id}`, o.price
-        ? `${nameOf(o)} · ${o.price.toLocaleString()}`
-        : nameOf(o), upgradeRowRect(i), { disabled: o.price > game.wallet.money });
-    });
-    if (rewardOffered(game.day.record, game.ad)) {
-      add('reward', say('settle.adBonus'), REWARD_BUTTON);
+    // A shop that has closed has nothing on the shelf and no tomorrow to buy
+    // for: one button, and it starts a new shop.
+    const shut = !!game.progress.closed;
+    if (!shut) {
+      game.offers.forEach((o, i) => {
+        if (i >= 6) return;
+        add(`buy-${o.id}`, o.price
+          ? `${nameOf(o)} · ${o.price.toLocaleString()}`
+          : nameOf(o), upgradeRowRect(i), { disabled: o.price > game.wallet.money });
+      });
+      if (rewardOffered(game.day.record, game.ad)) {
+        add('reward', say('settle.adBonus'), REWARD_BUTTON);
+      }
     }
-    add('next-day', say('settle.openTomorrow'), NEXT_BUTTON);
+    add('next-day', say(shut ? 'settle.startAgain' : 'settle.openTomorrow'), NEXT_BUTTON);
     return out;
   }
 

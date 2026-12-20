@@ -18,7 +18,7 @@ export const SHOP_SIZES = {
     blurb: 'Mostly counter seats. Cheap to keep open.',
     blurbKo: '거의 바 자리. 유지비가 싸다.',
     startingMoney: 42000,
-    dailyRent: 11000,
+    dailyRent: 13000,
     tables: 1,
     maxTables: 2,
     barSeats: 3,
@@ -42,7 +42,7 @@ export const SHOP_SIZES = {
     blurb: 'Room for groups, rent you have to earn.',
     blurbKo: '단체도 받지만, 월세를 벌어야 한다.',
     startingMoney: 24000,
-    dailyRent: 26000,
+    dailyRent: 31000,
     tables: 3,
     maxTables: 4,
     barSeats: 3,
@@ -76,7 +76,7 @@ export const SHOP_SIZES = {
     // day more rather than seven. At seven it ran a sixteen per cent bigger
     // service on a twenty-five per cent bigger wage bill, which is a shop
     // nobody would sign for.
-    dailyRent: 29000,
+    dailyRent: 36000,
     tables: 5,
     maxTables: 6,
     barSeats: 3,
@@ -103,4 +103,34 @@ export function shopSize(id) {
 // Seats the shop has before a single upgrade is bought.
 export function seatsOf(size) {
   return size.tables * 3 + size.barSeats;
+}
+
+// The rent goes up. Not because a landlord is a villain, but because a shop
+// that can be run at a profit on day five and run the same way on day fifty
+// is not a shop, it is a screensaver: once the player works the place out,
+// nothing ever asks them to work it out again. A rent that climbs every week
+// turns a settled routine into something with a shelf life, and the only
+// answer to it is to grow — more seats, more hands, a faster kitchen.
+//
+// A week at a time, so a rise lands on the books the player is already
+// reading, and it is announced the night before like any other kind of day.
+// It stops climbing eventually: past about double, the shop is not a harder
+// problem, it is an impossible one, and an impossible one is not a problem.
+export const RENT = { every: 7, step: 0.28, cap: 4.6 };
+
+export function rentWeek(day = 1) {
+  return Math.floor((Math.max(1, day) - 1) / RENT.every);
+}
+
+export function rentFor(size, day = 1) {
+  const mult = Math.min(RENT.cap, 1 + RENT.step * rentWeek(day));
+  // Down to the nearest 500, so the cap is a cap and the figure on the books
+  // is a number somebody could say out loud.
+  return Math.floor((size.dailyRent * mult) / 500) * 500;
+}
+
+// Is tomorrow the day it goes up, and by how much?
+export function rentRiseOn(size, day) {
+  if (rentWeek(day) === rentWeek(day - 1)) return 0;
+  return rentFor(size, day) - rentFor(size, day - 1);
 }

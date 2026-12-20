@@ -12,7 +12,7 @@ import { dataModule } from './sdk.js';
 import { UPGRADE_IDS } from './data/upgrades.js';
 import { maxLevel } from './data/upgrades.js';
 import {
-  ORDER_MODES, PAY_MODES, STAFF, ROBOT, MORALE, REPUTATION,
+  ORDER_MODES, PAY_MODES, STAFF, ROBOT, MORALE, REPUTATION, BROKE,
 } from './data/operations.js';
 import { SHOP_SIZES, DEFAULT_SHOP_SIZE } from './data/shops.js';
 import { KITCHEN_ROLES, KITCHEN_ROLE_IDS } from './data/kitchen-crew.js';
@@ -133,6 +133,10 @@ export function serialize(game) {
     ops: { ...p.ops },
     morale: p.morale,
     reputation: p.reputation,
+    // How many settlements in a row have ended owing money. Without it a
+    // reload is a pardon: the shop that was one bad night from closing comes
+    // back with a clean slate.
+    arrears: p.arrears || 0,
     shop: { ...p.shop },
     // What to point at in the shop tomorrow. Bought at the books and shown the
     // morning after, so closing the tab in between is exactly when it is
@@ -173,9 +177,14 @@ function readSettling(raw, day) {
   // leaves the box blank, which is what an unknown shop deserves.
   // What the day heard. Optional, so a save from before the shop had anybody
   // to complain simply shows no line rather than being thrown away.
-  for (const key of ['complaints', 'complaintsFixed', 'comped']) {
+  for (const key of ['complaints', 'complaintsFixed', 'comped', 'rentRise']) {
     const v = moneyIn(r[key]);
     if (v !== null && v >= 0) record[key] = v;
+  }
+  const owed = intIn(r.arrears, 0, 99);
+  if (owed !== null && owed > 0) {
+    record.arrears = owed;
+    if (r.closed) record.closed = true;
   }
   const inRange = (v) => (typeof v === 'number' && v >= 0 && v <= 1);
   if (inRange(r.reputation) && inRange(r.repWas)) {
@@ -269,6 +278,7 @@ export function deserialize(text) {
   // build cannot read.
   const reputation = typeof raw.reputation === 'number'
     && raw.reputation >= 0 && raw.reputation <= 1 ? raw.reputation : REPUTATION.start;
+  const arrears = intIn(raw.arrears, 0, 99) || 0;
   const staff = intIn(ro.staff, 0, STAFF.max);
   const robots = intIn(ro.robots, 0, ROBOT.max);
   if (staff === null || robots === null) return null;
@@ -288,6 +298,7 @@ export function deserialize(text) {
     ops: { order, pay: ro.pay, staff, robots, kitchen },
     morale,
     reputation,
+    arrears,
     shop,
     focus,
     lang,
@@ -330,6 +341,8 @@ export function applySave(game, state) {
   game.progress.ops = { ...game.progress.ops, ...state.ops };
   game.progress.morale = state.morale;
   game.progress.reputation = state.reputation;
+  game.progress.arrears = state.arrears || 0;
+  game.progress.closed = (state.arrears || 0) >= BROKE.grace;
   game.progress.shop = { ...game.progress.shop, ...state.shop };
   game.focus = state.focus || null;
   if (state.lang) setLang(state.lang);

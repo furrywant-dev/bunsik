@@ -3,7 +3,8 @@
 // entering it is kept as a single clear hook.
 
 import { payWages } from './economy.js';
-import { REPUTATION, reputationAfter, moraleRate } from '../data/operations.js';
+import { REPUTATION, BROKE, reputationAfter, moraleRate } from '../data/operations.js';
+import { rentRiseOn } from '../data/shops.js';
 import { rollDayEvent } from '../data/events.js';
 
 export const DAY_LENGTH = 150;     // seconds of service
@@ -136,7 +137,23 @@ function closeDay(day, world) {
     complaintsFixed: day.complaintsFixed || 0,
     comped: day.comped || 0,
     event: day.event || null,
+    // What the room costs from tomorrow, when tomorrow is the day it goes up.
+    rentRise: world.derived && world.derived.size
+      ? rentRiseOn(world.derived.size, day.number + 1) : 0,
   };
+
+  // Whether the shop is still a shop. The wages have just gone out, so this is
+  // the balance the player actually has to open with, and a shop that cannot
+  // pay for its own opening is not trading, it is borrowing from nobody.
+  if (world.progress) {
+    const owing = world.wallet.money < 0;
+    world.progress.arrears = owing ? (world.progress.arrears || 0) + 1 : 0;
+    day.record.arrears = world.progress.arrears;
+    if (world.progress.arrears >= BROKE.grace) {
+      world.progress.closed = true;
+      day.record.closed = true;
+    }
+  }
   // Tomorrow's weather, drawn tonight so the books can say it. A day the
   // player can see coming is a day they can spend last night's takings on,
   // which is the only thing that makes the settlement screen a decision
@@ -150,7 +167,7 @@ function closeDay(day, world) {
   if (world.progress) {
     const was = typeof world.progress.reputation === 'number'
       ? world.progress.reputation : REPUTATION.start;
-    const now = reputationAfter(was, day.record);
+    const now = reputationAfter(was, day.record, (world.derived || {}).repMult || 1);
     world.progress.reputation = now;
     day.record.repWas = was;
     day.record.reputation = now;

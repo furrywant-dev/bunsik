@@ -79,6 +79,13 @@ export function spawnInto(parties, occupancy, rand = Math.random, forcedType = n
   if (!forcedType && type && d.rowdy && rand() < d.rowdy) {
     type = rollCustomerType(rand, (t) => t.temper === 'bad' && canServe(t, d)) || type;
   }
+  // A day that keeps sending one kind of person: a coach party, or everybody
+  // wanting it in a bag. Drawn the same way the difficult days are, so the
+  // shop still meets its own cast — just a lot more of one of them.
+  if (!forcedType && type && d.favour && rand() < d.favour.chance) {
+    const want = CUSTOMER_TYPES[d.favour.type];
+    if (want && canServe(want, d)) type = want;
+  }
   if (!type) return null;
   const party = createParty(type, rand, d);
 

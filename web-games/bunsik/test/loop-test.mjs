@@ -38,6 +38,8 @@ import {
 } from '../src/sim/kitchenroom.js';
 import { SHOP_SIZE_IDS } from '../src/data/shops.js';
 import { rollDayEvent, applyEvent } from '../src/data/events.js';
+import { RENT, rentFor, rentRiseOn } from '../src/data/shops.js';
+import { BROKE } from '../src/data/operations.js';
 import { OWNER_CHOICES } from '../src/data/sprites.js';
 import { setLang, getLang, say, nameOf, hintOf } from '../src/i18n.js';
 import { moodOf } from '../src/render/party.js';
@@ -2381,17 +2383,64 @@ function fullService(w, p) {
   // dish the shop opened with.
   {
     const rich = createProgress();
-    for (const id of ['kimbap', 'ramen', 'budae', 'donkatsu']) rich.levels[id] = 1;
+    for (const id of ['kimbap', 'ramen', 'budae', 'donkatsu', 'jeyuk']) rich.levels[id] = 1;
     const short = applyEvent(derive(rich), 'shortage');
-    check('a short delivery takes two things off', short.soldOut.length === 2);
-    check('and they are the dearest two',
-      short.soldOut.includes('budae') && short.soldOut.includes('donkatsu'),
+    check('a short delivery takes three things off', short.soldOut.length === 3);
+    check('and they are the dearest three',
+      ['budae', 'jeyuk', 'donkatsu'].every((id) => short.soldOut.includes(id)),
       short.soldOut.join(','));
     check('there is always something left to sell', short.dishes.has('tteokbokki'));
     check('a one-dish shop is never short', !applyEvent(plain, 'shortage').soldOut);
   }
 
   check('an ordinary day bends nothing', applyEvent(plain, null) === plain);
+}
+
+// --- the rent, and the end of the lease ------------------------------------
+{
+  const mid = SHOP_SIZES.mid;
+  check('the first week is the rent that was signed for',
+    rentFor(mid, 1) === mid.dailyRent && rentFor(mid, RENT.every) === mid.dailyRent);
+  check('it goes up the week after', rentFor(mid, RENT.every + 1) > mid.dailyRent);
+  check('and it only ever goes one way',
+    rentFor(mid, 60) >= rentFor(mid, 30) && rentFor(mid, 30) >= rentFor(mid, 10));
+  check('it stops climbing', rentFor(mid, 900) === rentFor(mid, 9000),
+    String(rentFor(mid, 900)));
+  check('it never gets past the cap', rentFor(mid, 9000) <= mid.dailyRent * RENT.cap);
+  check('a rise is announced on the day it lands',
+    rentRiseOn(mid, RENT.every + 1) > 0 && rentRiseOn(mid, RENT.every + 2) === 0);
+  check('and the rent is what the day costs',
+    derive({ ...createProgress(), day: RENT.every + 1 }).rent === rentFor(mid, RENT.every + 1));
+
+  // Owing money once is a warning. Twice is the end of it.
+  //
+  // The day is shut by hand rather than played out: what is under test is what
+  // the books do with a balance, not how the balance got there.
+  const shutUp = (money, owed) => {
+    const w = makeWorld();
+    const progress = createProgress();
+    progress.arrears = owed;
+    const day = createDay();
+    w.world.progress = progress;
+    w.wallet.money = money;
+    snapshotWallet(day, w.wallet);
+    day.clock = 0;
+    day.closing = 0;
+    for (let i = 0; i < 400 && day.phase !== 'settlement'; i++) updateDay(day, STEP, w.world);
+    return { progress, day };
+  };
+
+  const once = shutUp(-1, 0);
+  check('a day ended owing money is counted', once.progress.arrears === 1);
+  check('and the shop is still open', !once.progress.closed);
+
+  const twice = shutUp(-1, BROKE.grace - 1);
+  check('the next one closes it', twice.progress.closed === true);
+  check('and the books say so', twice.day.record.closed === true);
+
+  const paid = shutUp(900000, 1);
+  check('a day that pays for itself wipes the slate', paid.progress.arrears === 0);
+  check('and leaves the books with nothing to warn about', !paid.day.record.arrears);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
