@@ -1427,10 +1427,24 @@ function fullService(w, p) {
 {
   const used = { rewardedUsed: true };
   const fresh = { rewardedUsed: false };
-  check('a profitable day is worth doubling', rewardOffered({ net: 4000 }, fresh));
-  check('a day that lost money is not', !rewardOffered({ net: -200 }, fresh));
-  check('a day that broke even is not', !rewardOffered({ net: 0 }, fresh));
-  check('and the offer only comes once a night', !rewardOffered({ net: 4000 }, used));
+  // What the ad buys is a pair of hands for tomorrow, so the offer stands or
+  // falls on whether there is room on the payroll for one — which is also
+  // what makes the alternative, hiring one with money, a real alternative.
+  const room = { staff: 1, staffMax: 2 };
+  const full = { staff: 2, staffMax: 2 };
+  check('a shop with room on the payroll is offered a hand',
+    rewardOffered({ net: 4000 }, fresh, room));
+  check('a shop that is already full is not', !rewardOffered({ net: 4000 }, fresh, full));
+  check('a losing day is still offered one', rewardOffered({ net: -200 }, fresh, room));
+  check('a shop that has closed is not',
+    !rewardOffered({ net: 4000, closed: true }, fresh, room));
+  check('and the offer only comes once a night', !rewardOffered({ net: 4000 }, used, room));
+  check('a hand already earned is not offered again',
+    !rewardOffered({ net: 4000 }, fresh, { ...room, staffBonus: 1 }));
+  // The portal's rule: a feature an adblocker has taken away is explained,
+  // never left on screen as a button that can only fail.
+  check('an adblocked page is offered nothing',
+    !rewardOffered({ net: 4000 }, fresh, room, true));
 
   // The portal requires the way out to look like the way in: same size, and
   // neither button may sit on top of the other.
@@ -1439,15 +1453,15 @@ function fullService(w, p) {
   check('and they do not overlap',
     REWARD_BUTTON.x + REWARD_BUTTON.w < NEXT_BUTTON.x);
   check('the offer is only pressable when it is on',
-    hitRewardButton(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4, { net: 4000 }, fresh)
-    && !hitRewardButton(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4, { net: 4000 }, used));
+    hitRewardButton(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4, { net: 4000 }, fresh, room)
+    && !hitRewardButton(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4, { net: 4000 }, used, room));
   check('pressing where the offer is never starts tomorrow',
     !hitNextButton(REWARD_BUTTON.x + REWARD_BUTTON.w / 2, REWARD_BUTTON.y + 4));
 
   for (const lang of ['en', 'ko']) {
     setLang(lang);
     check(`every word the ads need reads in ${lang}`,
-      ['ad.wait', 'settle.adBonus', 'settle.adDone', 'settle.adNone']
+      ['ad.wait', 'settle.adBonus', 'settle.adDone', 'settle.adNone', 'settle.adAlt']
         .every((k) => say(k) !== k));
   }
   setLang('en');

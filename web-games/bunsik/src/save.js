@@ -137,6 +137,8 @@ export function serialize(game) {
     // reload is a pardon: the shop that was one bad night from closing comes
     // back with a clean slate.
     arrears: p.arrears || 0,
+    // The free pair of hands, earned last night and owed tomorrow morning.
+    extraHand: p.extraHand || 0,
     shop: { ...p.shop },
     // What to point at in the shop tomorrow. Bought at the books and shown the
     // morning after, so closing the tab in between is exactly when it is
@@ -168,9 +170,6 @@ function readSettling(raw, day) {
     if (v === null) return null;
     record[key] = v;
   }
-  // The doubled profit, if the ad paid out before the tab was closed.
-  const bonus = moneyIn(r.bonus);
-  if (bonus !== null) record.bonus = bonus;
   // Where the word of mouth stood last night and where the day left it. Both
   // or neither: the books show which way it moved, and half of that is worse
   // than none of it. A save from before the shop had a name to lose simply
@@ -279,6 +278,7 @@ export function deserialize(text) {
   const reputation = typeof raw.reputation === 'number'
     && raw.reputation >= 0 && raw.reputation <= 1 ? raw.reputation : REPUTATION.start;
   const arrears = intIn(raw.arrears, 0, 99) || 0;
+  const extraHand = intIn(raw.extraHand, 0, 100000) || 0;
   const staff = intIn(ro.staff, 0, STAFF.max);
   const robots = intIn(ro.robots, 0, ROBOT.max);
   if (staff === null || robots === null) return null;
@@ -299,6 +299,7 @@ export function deserialize(text) {
     morale,
     reputation,
     arrears,
+    extraHand,
     shop,
     focus,
     lang,
@@ -342,6 +343,7 @@ export function applySave(game, state) {
   game.progress.morale = state.morale;
   game.progress.reputation = state.reputation;
   game.progress.arrears = state.arrears || 0;
+  game.progress.extraHand = state.extraHand || 0;
   game.progress.closed = (state.arrears || 0) >= BROKE.grace;
   game.progress.shop = { ...game.progress.shop, ...state.shop };
   game.focus = state.focus || null;

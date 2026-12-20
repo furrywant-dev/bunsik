@@ -34,6 +34,10 @@ export function createProgress() {
     // is shut on the second.
     day: 1,
     arrears: 0,
+    // The day a free pair of hands turns up, earned at the books the night
+    // before. One day only, and never more than one, so it is help with a
+    // hard day rather than a part-timer nobody pays for.
+    extraHand: 0,
   };
 }
 
@@ -140,6 +144,7 @@ export function derive(progress) {
     orderMode,
     payMode,
     staff: ops.staff,
+    staffBonus: progress.extraHand && progress.extraHand === (progress.day || 1) ? 1 : 0,
     robots: ops.robots,
     dailyCost: rent + ops.staff * STAFF.dailyWage + ops.robots * ROBOT.dailyUpkeep
       + kitchenWages(hired)

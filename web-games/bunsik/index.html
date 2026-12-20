@@ -42,6 +42,27 @@ body {
   will only say how much through env(), which is CSS, so the game reads it off
   this one empty box rather than guessing at device models.
 */
+#splash {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 22px; background: #17110f;
+  font-weight: 800; color: #fff;
+}
+#splash-card {
+  background: #f0592f; border-radius: 22px; padding: 30px 58px;
+  font-size: 40px; letter-spacing: .5px;
+}
+#splash-dots {
+  width: 360px; height: 12px; border-radius: 6px;
+  background: rgba(255,255,255,.14); overflow: hidden;
+}
+#splash-dots::after {
+  content: ''; display: block; width: 36%; height: 100%; border-radius: 6px;
+  background: #ffd166; animation: splash-slide 1.3s ease-in-out infinite;
+}
+@keyframes splash-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(280%); }
+}
 #safe {
   position: fixed; left: 0; top: 0; width: 0; height: 0;
   pointer-events: none; visibility: hidden;
@@ -53,6 +74,17 @@ body {
 </style>
 </head>
 <body>
+<!--
+  The first paint, before a line of JavaScript has run. On a slow connection
+  the module itself takes a second or two to arrive, and until it does the
+  canvas is a black rectangle: the game's own loading screen cannot draw
+  before the game is there to draw it. This is plain HTML and no requests, so
+  it is on screen with the first byte, and the module removes it.
+-->
+<div id="splash">
+  <div id="splash-card">DINER MASTER</div>
+  <div id="splash-dots"></div>
+</div>
 <canvas id="game" aria-label="Diner Master — the shop floor. Arrow keys or W A S D walk; space serves whatever you are standing at." tabindex="0"></canvas>
 <div id="a11y"></div>
 <div id="safe"></div>

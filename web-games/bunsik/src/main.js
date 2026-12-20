@@ -45,8 +45,11 @@ import {
 import { createProgress, derive, offers, buy, restDay, moraleOf } from './sim/progress.js';
 import { applyEvent, DAY_EVENTS } from './data/events.js';
 import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
-import { loadSheets } from './render/atlas.js';
-import { gameplayStart, gameplayStop, initSdk, requestAd } from './sdk.js';
+import { loadSheets, allSettled, loadProgress } from './render/atlas.js';
+import { drawBoot } from './render/boot.js';
+import {
+  gameplayStart, gameplayStop, initSdk, requestAd, loadingStart, loadingStop, adsBlocked,
+} from './sdk.js';
 import { drawAdWait } from './render/adwait.js';
 import {
   drawStart, drawGate, hitStart, hitGate, settle, inHandOf, canAfford, QUICK_CHOICE,
@@ -270,6 +273,7 @@ function giveUpShop() {
   game.progress.day = 1;
   game.progress.arrears = 0;
   game.progress.closed = false;
+  game.progress.extraHand = 0;
   Object.assign(game.day, createDay());
   for (const p of game.parties) {
     for (const k of p.seatKeys) game.occupancy.delete(k);
@@ -549,15 +553,17 @@ function nextDay() {
 // a night and only on a night there is a profit to double; the reward is paid
 // in the finished callback and nowhere else, so an ad that never ran never
 // pays.
+// The rewarded offer: a pair of hands tomorrow, for nothing. The alternative
+// is on the same screen and always has been — hiring one with money — which
+// is what the portal asks for and what makes this a choice rather than a toll.
 function watchForBonus() {
   const record = game.day.record;
-  const bonus = record ? record.net : 0;
-  if (bonus <= 0) return;
+  if (!rewardOffered(record, game.ad, game.derived, adsBlocked())) return;
   game.ad.rewardedUsed = true;
   game.ad.note = null;
   showAd('rewarded', () => {
-    game.wallet.money += bonus;
-    record.bonus = bonus;
+    game.progress.extraHand = game.day.number + 1;
+    refreshShop();
     game.ad.note = 'settle.adDone';
     cue('coin');
     saveGame(game, game.store);
@@ -660,7 +666,9 @@ function update(dt) {
       }
       return;
     }
-    if (!press.confirm && hitRewardButton(press.x, press.y, game.day.record, game.ad)) {
+    if (!press.confirm
+      && hitRewardButton(press.x, press.y, game.day.record, game.ad,
+        game.derived, adsBlocked())) {
       watchForBonus();
       return;
     }
@@ -1025,6 +1033,25 @@ function coachRing(ctx, x, y, t) {
   ctx.restore();
 }
 
+// The door is held shut until every picture has arrived or failed, and never
+// for longer than this however badly the network is going. The portal measures
+// how many people who open a game reach gameplay, and a shop that assembles
+// itself in front of somebody is a shop they close.
+const BOOT_LIMIT = 14;
+let booting = true;
+let bootWanted = null;              // what to do the moment the door opens
+
+function bootProgress() {
+  const { done, total } = loadProgress();
+  return total ? done / total : 1;
+}
+
+function openTheDoor() {
+  booting = false;
+  loadingStop();
+  if (bootWanted) { bootWanted(); bootWanted = null; }
+}
+
 function render() {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.fillStyle = '#0e0b0a';
@@ -1039,6 +1066,12 @@ function render() {
   ctx.beginPath();
   ctx.rect(0, 0, WORLD_W, WORLD_H);
   ctx.clip();
+
+  if (booting) {
+    drawBoot(ctx, bootProgress(), game.elapsed);
+    ctx.restore();
+    return;
+  }
 
   if (game.phase === 'start') {
     if (game.choice.stage === 'custom') drawStart(ctx, game.choice, game.elapsed);
@@ -1171,7 +1204,7 @@ function drawOverlays() {
   if (game.day.phase === 'settlement') {
     drawSettlement(ctx, game.day.record, game.offers, game.wallet, game.elapsed,
       { staff: game.progress.ops.staff, morale: moraleOf(game.progress) }, game.ad,
-      game.bought, dailyCostOf(game.derived));
+      game.bought, dailyCostOf(game.derived), game.derived, adsBlocked());
   }
   // Over everything, including the settlement: while this is up, nothing
   // underneath it can be pressed.
@@ -1193,6 +1226,7 @@ const a11yHost = document.getElementById('a11y');
 let said = '';
 
 function sceneWords() {
+  if (booting) return say('a11y.boot', { pct: Math.round(bootProgress() * 100) });
   if (view.portrait) return say('a11y.turn');
   if (game.phase === 'start') return say('a11y.start');
   if (game.paused) return say('a11y.paused');
@@ -1231,10 +1265,11 @@ function sceneWords() {
     complaints: complaintWords(),
     // What kind of day it is. The pill on the wall says it; this is the
     // same thing for somebody who cannot see the wall.
-    today: game.day.event && DAY_EVENTS[game.day.event]
+    today: (game.day.event && DAY_EVENTS[game.day.event]
       ? ` ${say(`day.${game.day.event}.name`)}. ${say(`day.${game.day.event}.note`)}`
         + (soldOutNames() ? ` ${say('day.soldOut', { dishes: soldOutNames() })}` : '')
-      : '',
+      : '')
+      + (game.derived.staffBonus ? ` ${say('settle.extraHand')}.` : ''),
   });
 }
 
@@ -1259,7 +1294,7 @@ const boxOf = (b) => ({ x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2 });
 function a11yControls() {
   const out = [];
   const add = (id, label, r, extra = {}) => out.push({ id, label, ...r, ...extra });
-  if (view.portrait) return out;
+  if (booting || view.portrait) return out;
 
   if (game.phase === 'start') {
     const c = game.choice;
@@ -1326,7 +1361,7 @@ function a11yControls() {
           ? `${nameOf(o)} · ${o.price.toLocaleString()}`
           : nameOf(o), upgradeRowRect(i), { disabled: o.price > game.wallet.money });
       });
-      if (rewardOffered(game.day.record, game.ad)) {
+      if (rewardOffered(game.day.record, game.ad, game.derived, adsBlocked())) {
         add('reward', say('settle.adBonus'), REWARD_BUTTON);
       }
     }
@@ -1348,7 +1383,19 @@ function frame(now) {
   last = now;
   if (dt > MAX_FRAME) dt = MAX_FRAME;
   acc += dt;
-  while (acc >= STEP) {
+  if (booting) {
+    // The clock still runs, so the dots move and the limit can expire, but
+    // nothing in the shop does: the first customer is not served to an empty
+    // room while somebody is still looking at a loading bar.
+    game.elapsed += dt;
+    // Anything pressed at the loading bar is thrown away rather than queued,
+    // so an impatient tap does not open a shop the moment the door unlocks.
+    consumePress();
+    dropTap();
+    if (allSettled() || game.elapsed > BOOT_LIMIT) openTheDoor();
+    acc = 0;
+  }
+  while (!booting && acc >= STEP) {
     update(STEP);
     acc -= STEP;
   }
@@ -1357,7 +1404,7 @@ function frame(now) {
   describeScene();
   // The bed plays while the shop is open and stops for the menu, the
   // settlement and the opening screen, which have enough going on.
-  tickMusic(game.phase === 'playing' && !game.paused && !view.portrait
+  tickMusic(!booting && game.phase === 'playing' && !game.paused && !view.portrait
     && game.day.phase === 'service');
   requestAnimationFrame(frame);
 }
@@ -1376,6 +1423,10 @@ game.world = {
   // table paid up. Drained once a frame and then forgotten.
   cues: [],
 };
+// The plain-HTML splash has done its job the moment this module runs: the
+// canvas can draw its own loading screen now, with a real figure on it.
+document.getElementById('splash')?.remove();
+loadingStart();
 loadSheets();
 // The portal joins in when it is ready, or never. Nothing waits for it.
 //
@@ -1397,7 +1448,11 @@ if (applySave(game, loadGame(game.store))) {
   snapshotWallet(game.day, game.wallet);
   // Back on last night's books is not back in the shop: the clock is not
   // running and there is nobody in the room.
-  if (game.day.phase !== 'settlement') gameplayStart();
+  // Not until the door opens. The portal measures the initial download from
+  // the first frame to the first gameplayStart, and a shop reported as open
+  // while its pictures are still coming down is a shop that loaded instantly
+  // and then showed somebody nothing.
+  if (game.day.phase !== 'settlement') bootWanted = gameplayStart;
 } else {
   game.choice.lang = setLang(detectLang());
   refreshShop();

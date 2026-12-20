@@ -23,6 +23,16 @@ export const BACKGROUND = (room) => `background_${room.file.replace(/\W/g, '_')}
 // and for the same reason: the shop you signed for is picked at the door.
 export const KITCHEN = (sizeId) => `kitchen_${sizeId}`;
 
+// How much of the artwork is in. A picture that failed counts as finished:
+// the shop falls back to shapes for it and nothing is gained by waiting for a
+// file that is never coming.
+let wanted = 0;
+let settled = 0;
+
+export function loadProgress() {
+  return { done: settled, total: wanted || 1 };
+}
+
 export function loadSheets() {
   if (typeof Image === 'undefined') return;        // headless tests
   const files = { ...SHEET_FILES };
@@ -30,9 +40,12 @@ export function loadSheets() {
     for (const room of Object.values(look.rooms)) files[BACKGROUND(room)] = room.file;
   }
   for (const [sizeId, file] of Object.entries(KITCHEN_FILES)) files[KITCHEN(sizeId)] = file;
+  wanted = Object.keys(files).length;
+  settled = 0;
   for (const [name, file] of Object.entries(files)) {
     const entry = { img: new Image(), ok: false };
-    entry.img.onload = () => { entry.ok = true; };
+    entry.img.onload = () => { entry.ok = true; settled += 1; };
+    entry.img.onerror = () => { settled += 1; };
     entry.img.decoding = 'async';
     // Resolved against this module, so the game still works from a subfolder.
     entry.img.src = new URL(`../../assets/${file}`, import.meta.url).href;
@@ -47,6 +60,13 @@ export function ready(name) {
 
 export function allReady() {
   return Object.keys(SHEET_FILES).every(ready);
+}
+
+// Everything asked for has either arrived or failed. This is what the loading
+// screen waits on, rather than allReady: a sheet that 404s would otherwise
+// hold the door shut for ever.
+export function allSettled() {
+  return wanted > 0 && settled >= wanted;
 }
 
 // (x, y) is the bottom centre of the drawing for 'feet', its middle for

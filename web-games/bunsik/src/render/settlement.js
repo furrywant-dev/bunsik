@@ -36,11 +36,26 @@ export const NEXT_BUTTON = {
   x: WORLD_W / 2 + 12, y: PY + PANEL.h - 62, w: BTN.w, h: BTN.h,
 };
 
-// Whether there is anything to offer tonight: a profit to double, and the
-// offer not already taken. A losing day has nothing to double, and the portal
-// asks that an offer already used be hidden rather than greyed out.
-export function rewardOffered(record, adState) {
-  return !!record && record.net > 0 && !!adState && !adState.rewardedUsed;
+// Whether there is anything to offer tonight.
+//
+// What the ad buys is a pair of hands for tomorrow, not money. That is the
+// portal's rule rather than a whim: a rewarded ad has to have an alternative
+// the player can take instead, and the alternative to a free part-timer is
+// the part-timer for sale two inches to the right, on this same screen. A
+// doubled day's profit, which is what this used to be, has no alternative
+// that is not itself money.
+//
+// So the offer is only made when there is room on the payroll for one more:
+// at the staff ceiling there is nothing to give, and no alternative either.
+// It is also hidden outright when an adblocker is in the page, because a
+// button that can only fail is worse than no button, and when the shop has
+// closed, because there is no tomorrow to staff.
+export function rewardOffered(record, adState, d = null, blocked = false) {
+  if (!record || record.closed || blocked) return false;
+  if (!adState || adState.rewardedUsed) return false;
+  if (!d) return false;
+  if ((d.staffBonus || 0) > 0) return false;        // already earned tonight
+  return (d.staff || 0) < (d.staffMax || 0);
 }
 
 export function upgradeRowRect(i) {
@@ -53,8 +68,8 @@ function inside(r, x, y) {
 
 export function hitNextButton(x, y) { return inside(NEXT_BUTTON, x, y); }
 
-export function hitRewardButton(x, y, record, adState) {
-  return rewardOffered(record, adState) && inside(REWARD_BUTTON, x, y);
+export function hitRewardButton(x, y, record, adState, d, blocked) {
+  return rewardOffered(record, adState, d, blocked) && inside(REWARD_BUTTON, x, y);
 }
 
 export function hitUpgrade(x, y, offers) {
@@ -65,7 +80,8 @@ export function hitUpgrade(x, y, offers) {
 }
 
 export function drawSettlement(ctx, record, offers, wallet, t, crew,
-                               adState = null, bought = null, fixed = 0) {
+                               adState = null, bought = null, fixed = 0,
+                               d = null, blocked = false) {
   ctx.save();
   ctx.fillStyle = 'rgba(14,11,10,.72)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -91,7 +107,19 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
   if (bought && !shut) drawBought(ctx, bought);
 
   drawButton(ctx, NEXT_BUTTON, say(shut ? 'settle.startAgain' : 'settle.openTomorrow'), 0);
-  if (!shut && rewardOffered(record, adState)) drawRewardButton(ctx, record);
+  if (rewardOffered(record, adState, d, blocked)) {
+    drawRewardButton(ctx, record);
+    // The way out of the offer, said in words: the same help is for sale on
+    // the right, for money. The portal asks that a rewarded ad never be the
+    // only road to a thing, and a road nobody is told about is not a road.
+    text(ctx, say('settle.adAlt'), REWARD_BUTTON.x + REWARD_BUTTON.w / 2,
+      REWARD_BUTTON.y - 14, { size: 13, color: '#8a8070', align: 'center', weight: 600 });
+  } else if (!shut && blocked && adState && !adState.rewardedUsed) {
+    // An adblocker has taken the offer away. Saying so beats a screen that is
+    // quietly missing something everybody else can see.
+    text(ctx, say('settle.adBlocked'), REWARD_BUTTON.x + REWARD_BUTTON.w / 2,
+      REWARD_BUTTON.y + 30, { size: 13, color: '#a8a090', align: 'center', weight: 600 });
+  }
   // What came of the last offer, said where the offer was, so the answer lands
   // where the player was looking.
   if (!shut && adState && adState.note) {
@@ -211,11 +239,11 @@ function drawCounts(ctx, record) {
     });
     if (s.mark) {
       text(ctx, s.mark, sx + 78, PY + 232, {
-        size: 11, color: s.color, align: 'right', weight: 800,
+        size: 12, color: s.color, align: 'right', weight: 800,
       });
     }
     text(ctx, s.label, sx + 43, PY + 268, {
-      size: 11, color: '#8a8070', align: 'center', weight: 600,
+      size: 12.5, color: '#8a8070', align: 'center', weight: 600,
     });
   });
 
@@ -228,11 +256,11 @@ function drawCounts(ctx, record) {
   if (n > 0) {
     const fixed = record.complaintsFixed || 0;
     text(ctx, say('settle.heard', { n, fixed }), PX + 40, PY + 290, {
-      size: 12, color: fixed >= n ? '#1f6f52' : fixed ? '#8a8070' : '#c22a3f', weight: 700,
+      size: 13, color: fixed >= n ? '#1f6f52' : fixed ? '#8a8070' : '#c22a3f', weight: 700,
     });
     if (record.comped) {
       text(ctx, say('settle.comped', { won: record.comped.toLocaleString() }),
-        PX + 462, PY + 290, { size: 12, color: '#8a8070', align: 'right', weight: 600 });
+        PX + 462, PY + 290, { size: 13, color: '#8a8070', align: 'right', weight: 600 });
     }
   }
 }
@@ -257,7 +285,7 @@ function drawTomorrow(ctx, record) {
   fillRound(ctx, x, PY + 438, w, 48, 12, '#f1e8d8');
   fillRound(ctx, x, PY + 438, 5, 48, 2.5, ink);
   text(ctx, say('day.tomorrow'), x + 16, PY + 457, {
-    size: 11, color: '#a8a090', weight: 800, spacing: 0.6,
+    size: 12, color: '#a8a090', weight: 800, spacing: 0.6,
   });
   // A rent rise is a kind of day too, and the only one the player cannot
   // spend their way out of on the night. When it lands on a day that already
@@ -285,7 +313,7 @@ function drawArrears(ctx, record, wallet) {
   fillRound(ctx, x, y, w, 48, 12, shut ? '#f6dcd8' : '#f6ecd3');
   fillRound(ctx, x, y, 5, 48, 2.5, shut ? '#c0442f' : '#e08b00');
   text(ctx, say(shut ? 'settle.shutTitle' : 'settle.oweTitle'), x + 16, y + 19, {
-    size: 11, color: shut ? '#c0442f' : '#b07a16', weight: 800, spacing: 0.6,
+    size: 12, color: shut ? '#c0442f' : '#b07a16', weight: 800, spacing: 0.6,
   });
   // The rent rise still gets said on a warning night. That night is the one
   // where knowing it matters most, and the warning took the band the weather
@@ -467,7 +495,7 @@ function drawUpgrades(ctx, offers, wallet, fixed = 0) {
     if (o.max > 1) {
       text(ctx, `${o.level}/${o.max}`,
         r.x + 66 + textWidth(ctx, name, nameSize, 800) + 8, r.y + 25, {
-          size: 11, color: '#b5ab99', weight: 700,
+          size: 12, color: '#b5ab99', weight: 700,
         });
     }
     // The right-hand column holds the price, what is left after it, and what
@@ -479,12 +507,12 @@ function drawUpgrades(ctx, offers, wallet, fixed = 0) {
     const rightW = Math.max(
       free ? 0 : 88 + textWidth(ctx, o.price.toLocaleString(), 16, 800),
       free || !afford ? 0
-        : textWidth(ctx, `→ ${(wallet.money - o.price).toLocaleString()}`, 11, 700),
-      tomorrow ? textWidth(ctx, tomorrow, 11, 700) : 0,
+        : textWidth(ctx, `→ ${(wallet.money - o.price).toLocaleString()}`, 12, 700),
+      tomorrow ? textWidth(ctx, tomorrow, 12, 700) : 0,
     );
     const hintMax = Math.max(60, r.w - 66 - rightW - 24);
     const hint = hintOf(o);
-    const hintSize = textWidth(ctx, hint, 12, 600) <= hintMax ? 12 : 11;
+    const hintSize = textWidth(ctx, hint, 13, 600) <= hintMax ? 13 : 12;
     const hintLines = wrapTo(ctx, hint, hintSize, hintMax, 600);
     hintLines.forEach((line, n) => {
       text(ctx, line, r.x + 66, (hintLines.length > 1 ? r.y + 42 : r.y + 45) + n * 14, {
@@ -502,7 +530,7 @@ function drawUpgrades(ctx, offers, wallet, fixed = 0) {
       // is deciding what the money can stand.
       if (afford) {
         text(ctx, `→ ${(wallet.money - o.price).toLocaleString()}`, r.x + r.w - 14, r.y + 40, {
-          size: 11, color: '#8a8070', align: 'right', weight: 700,
+          size: 12, color: '#8a8070', align: 'right', weight: 700,
         });
       }
     }
@@ -511,7 +539,7 @@ function drawUpgrades(ctx, offers, wallet, fixed = 0) {
     // rather than as a change to a number nobody has in front of them.
     if (tomorrow) {
       text(ctx, tomorrow, r.x + r.w - 14, free ? r.y + 27 : r.y + 54, {
-        size: fit(ctx, tomorrow, 11, r.w - 150, 700),
+        size: fit(ctx, tomorrow, 12, r.w - 150, 700),
         color: o.daily > 0 ? '#c2593f' : '#1f6f52', align: 'right', weight: 700,
       });
     }

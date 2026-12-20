@@ -28,7 +28,10 @@ export async function initSdk(onSettings) {
   } catch {
     return false;                       // not on the portal, or it said no
   }
+  // Anything said before the portal was listening is said again now.
+  if (loading) { try { s.game?.loadingStart?.(); } catch { /* ignore */ } }
   flushPlaying();
+  checkAdblock();
   // The portal has a mute of its own, and it outranks the switches in the
   // pause menu: a player who muted the whole page does not want the shop
   // deciding otherwise.
@@ -58,6 +61,45 @@ export function dataModule() {
   const d = s.data;
   if (typeof d.getItem !== 'function' || typeof d.setItem !== 'function') return null;
   return d;
+}
+
+// The portal's own loading bar, which it draws over the game while the
+// artwork comes down. Both calls are safe before init: the SDK is told the
+// moment it is listening, and if it never listens the game's own loading
+// screen is the only one anybody sees.
+let loading = false;
+
+export function loadingStart() {
+  loading = true;
+  if (!ready) return;
+  try { sdk()?.game?.loadingStart?.(); } catch { /* portal not listening */ }
+}
+
+export function loadingStop() {
+  if (!loading) return;
+  loading = false;
+  if (!ready) return;
+  try { sdk()?.game?.loadingStop?.(); } catch { /* portal not listening */ }
+}
+
+// Whether an adblocker is in the page. Used to take the rewarded offer down
+// rather than leave a button that can only fail: the portal's rules say a
+// blocked feature is explained, never left looking available.
+//
+// The SDK answers this with a promise, so the answer is asked for once after
+// init and kept. Until it comes back the answer is "no", which is the safe way
+// round: an offer that turns out to be blocked fails politely, where an offer
+// wrongly withheld is a feature nobody ever sees.
+let blocked = false;
+
+export function adsBlocked() { return blocked; }
+
+async function checkAdblock() {
+  try {
+    const f = sdk()?.ad?.hasAdblock;
+    if (typeof f !== 'function') return;
+    blocked = !!(await f.call(sdk().ad));
+  } catch { /* no portal, or an older SDK: assume nothing is blocked */ }
 }
 
 // Told the portal that play has started or paused.
