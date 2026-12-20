@@ -84,8 +84,8 @@ than anything clever.
 | Landscape cover | `store/cover-landscape-en.png` | 1920x1080, 16:9 |
 | Portrait cover | `store/cover-portrait-en.png` | 800x1200, 2:3 |
 | Square cover | `store/cover-square-en.png` | 800x800, 1:1 |
-| Video, landscape | `store/preview-landscape.mp4` | 18.9s, 1920x1080, no audio, 6.4MB |
-| Video, portrait | `store/preview-portrait.mp4` | 18.9s, 720x1080, no audio, 3.4MB |
+| Video, landscape | `store/preview-landscape.mp4` | 18.9s, 1920x1080, no audio, 5.9MB |
+| Video, portrait | `store/preview-portrait.mp4` | 18.9s, 720x1080, no audio, 2.8MB |
 | Game | zip of `index.html`, `src/`, `assets/` | 89 files, 6.2MB — limits are 1500 files and 250MB |
 
 The zip holds the game and nothing else: no tests, no tools, no store art, no
@@ -99,24 +99,32 @@ Nothing about this was written down, and by the time it was wanted again the
 driver was steering a kitchen the game no longer has. In order, from
 `web-games/bunsik`, with the dev server up on 8777:
 
-1. `node tools/record-preview.cjs <dir> 170` — opens the shop and plays it for
-   170 seconds through a real pointer, writing one webm. It stops early and
-   says so if the shop did not open, which is what happens when the opening
-   screen has changed under it.
-2. Pick the busiest ~19 seconds. Sample the webm a frame a second, count the
-   white of the speech bubbles in the middle of the room, and take the window
-   with the most: a preview of an empty shop says nothing about the game.
-3. Landscape: that window scaled to 1920x1080 at 30fps, with the landscape
-   cover held for one frame in front of it, `-an`, h264, yuv420p.
-4. Portrait: the same window, scaled to 1920x1080 and then cropped 720 wide.
-   Where to crop is measured, not guessed — sum the bubbles and the seated
-   people across the window and take the 720 columns that hold the most, or
-   the crop lands on an empty half of the floor. Portrait cover in front, same
-   encode.
+1. `node tools/record-preview.cjs <dir> 250` — opens a twenty pyeong shop with
+   one part-timer and plays it through a real pointer for a whole day, writing
+   one webm. It stops and says so if the shop did not open, which is what
+   happens when the opening screen has changed under it. It takes one trip
+   round the back early on, while the room is still quiet: in a full shop
+   there is always something better to do than leave the floor, so a driver
+   playing well never goes, and the kitchen is half the game.
+2. `python3 -I tools/pick-window.py <webm> floor 13.4` and the same with
+   `kitchen 5.5`. It sorts every frame into which screen it is — the floor,
+   the kitchen, the books, the last half minute with the CLOSING banner up —
+   and picks the busiest run of the one asked for. It prints where to start
+   and where to crop the portrait cut. Both were got wrong by eye before it
+   existed: a window chosen for sheer white pixels landed on the settlement
+   screen, and a crop centred on the frame sat on the empty half of the floor.
+3. Build each video as: the cover held for one frame, then the floor cut, then
+   the kitchen cut. 30fps, `-an`, h264, yuv420p. Landscape is scaled to
+   1920x1080; portrait is scaled to 1920x1080 and then cropped 720 wide at the
+   x the picker gave for that cut.
+
+The two cuts may come from different recordings. A day busy enough to be worth
+showing is a day with no reason to leave the floor, so the kitchen usually has
+to be lifted from another run. Both are real play either way.
 
 Both come out at 18.93s against the 20s limit. Re-record after any change to
-the room, the wall or the HUD: the first set outlived the kitchen it was shot
-in by two days and showed a room the game no longer had.
+either room, the wall or the HUD: the first set outlived the kitchen it was
+shot in by two days and showed a room the game no longer had.
 
 **The English covers are the ones that go in.** The Korean set
 (`cover-*-ko.png`) stays in the repository for Korean listings and for the

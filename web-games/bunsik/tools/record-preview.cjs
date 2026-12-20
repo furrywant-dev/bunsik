@@ -12,6 +12,8 @@ const { chromium } = require('playwright');
 const OUT = process.argv[2] || './video';
 const SECONDS = Number(process.argv[3] || 150);
 const SPEED = 285;
+// How long to let the shop fill before taking the one trip round the back.
+const QUIET_FOR = 25000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -23,10 +25,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // out of sight, and the owner's job is the floor. Driving the old kitchen
 // against the new one threw on the first decision, because there are no
 // stations to sort.
-const PLAN = `(PASS) => {
+const PLAN = `(PASS, mayGoIn) => {
   const g = window.bunsikDev && window.bunsikDev();
   if (!g || g.phase !== 'playing') return null;
   const k = g.kitchen;
+
+  // Round the back. Standing over somebody is what makes them quicker, and
+  // the way out is the strip along the bottom, so it leans on the cook for a
+  // few seconds and then steps down into the doorway.
+  if (g.kitchenView) {
+    const v = g.kitchenView;
+    const crew = (g.derived && g.derived.kitchenCrew) || [];
+    // Three turns of leaning and then out, and once it is leaving it keeps
+    // leaving. Resetting the count on the way out had it step into the
+    // doorway, not stand there long enough, and get pulled back up to the
+    // cook: forty-nine leans, six plates served and a day that lost money.
+    g.recLeanT = (g.recLeanT || 0) + 1;
+    if (g.recOut || g.recLeanT > 3) {
+      g.recOut = true;
+      return { x: PASS.door.x, y: PASS.door.y, hold: 2600, why: 'out' };
+    }
+    const n = Math.max(1, crew.length);
+    const i = Math.min(n - 1, Math.floor(n / 2));
+    const at = PASS.crewFrom + (PASS.crewTo - PASS.crewFrom) * ((i + 0.5) / n);
+    return { x: at, y: PASS.lean, hold: 1500, why: 'lean' };
+  }
+  g.recLeanT = 0;
+  g.recOut = false;
   const pl = g.player;
   const live = g.parties.filter((p) => !p.gone);
   const near = (a) => Math.hypot(a.x - pl.x, a.y - pl.y);
@@ -65,9 +90,14 @@ const PLAN = `(PASS) => {
   // Nothing out front and the kitchen is buried: the one thing left that
   // helps is going round the back and standing over the cook. It is also the
   // half of the game a preview has to show.
-  if (!pl.carry && !k.shelf.length && PASS
-    && k.orders.length + k.hobs.length >= 3) {
-    return { x: PASS.stand.x, y: PASS.stand.y, hold: 2600, why: 'kitchen' };
+  if (mayGoIn && !pl.carry && !k.shelf.length && PASS
+    && k.orders.length + k.hobs.length >= 1) {
+    // Aimed at the hole, not at the floor in front of it. Going round the
+    // back is a thing you ask for, and the game only reads it as asked when
+    // the tap lands squarely in the window: the first driver walked to the
+    // right spot five times over and stood there, and the kitchen never once
+    // came up in three minutes of footage.
+    return { x: PASS.hole.x, y: PASS.hole.y, hold: 3400, why: 'kitchen' };
   }
 
   // A quiet moment: wait where the food comes out.
@@ -104,12 +134,18 @@ const PLAN = `(PASS) => {
     const mid = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
     return {
       custom: mid(S.GATE_CUSTOM),
+      size: mid(S.sizeRect(1)),
       staff: mid(S.opsRect(0, 1, 3)),
       open: mid(S.OPEN_BUTTON),
     };
   });
   await page.mouse.click(picks.custom.x, picks.custom.y);
   await page.waitForTimeout(600);
+  // The middle room. The small one is two tables and a bench, and a preview
+  // of it reads as a game with nothing in it: the shot wants a floor with
+  // enough people on it that the owner has to choose who to go to.
+  await page.mouse.click(picks.size.x, picks.size.y);
+  await page.waitForTimeout(400);
   await page.mouse.click(picks.staff.x, picks.staff.y);
   await page.waitForTimeout(400);
   await page.mouse.click(picks.open.x, picks.open.y);
@@ -125,19 +161,59 @@ const PLAN = `(PASS) => {
   // from inside the one expression it is allowed to evaluate each step.
   const pass = await page.evaluate(async () => {
     const L = await import('/src/sim/layout.js');
-    return { stand: { x: L.PASS.stand.x, y: L.PASS.stand.y } };
+    const K = await import('/src/sim/kitchenroom.js');
+    return {
+      stand: { x: L.PASS.stand.x, y: L.PASS.stand.y },
+      hole: { x: L.PASS.x, y: L.PASS.y + L.PASS.h / 2 },
+      door: { x: 640, y: K.DOOR_Y + 30 },
+      lean: K.FLOOR_FROM + 20,
+      crewFrom: 220,
+      crewTo: 1060,
+    };
   });
 
+  // The floor is the game; the kitchen is the thing you leave it for. One
+  // trip round the back a minute keeps both in the footage without the shop
+  // filling up while nobody is in it.
+  let wentIn = false;
   let at = { x: 640, y: 420 };
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
-  const until = Date.now() + SECONDS * 1000;
+  const started = Date.now();
+  const until = started + SECONDS * 1000;
   const tally = {};
   while (Date.now() < until) {
-    const step = await page.evaluate(([src, at]) => eval(src)(at), [PLAN, pass]);
+    // Going round the back is rare in a full shop, and rightly so: with
+    // plates up and hands going up there is always something better to do,
+    // and a driver that plays well never goes. So the one trip is taken early,
+    // while the room is still quiet and leaving the floor costs nothing. The
+    // cut that shows the kitchen is lifted from there.
+    const mayGoIn = !wentIn && Date.now() - started > QUIET_FOR;
+    const step = await page.evaluate(([src, at, go]) => eval(src)(at, go), [PLAN, pass, mayGoIn]);
     if (!step) { await sleep(500); continue; }
     tally[step.why] = (tally[step.why] || 0) + 1;
     const travel = Math.hypot(step.x - at.x, step.y - at.y) / SPEED * 1000 + 220;
+    if (step.why === 'kitchen') {
+      wentIn = true;
+      // Going round the back is the one thing a held pointer cannot ask for.
+      // A tap is only read when the button comes back up, having barely moved
+      // and barely waited, and this driver holds the button down from the
+      // first second to the last: it steered to the right spot again and
+      // again and the kitchen never opened once. So it lets go, taps the hole
+      // the way a player does, and takes hold again.
+      await page.mouse.up();
+      await page.mouse.move(step.x, step.y, { steps: 8 });
+      await page.mouse.down();
+      await sleep(60);
+      await page.mouse.up();
+      // The pointer stays up while he walks over and stands there: taking
+      // hold again would steer him into the counter instead.
+      await sleep(travel + step.hold);
+      await page.mouse.move(step.x, step.y);
+      await page.mouse.down();
+      at = step;
+      continue;
+    }
     await page.mouse.move(step.x, step.y, { steps: 8 });
     await sleep(travel + step.hold);
     at = step;
