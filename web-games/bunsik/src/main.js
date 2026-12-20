@@ -6,7 +6,7 @@
 
 import {
   WORLD_W, WORLD_H, openTables, useLook, currentRoom, PAY_POINT, TAKEAWAY,
-  keepOffCounter, PASS, atPass, SELF_BAR, atSelfBar,
+  keepOffCounter, PASS, atPass, atHatch, SELF_BAR, atSelfBar,
 } from './sim/layout.js';
 import { goalFor as goalForTap, nearestParty as nearestPartyIn } from './sim/tap.js';
 import {
@@ -770,6 +770,12 @@ function update(dt) {
     // Standing in the doorway long enough puts him back on the floor, at the
     // hatch, which is where he went in.
     if (wayOut(game.kitchenView, dt) >= 1) leaveKitchen();
+  } else if (shopPress && shopPress.confirm && atHatch(game.player.x, game.player.y)) {
+    // The keyboard's way in. Walking into the hatch is deliberately not
+    // enough - that took people off the floor by accident - but somebody on
+    // arrow keys has no hatch to tap, so without this the kitchen, and the
+    // lesson that points at it, were shut to them altogether.
+    game.aimedAtHatch = true;
   } else if (tap) {
     const g = goalFor(tap.x, tap.y);
     // Only a tap aimed at the hole arms the way into the kitchen. Every other

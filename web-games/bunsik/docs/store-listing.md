@@ -53,9 +53,10 @@ whole reason it is this long. Not to be shortened in one place only.
 
 ## Controls
 
-    Arrow keys or W A S D to walk. Space to do whatever you are standing at:
-    take an order, pick up a plate, take the money, hear out a complaint.
-    Hold at the hatch to step into the kitchen.
+    Arrow keys or W A S D to walk. Standing at a table takes the order,
+    standing at the sill picks the plate up, standing in front of a cook
+    cooks: there is no action button and nothing to time. Space is only for
+    going round the back - stand in the hatch, press it, and stay there.
 
     On a phone or tablet, tap where you want to go. Standing somewhere does
     the work; there is nothing else to press.
