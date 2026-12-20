@@ -8,7 +8,7 @@
 // it fails to load at all, `ready` stays false and the caller falls back to
 // drawing the shape version, so the shop is always playable.
 
-import { SHEET_FILES, KITCHEN_FILES } from '../data/sprites.js';
+import { SHEET_FILES, KITCHEN_FILES, SHEET_SRC_W } from '../data/sprites.js';
 import { SHOP_LOOKS } from '../data/looks.js';
 
 const sheets = {};
@@ -43,8 +43,16 @@ export function loadSheets() {
   wanted = Object.keys(files).length;
   settled = 0;
   for (const [name, file] of Object.entries(files)) {
-    const entry = { img: new Image(), ok: false };
-    entry.img.onload = () => { entry.ok = true; settled += 1; };
+    // `k` turns a number from the frame tables into a pixel on the file that
+    // actually arrived. It is 1 for anything the tables were measured on, and
+    // less for a picture that ships smaller than it was painted.
+    const entry = { img: new Image(), ok: false, k: 1 };
+    const base = SHEET_SRC_W[file] || 0;
+    entry.img.onload = () => {
+      entry.ok = true;
+      settled += 1;
+      if (base && entry.img.naturalWidth) entry.k = entry.img.naturalWidth / base;
+    };
     entry.img.onerror = () => { settled += 1; };
     entry.img.decoding = 'async';
     // Resolved against this module, so the game still works from a subfolder.
@@ -84,7 +92,7 @@ export function drawSprite(ctx, name, frame, x, y, scale, opts = {}) {
   if (!s || !s.ok || !frame) return false;
 
   const [fx, fy, fw, fh] = frame;
-  const w = fw * scale;
+  const w = fw * scale;                             // world, not source
   const dx = -w / 2;
 
   // Which band of the drawing to use, measured top to bottom as fractions of
@@ -95,6 +103,7 @@ export function drawSprite(ctx, name, frame, x, y, scale, opts = {}) {
   const [from, to] = opts.band || [0, opts.crop === undefined ? 1 : opts.crop];
   const srcY = fy + fh * from;
   const useH = fh * (to - from);
+  const k = s.k || 1;
   const drawH = opts.bandH === undefined ? useH * scale : opts.bandH;
 
   const facing = opts.turn !== undefined ? opts.turn : (opts.flip ? -1 : 1);
@@ -108,7 +117,7 @@ export function drawSprite(ctx, name, frame, x, y, scale, opts = {}) {
   if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
   if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
   const dy = opts.anchor === 'center' ? -drawH / 2 : -drawH;
-  ctx.drawImage(s.img, fx, srcY, fw, useH, dx, dy, w, drawH);
+  ctx.drawImage(s.img, fx * k, srcY * k, fw * k, useH * k, dx, dy, w, drawH);
   ctx.restore();
   return true;
 }

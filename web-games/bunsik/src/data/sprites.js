@@ -195,6 +195,50 @@ export const SHEET_FILES = {
 };
 
 
+// The width each sheet's frame table was measured at.
+//
+// The pictures that ship are smaller than that: they are drawn at a tenth the
+// size they were painted, and carrying the paint-sized file over the wire buys
+// nothing but a longer wait at the door. Rather than move every number in the
+// tables above — which would have to be measured again by hand, off the alpha
+// channel, every time a picture is repainted — the loader works out how much
+// each file has shrunk and scales the frame it reads. The tables stay in the
+// numbers the artwork was measured in.
+export const SHEET_SRC_W = {
+  'sheet-characters.webp': 1254,
+  'sheet-characters-2.webp': 1254,
+  'sheet-characters-happy.webp': 1254,
+  'sheet-characters-meh.webp': 1254,
+  'sheet-characters-cross.webp': 1254,
+  'sheet-crew.webp': 1254,
+  'sheet-food.webp': 1254,
+  'sheet-food-2.webp': 1254,
+  'sheet-props.webp': 1254,
+  'sheet-props-steel.webp': 1254,
+  'sheet-bins.webp': 1254,
+  'sheet-people-seated.webp': 1254,
+  'sheet-people-seated-happy.webp': 1254,
+  'sheet-people-seated-meh.webp': 1254,
+  'sheet-people-seated-cross.webp': 1254,
+  'sheet-stations.webp': 1254,
+  'sheet-cooking.webp': 2172,
+  'sheet-tteok.webp': 2172,
+  'sheet-status.webp': 2172,
+  'sheet-rooms.webp': 2172,
+  'sheet-upgrades.webp': 2172,
+  'sheet-food-3.webp': 2172,
+  'sheet-pass.webp': 2172,
+  'sheet-mood.webp': 1774,
+  'sheet-pass-hand.webp': 2000,
+  'sheet-chef-face.webp': 2000,
+  'sheet-kitchen-crew.webp': 2000,
+  'sheet-fridge.webp': 280,
+  'logo-en.webp': 1175,
+  'logo-ko.webp': 863,
+  'icon-shoes.webp': 632,
+};
+
+
 // The tallest drawing on each sheet.
 const REF = {
   characters: 306,
