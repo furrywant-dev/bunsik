@@ -74,7 +74,7 @@ export function settleBill(wallet, party, parties, d = FULL_SHOP, rand = Math.ra
     wallet.covered += 1;
   }
   // Hardly anyone tips a screen.
-  if (sat > 0.55 && rand() < party.type.tipChance * payMode.tipMult) {
+  if (sat > 0.55 && rand() < party.type.tipChance * payMode.tipMult * (d.tipMult || 1)) {
     amount = Math.round(amount * 1.25);
   }
   amount = Math.round(amount * (0.55 + 0.45 * sat));

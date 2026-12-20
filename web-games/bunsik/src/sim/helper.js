@@ -32,7 +32,7 @@ export function createHelpers(d, previous = []) {
     return existing;
   };
 
-  const staff = keep('staff', d.staff || 0, (i) => ({
+  const staff = keep('staff', Math.max(0, (d.staff || 0) - (d.staffOut || 0)), (i) => ({
     kind: 'staff',
     // Each of them has a spot of their own to stand in. They used to be
     // given one at hiring and then all sent back to the same one, so two

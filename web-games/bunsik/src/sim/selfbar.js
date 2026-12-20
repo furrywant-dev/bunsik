@@ -68,7 +68,8 @@ export function selfBarCalm(world) {
 export function useSelfBar(bar, dt, parties, d) {
   if (!bar || !d || !d.selfbar) return;
   if (bar.level <= 0) return;
-  bar.level = Math.max(0, bar.level - dt * SELF_BAR_USE * selfBarUsers(parties));
+  bar.level = Math.max(0, bar.level - dt * SELF_BAR_USE * (d.thirst || 1)
+    * selfBarUsers(parties));
 }
 
 // A tick of somebody standing at it with a jug. Returns true while there is

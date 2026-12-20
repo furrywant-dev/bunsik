@@ -58,7 +58,7 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP) {
     pop: 0,            // a short reaction: food arriving, a bill paid, giving up
     moving: false,
     state: 'entering',
-    patience: type.patience,
+    patience: type.patience * (d.patience || 1),
     timer: 0,
     billTimer: 0,
     gone: false,
@@ -72,7 +72,13 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP) {
 }
 
 export function spawnInto(parties, occupancy, rand = Math.random, forcedType = null, d = FULL_SHOP) {
-  const type = forcedType || rollCustomerType(rand, (t) => canServe(t, d));
+  let type = forcedType || rollCustomerType(rand, (t) => canServe(t, d));
+  // A day when the wrong sort keep coming in. Drawn again from the difficult
+  // ones only, so the shop meets the same cast it always does — just more of
+  // the end of it that makes the room hard work.
+  if (!forcedType && type && d.rowdy && rand() < d.rowdy) {
+    type = rollCustomerType(rand, (t) => t.temper === 'bad' && canServe(t, d)) || type;
+  }
   if (!type) return null;
   const party = createParty(type, rand, d);
 

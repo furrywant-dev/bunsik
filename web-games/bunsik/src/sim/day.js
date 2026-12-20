@@ -4,6 +4,7 @@
 
 import { payWages } from './economy.js';
 import { REPUTATION, reputationAfter, moraleRate } from '../data/operations.js';
+import { rollDayEvent } from '../data/events.js';
 
 export const DAY_LENGTH = 150;     // seconds of service
 export const CLOSING_GRACE = 28;   // time for the people already inside to finish
@@ -17,6 +18,8 @@ export function createDay() {
     met: {},
     satSum: 0,
     satCount: 0,
+    event: null,                       // what kind of day this is
+    nextEvent: null,                   // and what tomorrow looks like
     complaints: 0,                     // hands that went up today
     complaintsFixed: 0,                // and how many of them somebody answered
     comped: 0,                         // what the apologies cost in food
@@ -71,7 +74,9 @@ export function spawnIntervalFor(day, d = null) {
   // Word of mouth. A shop people queue for is a shop more people come to, and
   // one that turns them out hungry is one fewer people bother with.
   const rep = typeof d.reputation === 'number' ? d.reputation : REPUTATION.start;
-  return base * room * moraleRate(rep, REPUTATION.crowd);
+  // And what kind of day it is: rain keeps people at home, a festival up the
+  // road empties into the shop all at once.
+  return base * room * moraleRate(rep, REPUTATION.crowd) * (d.crowd || 1);
 }
 
 export function updateDay(day, dt, world) {
@@ -130,7 +135,16 @@ function closeDay(day, world) {
     complaints: day.complaints || 0,
     complaintsFixed: day.complaintsFixed || 0,
     comped: day.comped || 0,
+    event: day.event || null,
   };
+  // Tomorrow's weather, drawn tonight so the books can say it. A day the
+  // player can see coming is a day they can spend last night's takings on,
+  // which is the only thing that makes the settlement screen a decision
+  // rather than a receipt.
+  day.nextEvent = rollDayEvent(day.number + 1, world.derived || {
+    dishes: new Set(), staff: 0, reputation: REPUTATION.start,
+  });
+  day.record.nextEvent = day.nextEvent;
   // What the day did to the shop's name. Kept on progress, because it is the
   // one thing a day leaves behind besides the money.
   if (world.progress) {
@@ -147,6 +161,8 @@ function closeDay(day, world) {
 export function startNextDay(day, world) {
   day.number += 1;
   day.phase = 'service';
+  day.event = day.nextEvent || null;
+  day.nextEvent = null;
   day.clock = DAY_LENGTH;
   day.closing = 0;
   day.met = {};

@@ -31,7 +31,7 @@ import {
   drawTableTop, drawKiosk, drawSelfBar,
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
-import { text, textWidth, circle, clamp, meter } from './render/draw.js';
+import { text, textWidth, circle, clamp, meter, fillRound } from './render/draw.js';
 import { initInput, readMove, input, consumePress, consumeTap, dropTap, pressAt } from './input.js';
 import { syncA11y } from './a11y.js';
 import {
@@ -43,6 +43,7 @@ import {
   NEXT_BUTTON, REWARD_BUTTON, rewardOffered, upgradeRowRect,
 } from './render/settlement.js';
 import { createProgress, derive, offers, buy, restDay, moraleOf } from './sim/progress.js';
+import { applyEvent, DAY_EVENTS } from './data/events.js';
 import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
 import { loadSheets } from './render/atlas.js';
 import { gameplayStart, gameplayStop, initSdk, requestAd } from './sdk.js';
@@ -510,8 +511,10 @@ function nextDay() {
   // Last night's bonus is felt from this morning; the day itself then takes
   // its own bite out of them.
   restDay(game.progress);
-  refreshShop();
+  // The day turns over first: the shop has to be built for the day it is
+  // about to open, not for the one that just closed.
   startNextDay(game.day, game.world);
+  refreshShop();
   game.ad.rewardedUsed = false;
   game.ad.note = null;
   game.player.carry = null;
@@ -838,7 +841,10 @@ function leaveKitchen() {
 }
 
 function refreshShop() {
-  game.derived = derive(game.progress);
+  // The shop as it is, bent into whatever shape today happens to be. One
+  // place, so there is no way for the screen and the sim to be running
+  // different days.
+  game.derived = applyEvent(derive(game.progress), game.day && game.day.event);
   game.offers = offers(game.progress);
   game.helpers = createHelpers(game.derived, game.helpers);
   if (game.world) game.world.derived = game.derived;
@@ -870,6 +876,25 @@ function hudRowWidth(money, served, walkouts, s) {
   return 35 * s + textWidth(ctx, money, 26 * s, 800) + 22 * s
     + 14 * s + textWidth(ctx, served, 22 * s, 700) + 26 * s
     + 12 * s + textWidth(ctx, walkouts, 22 * s, 700);
+}
+
+// One colour each, so the pill is read before the word is. Warm for the days
+// that bring people in, cool for the ones that keep them away, red for the
+// ones that take something off you.
+const EVENT_TINT = {
+  rain: 'rgba(61,139,253,.82)',
+  festival: 'rgba(224,139,0,.86)',
+  hot: 'rgba(194,42,63,.82)',
+  shortage: 'rgba(138,92,240,.84)',
+  rowdy: 'rgba(194,42,63,.82)',
+  noshow: 'rgba(90,74,60,.86)',
+  buzz: 'rgba(31,111,82,.86)',
+};
+
+// Today's dishes that are not coming, as words.
+function soldOutNames() {
+  const out = game.derived && game.derived.soldOut;
+  return out && out.length ? out.map((id) => nameOf(MENU[id])).join(', ') : '';
 }
 
 function drawHud() {
@@ -911,6 +936,22 @@ function drawHud() {
   const t01 = d.phase === 'service' ? d.clock / DAY_LENGTH : 0;
   meter(ctx, barX, 34, 70, 12, t01,
     d.phase === 'service' ? '#ffd166' : '#ef476f', 'rgba(0,0,0,.45)');
+  // What kind of day this is, under the clock and on screen all day. The
+  // books said it last night; this is so a player who came back to the tab
+  // an hour later does not have to remember.
+  if (d.event && DAY_EVENTS[d.event]) {
+    // The board on the wall is painted on, so a dish that is off today is
+    // off with nothing to show for it. The pill carries the names, because
+    // 'two things are off' without saying which is a riddle, not a day.
+    const label = soldOutNames() ? `${say(`day.${d.event}.name`)} · ${soldOutNames()}`
+      : say(`day.${d.event}.name`);
+    const w = textWidth(ctx, label, 13, 800) + 20;
+    const x = barX + 70 - w;
+    fillRound(ctx, x, 54, w, 21, 10, EVENT_TINT[d.event] || 'rgba(0,0,0,.5)');
+    text(ctx, label, x + w / 2, 69, {
+      size: 13, color: '#fff', align: 'center', weight: 800,
+    });
+  }
   drawPauseButton(ctx);
   drawSoundButton(ctx, sfxOn() || musicOn());
 
@@ -1152,6 +1193,12 @@ function sceneWords() {
     // a player who cannot see the screen has no way of knowing there is one,
     // let alone what it is about or that standing there answers it.
     complaints: complaintWords(),
+    // What kind of day it is. The pill on the wall says it; this is the
+    // same thing for somebody who cannot see the wall.
+    today: game.day.event && DAY_EVENTS[game.day.event]
+      ? ` ${say(`day.${game.day.event}.name`)}. ${say(`day.${game.day.event}.note`)}`
+        + (soldOutNames() ? ` ${say('day.soldOut', { dishes: soldOutNames() })}` : '')
+      : '',
   });
 }
 

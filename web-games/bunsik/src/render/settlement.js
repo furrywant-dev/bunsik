@@ -10,6 +10,7 @@ import { MENU } from '../data/menu.js';
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import { say, nameOf, hintOf } from '../i18n.js';
 import { MORALE } from '../data/operations.js';
+import { DAY_EVENTS } from '../data/events.js';
 
 const PANEL = { w: 940, h: 560 };
 const PX = WORLD_W / 2 - PANEL.w / 2;
@@ -78,6 +79,7 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
 
   drawBooks(ctx, record);
   drawCounts(ctx, record);
+  drawTomorrow(ctx, record);
   if (crew && crew.staff > 0) drawCrew(ctx, crew);
   drawFaces(ctx, record);
   drawUpgrades(ctx, offers, wallet, fixed);
@@ -228,6 +230,35 @@ function drawCounts(ctx, record) {
         PX + 462, PY + 290, { size: 12, color: '#8a8070', align: 'right', weight: 600 });
     }
   }
+}
+
+// What tomorrow looks like, said tonight while there is still money on the
+// table to spend on it. A shop that knows a rush is coming buys a pair of
+// hands; one that knows it will rain does not. Without this the money goes on
+// whatever is cheapest and the weather is something that merely happens.
+const EVENT_INK = {
+  rain: '#3d8bfd', festival: '#e08b00', hot: '#c22a3f', shortage: '#8a5cf0',
+  rowdy: '#c22a3f', noshow: '#5a4a3c', buzz: '#1f6f52',
+};
+
+function drawTomorrow(ctx, record) {
+  const id = record.nextEvent;
+  if (!id || !DAY_EVENTS[id]) return;
+  const ink = EVENT_INK[id] || '#5a4a3c';
+  const x = PX + 40;
+  const w = 422;
+  fillRound(ctx, x, PY + 438, w, 48, 12, '#f1e8d8');
+  fillRound(ctx, x, PY + 438, 5, 48, 2.5, ink);
+  text(ctx, say('day.tomorrow'), x + 16, PY + 457, {
+    size: 10, color: '#b5ab99', weight: 800,
+  });
+  const name = say(`day.${id}.name`);
+  text(ctx, name, x + 16, PY + 476, { size: 15, color: ink, weight: 800 });
+  const at = x + 16 + textWidth(ctx, name, 15, 800) + 12;
+  const note = say(`day.${id}.note`);
+  text(ctx, note, at, PY + 475, {
+    size: fit(ctx, note, 12, x + w - 14 - at, 600), color: '#8a8070', weight: 600,
+  });
 }
 
 function drawFaces(ctx, record) {

@@ -37,6 +37,7 @@ import {
   crewSpot, roleAt, WAY_IN, FLOOR_FROM, LINE_Y, PUSH_REACH, FLOOR_TOP, DOOR_Y, pictureTo,
 } from '../src/sim/kitchenroom.js';
 import { SHOP_SIZE_IDS } from '../src/data/shops.js';
+import { rollDayEvent, applyEvent } from '../src/data/events.js';
 import { OWNER_CHOICES } from '../src/data/sprites.js';
 import { setLang, getLang, say, nameOf, hintOf } from '../src/i18n.js';
 import { moodOf } from '../src/render/party.js';
@@ -2338,6 +2339,59 @@ function fullService(w, p) {
       CUSTOMER_TYPES.office_worker, w.d).party;
     check('the first lesson is never interrupted', raise(p, 'slow', w.world) === false);
   }
+}
+
+// --- what kind of day it is ------------------------------------------------
+{
+  const plain = derive(createProgress());
+
+  check('the opening days are never anything but ordinary',
+    rollDayEvent(1, plain, () => 0) === null && rollDayEvent(2, plain, () => 0) === null);
+  check('after that a day can be something', rollDayEvent(3, plain, () => 0) !== null);
+  check('and most days still are not', rollDayEvent(3, plain, () => 0.999) === null);
+
+  // Nothing is drawn that the shop cannot have. A no-show needs somebody to
+  // not turn up, and nobody writes about a shop nobody has heard of.
+  {
+    let staffless = 0;
+    let unknown = 0;
+    const d0 = { ...plain, staff: 0, reputation: 0.2 };
+    for (let i = 0; i < 400; i++) {
+      const id = rollDayEvent(9, d0, () => i / 400);
+      if (id === 'noshow') staffless += 1;
+      if (id === 'buzz') unknown += 1;
+    }
+    check('a shop with nobody to lose never loses anybody', staffless === 0);
+    check('and one nobody has heard of is never written about', unknown === 0);
+  }
+
+  // Every lever reaches the shop through the derived numbers, which is the
+  // only road any of them takes.
+  {
+    const wet = applyEvent(plain, 'rain');
+    check('rain thins the crowd and settles it', wet.crowd > 1 && wet.patience > 1);
+    const out = applyEvent({ ...plain, staff: 1 }, 'noshow');
+    check('a no-show costs a pair of hands', out.staffOut === 1);
+    check('and does not cost the wage', dailyCostOf(out) === dailyCostOf({ ...plain, staff: 1 }));
+    check('nobody can fail to turn up who was never hired',
+      applyEvent({ ...plain, staff: 0 }, 'noshow').staffOut === 0);
+  }
+
+  // A short delivery takes the dearest things off the board, never the one
+  // dish the shop opened with.
+  {
+    const rich = createProgress();
+    for (const id of ['kimbap', 'ramen', 'budae', 'donkatsu']) rich.levels[id] = 1;
+    const short = applyEvent(derive(rich), 'shortage');
+    check('a short delivery takes two things off', short.soldOut.length === 2);
+    check('and they are the dearest two',
+      short.soldOut.includes('budae') && short.soldOut.includes('donkatsu'),
+      short.soldOut.join(','));
+    check('there is always something left to sell', short.dishes.has('tteokbokki'));
+    check('a one-dish shop is never short', !applyEvent(plain, 'shortage').soldOut);
+  }
+
+  check('an ordinary day bends nothing', applyEvent(plain, null) === plain);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

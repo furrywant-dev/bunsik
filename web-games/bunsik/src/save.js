@@ -19,6 +19,7 @@ import { KITCHEN_ROLES, KITCHEN_ROLE_IDS } from './data/kitchen-crew.js';
 import { SHOP_LOOKS, DEFAULT_LOOK } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { MENU } from './data/menu.js';
+import { DAY_EVENTS } from './data/events.js';
 import { LANGS, getLang, setLang } from './i18n.js';
 
 export const SAVE_KEY = 'bunsik.save';
@@ -111,6 +112,11 @@ export function serialize(game) {
     // tomorrow, so a build that has never heard of this field, or a set of
     // books that does not survive being read back, lands exactly where it
     // used to: at the start of the next day, with everything already banked.
+    // What kind of day is running, or — on the books — what kind tomorrow
+    // is. Without it a refresh draws the weather again, and a player who did
+    // not like the look of tomorrow could keep reloading until they did.
+    event: game.day.phase === 'settlement'
+      ? (game.day.nextEvent || null) : (game.day.event || null),
     settling: game.day.phase === 'settlement' && game.day.record
       ? {
         record: { ...game.day.record, met: { ...(game.day.record.met || {}) } },
@@ -243,6 +249,9 @@ export function deserialize(text) {
   // dropped, which puts the player at the start of the next day: the same
   // place every save used to land, with nothing lost but the shopping.
   const settling = readSettling(raw.settling, day);
+  // A name this build no longer has a day for simply reads as an ordinary
+  // one, the same as a save from before there were any.
+  const event = DAY_EVENTS[raw.event] ? raw.event : null;
 
   // A save with no focus, or one naming a dish this build has never heard of,
   // simply points at nothing.
@@ -282,6 +291,7 @@ export function deserialize(text) {
     shop,
     focus,
     lang,
+    event,
     settling,
   };
 }
@@ -324,6 +334,7 @@ export function applySave(game, state) {
   game.focus = state.focus || null;
   if (state.lang) setLang(state.lang);
   game.day.number = state.day;
+  game.day.event = state.event || null;
   // Put the books back up if that is where the tab was closed. The day number
   // goes back to the day they are for; opening tomorrow moves it on again,
   // exactly as pressing the button on the night would have.
@@ -332,6 +343,10 @@ export function applySave(game, state) {
     game.day.phase = 'settlement';
     game.day.record = state.settling.record;
     game.savedRecord = state.settling.record;
+    // On the books, what was saved is tomorrow's weather, not today's.
+    game.day.event = null;
+    game.day.nextEvent = state.event || null;
+    game.day.record.nextEvent = state.event || null;
     if (game.ad) game.ad.rewardedUsed = state.settling.rewardedUsed;
   }
   return true;

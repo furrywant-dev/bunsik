@@ -17,6 +17,7 @@ import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCo
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
 import { createDay, updateDay, startNextDay, snapshotWallet, noteArrival, spawnIntervalFor } from '../src/sim/day.js';
 import { createProgress, derive, buy } from '../src/sim/progress.js';
+import { applyEvent, DAY_EVENTS } from '../src/data/events.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
@@ -42,7 +43,13 @@ function build(size, ops, seed) {
   const progress = createProgress();
   progress.shop = { size, owner: 'owner', look: 'wood' };
   progress.ops = { ...progress.ops, ...ops };
-  const d = derive(progress);
+  // DISHES=n opens the n cheapest dishes the shop would buy, free. Several
+  // things the shop can meet only show up on a board with something on it:
+  // a short delivery takes nothing off a menu of one.
+  for (const id of Object.keys(MENU).filter((k) => MENU[k].unlockCost).slice(0, DISHES)) {
+    progress.levels[id] = 1;
+  }
+  const d = applyEvent(derive(progress), EVENT, rng(seed ^ 0x5bf03635));
   const wallet = createWallet();
   wallet.money = inHandOf({ size, ...ops });
   const g = {
@@ -71,6 +78,7 @@ function build(size, ops, seed) {
     day: g.day, progress,
   };
   g.room = shopRoom('wood', size);
+  if (EVENT) g.day.event = EVENT;
   snapshotWallet(g.day, wallet);
   return g;
 }
@@ -221,6 +229,20 @@ function near(pl, p) {
 // SOOTHE=0 to measure the shop that never answers anybody.
 const SOOTHE = process.env.SOOTHE !== '0';
 
+// EVENT=<id> gives every day the same kind of day, which is the only way to
+// read one of them on its own: mixed in at its real odds a rainy day is one
+// row in five and the noise swallows it. Unset, days roll as they do in play.
+const EVENT = DAY_EVENTS[process.env.EVENT || ''] ? process.env.EVENT : null;
+
+// The day's own weather reaches the shop the way it does in the game: through
+// the derived numbers, remade each morning.
+function reshape(g) {
+  g.d = applyEvent(derive(g.progress), g.day.event, g.rand);
+  g.world.derived = g.d;
+  g.helpers = createHelpers(g.d, g.helpers);
+  g.kitchen.push = g.inKitchen ? pushLift(SHOP_SIZES[g.progress.shop.size], g.d.kitchenCrew, 'chef') : 1;
+}
+
 function act(g) {
   const pl = g.player;
   let close = null;
@@ -283,17 +305,17 @@ function runDay(g) {
     reputation: g.progress.reputation,
   };
   startNextDay(g.day, g.world);
+  if (EVENT) g.day.event = EVENT;
   // What a player does on the settlement screen with money in hand: take on
   // another pair of hands, while two days' wages are still covered.
   if (HIRE) {
     while (g.progress.ops.staff < g.d.staffMax
       && g.wallet.money > STAFF.hireCost + STAFF.dailyWage * 2
       && buy(g.progress, 'staff', g.wallet)) {
-      g.d = derive(g.progress);
-      g.world.derived = g.d;
-      g.helpers = createHelpers(g.d, g.helpers);
+      reshape(g);
     }
   }
+  reshape(g);
   snapshotWallet(g.day, g.wallet);
   return out;
 }
@@ -340,6 +362,7 @@ function fillKitchen(size) {
     .slice(0, room);
 }
 const HIRE = process.argv.includes('--hire');
+const DISHES = Number(process.env.DISHES || 0);
 const DAYS = Number(process.env.DAYS || 3);
 // Twelve runs of three days is quick but loose: the same settings measured
 // twice came back four to five per cent apart, so a gap under about a tenth
