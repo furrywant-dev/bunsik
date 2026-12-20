@@ -32,10 +32,10 @@ whole reason it is this long. Not to be shortened in one place only.
 
     There is no action button and nothing to time. Stand where the work is and
     the work gets done: at a table to take an order, at the counter to pick up
-    a plate, beside somebody with their hand up to hear them out. The kitchen cooks behind the
-    wall, and you can go back there and stand over the cook to push the pace —
-    but every second you spend in the kitchen is a second nobody is on the
-    floor.
+    a plate, beside somebody with their hand up to hear them out. The kitchen
+    cooks behind the wall, and you can go back there and stand over the cook to
+    push the pace — but every second you spend in the kitchen is a second
+    nobody is on the floor.
 
     Every night the books tell you what tomorrow is. Rain and nobody comes in.
     Market day and they all come at once. The delivery is short and three
@@ -86,7 +86,7 @@ than anything clever.
 | Square cover | `store/cover-square-en.png` | 800x800, 1:1 |
 | Video, landscape | `store/preview-landscape.mp4` | 18.9s, 1920x1080, no audio, 5.9MB |
 | Video, portrait | `store/preview-portrait.mp4` | 18.9s, 720x1080, no audio, 2.8MB |
-| Game | zip of `index.html`, `src/`, `assets/` | 89 files, 6.2MB — limits are 1500 files and 250MB |
+| Game | zip of `index.html`, `src/`, `assets/` | 89 files, 6.0MB — limits are 1500 files and 250MB |
 
 The zip holds the game and nothing else: no tests, no tools, no store art, no
 notes. Build it from a clean checkout so nothing untracked rides along, and
