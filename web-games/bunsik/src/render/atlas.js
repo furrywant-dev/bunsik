@@ -10,6 +10,7 @@
 
 import { SHEET_FILES, KITCHEN_FILES, SHEET_SRC_W } from '../data/sprites.js';
 import { SHOP_LOOKS } from '../data/looks.js';
+import { getLang } from '../i18n.js';
 
 const sheets = {};
 
@@ -18,6 +19,15 @@ const sheets = {};
 // Named after the file rather than after the room, so the sizes that share one
 // picture share one download instead of fetching it once each.
 export const BACKGROUND = (room) => `background_${room.file.replace(/\W/g, '_')}`;
+
+// The English name plates for a room, if that room has a set.
+export const MENU_EN = (room) => `menu_${room.menuEn.file.replace(/\W/g, '_')}`;
+
+// The picture the plate places were measured on. The room pictures are all
+// this size, and drawBackground stretches whatever arrives over the whole
+// world, so the strip is placed as a fraction of these rather than in pixels.
+const ART_W = 1920;
+const ART_H = 1080;
 
 // What is behind the hatch, one picture per size of shop. Loaded the same way
 // and for the same reason: the shop you signed for is picked at the door.
@@ -37,7 +47,10 @@ export function loadSheets() {
   if (typeof Image === 'undefined') return;        // headless tests
   const files = { ...SHEET_FILES };
   for (const look of Object.values(SHOP_LOOKS)) {
-    for (const room of Object.values(look.rooms)) files[BACKGROUND(room)] = room.file;
+    for (const room of Object.values(look.rooms)) {
+      files[BACKGROUND(room)] = room.file;
+      if (room.menuEn) files[MENU_EN(room)] = room.menuEn.file;
+    }
   }
   for (const [sizeId, file] of Object.entries(KITCHEN_FILES)) files[KITCHEN(sizeId)] = file;
   wanted = Object.keys(files).length;
@@ -128,6 +141,23 @@ export function drawBackground(ctx, w, h, room) {
   const s = sheets[BACKGROUND(room)];
   if (!s || !s.ok) return false;
   ctx.drawImage(s.img, 0, 0, w, h);
+  drawMenuBoard(ctx, w, h, room);
+  return true;
+}
+
+// The English name plates, laid over the Korean ones painted on the wall.
+//
+// Only the plates are in the file, cut to where each painted one sits, so a
+// plate that arrived a pixel wide or a pixel tall covers the one underneath
+// and the wall around it is untouched. If the strip has not loaded, or the
+// game is in Korean, the wall stays as it was painted.
+export function drawMenuBoard(ctx, w, h, room) {
+  if (!room.menuEn || getLang() !== 'en') return false;
+  const s = sheets[MENU_EN(room)];
+  if (!s || !s.ok) return false;
+  const m = room.menuEn;
+  ctx.drawImage(s.img, m.x * w / ART_W, m.y * h / ART_H,
+    m.w * w / ART_W, m.h * h / ART_H);
   return true;
 }
 

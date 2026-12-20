@@ -14,6 +14,12 @@ import { DEFAULT_SHOP_SIZE } from './shops.js';
 
 // One room: the picture, and where everything in the game stands in it.
 //
+//  menuEn      the strip of English name plates that is laid over the painted
+//              wall board when the game is in English, and its place on the
+//              1920x1080 picture. The plates are cut from a repaint of the
+//              same room, so only the ten plates are in the file: the wall
+//              between them stays transparent and the original shows through.
+//              Korean draws nothing extra - the painting is already Korean.
 //  counterTop  the surface the counter presents along the back wall
 //  boardBottom the bottom of the painted menu board, which is as high up the
 //              wall as the serving hatch may reach before it covers the names
@@ -31,6 +37,7 @@ import { DEFAULT_SHOP_SIZE } from './shops.js';
 // the floor where they left them.
 const STEEL_SMALL = {
   file: 'bg-shop-steel-small.webp',
+  menuEn: { file: 'menu-en-steel-small.webp', x: 323, y: 239, w: 1289, h: 102 },
   stationY: 447,
   binY: 377,
   workLine: 477,
@@ -44,6 +51,7 @@ const STEEL_SMALL = {
 
 const STEEL_MID = {
   file: 'bg-shop-steel-mid.webp',
+  menuEn: { file: 'menu-en-steel-mid.webp', x: 338, y: 182, w: 1270, h: 101 },
   stationY: 325,
   binY: 254,
   workLine: 355,
@@ -57,6 +65,7 @@ const STEEL_MID = {
 
 const STEEL_LARGE = {
   file: 'bg-shop-steel-large.webp',
+  menuEn: { file: 'menu-en-steel-large.webp', x: 357, y: 67, w: 1198, h: 104 },
   stationY: 237,
   binY: 160,
   workLine: 267,
@@ -80,6 +89,7 @@ const STEEL_LARGE = {
 // ingredient bins whatever the shop costs in rent.
 const WOOD_SMALL = {
   file: 'bg-shop-wood-small.webp',
+  menuEn: { file: 'menu-en-wood-small.webp', x: 323, y: 239, w: 1288, h: 104 },
   stationY: 446,
   binY: 372,
   workLine: 476,
@@ -93,6 +103,7 @@ const WOOD_SMALL = {
 
 const WOOD_MID = {
   file: 'bg-shop-wood-mid.webp',
+  menuEn: { file: 'menu-en-wood-mid.webp', x: 339, y: 181, w: 1269, h: 104 },
   stationY: 325,
   binY: 251,
   workLine: 355,
@@ -106,6 +117,7 @@ const WOOD_MID = {
 
 const WOOD_LARGE = {
   file: 'bg-shop-wood-large.webp',
+  menuEn: { file: 'menu-en-wood-large.webp', x: 357, y: 66, w: 1196, h: 105 },
   stationY: 234,
   binY: 158,
   workLine: 264,
