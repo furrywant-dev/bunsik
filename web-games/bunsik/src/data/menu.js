@@ -7,6 +7,15 @@
 //
 // `unlockCost` of 0 means the dish is on the menu from day one. Any other
 // number becomes an upgrade the player buys, generated in upgrades.js.
+//
+// Two dishes are open on day one rather than one, and the reason is who walks
+// in rather than what sells. `canServe` in data/customers.js only lets a
+// customer through the door if the shop has something they came for, and on a
+// board of tteokbokki alone that is twelve of the seventeen kinds of person in
+// the game. Kimbap brings the other four - the student, the monk, the
+// benefactor, the one on the phone - so the first day meets almost everybody
+// instead of two thirds of them. A drink does the same for nobody: every type
+// that will drink a cola eats tteokbokki too.
 
 export const STATIONS = {
   // `tending` is how fast a station works with nobody standing at it, as a
@@ -54,9 +63,7 @@ export const MENU = {
   kimbap: {
     id: 'kimbap', label: 'Kimbap', labelKo: '김밥', sprite: 'kimbap',
     ingredient: 'kimbap_roll', station: 'prep',
-    cookTime: 2.2, price: 3000, unlockCost: 13000,
-    unlockHint: 'Quick to make, brings new faces in',
-    unlockHintKo: '금방 말고, 새 손님을 데려온다',
+    cookTime: 2.2, price: 3000, unlockCost: 0,
     sauce: '#2f3b2a', garnish: '#f4c04f',
   },
   ramen: {

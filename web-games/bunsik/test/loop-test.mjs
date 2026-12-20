@@ -60,7 +60,7 @@ import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
 import { useLook, PASS, atPass, atHatch, seatKind, TABLES, TAKEAWAY,
   currentFurniture, shelfSpot } from '../src/sim/layout.js';
 import { goalFor, onPass } from '../src/sim/tap.js';
-import { coaching, nextStep } from '../src/sim/coach.js';
+import { coaching, nextStep, soothingLesson, soothingStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
@@ -309,7 +309,9 @@ function fullService(w, p) {
 // --- 12. the shop starts small and by hand ---------------------------------
 {
   const d = derive(createProgress());
-  check('starts with tteokbokki only', d.dishes.has('tteokbokki') && !d.dishes.has('kimbap'));
+  check('starts with tteokbokki and kimbap',
+    d.dishes.has('tteokbokki') && d.dishes.has('kimbap') && d.dishes.size === 2);
+  check('everything else on the board is shut', !d.dishes.has('ramen') && !d.dishes.has('odeng'));
   check('the default shop comes with three tables', d.tableCount === 3, String(d.tableCount));
   check('takeaway starts shut', d.takeaway === false);
   check('starts taking orders in person', d.orderMode.id === 'inperson');
@@ -317,8 +319,13 @@ function fullService(w, p) {
   check('starts with nobody on the payroll', d.staff === 0 && d.robots === 0);
   check('the rent is the whole cost of opening on day one',
     d.dailyCost === d.size.dailyRent && d.dailyCost > 0, String(d.dailyCost));
-  check('kimbap-only customers stay away at first',
-    !canServe(CUSTOMER_TYPES.exam_student, d) && !canServe(CUSTOMER_TYPES.benefactor, d));
+  // Why there are two dishes on the board rather than one: between them they
+  // are what the whole cast came in for. On tteokbokki alone, four of the
+  // seventeen - the student, the monk, the benefactor, the one on the phone -
+  // never walk in at all, and the first day meets two thirds of the game.
+  const away = Object.values(CUSTOMER_TYPES).filter((t) => !canServe(t, d));
+  check('everybody but the rider can be served on day one',
+    away.length === 1 && away[0].id === 'delivery_rider', away.map((t) => t.id).join(' '));
   check('riders stay away until the window opens', !canServe(CUSTOMER_TYPES.delivery_rider, d));
 }
 
@@ -327,17 +334,16 @@ function fullService(w, p) {
   const pr = createProgress();
   const wallet = createWallet();
   wallet.money = 300000;
-  const price = priceOf(pr, 'kimbap');
-  check('buying deducts the price', buy(pr, 'kimbap', wallet) && wallet.money === 300000 - price);
-  check('kimbap is now on the menu', derive(pr).dishes.has('kimbap'));
-  check('new faces can now be served', canServe(CUSTOMER_TYPES.exam_student, derive(pr)));
+  const price = priceOf(pr, 'ramen');
+  check('buying deducts the price', buy(pr, 'ramen', wallet) && wallet.money === 300000 - price);
+  check('ramen is now on the menu', derive(pr).dishes.has('ramen'));
   const before = derive(pr).tableCount;
   buy(pr, 'tables', wallet);
   check('a table was squeezed in', derive(pr).tableCount === before + 1,
     `${before} -> ${derive(pr).tableCount}`);
   buy(pr, 'takeaway', wallet);
   check('riders start showing up', canServe(CUSTOMER_TYPES.delivery_rider, derive(pr)));
-  check('a broke shop cannot buy', buy(createProgress(), 'kimbap', createWallet()) === false);
+  check('a broke shop cannot buy', buy(createProgress(), 'ramen', createWallet()) === false);
 }
 
 // --- 14. equipment tops out ------------------------------------------------
@@ -349,7 +355,7 @@ function fullService(w, p) {
   const d = derive(pr);
   check('a fully kitted shop has four tables', d.tableCount === 4, String(d.tableCount));
   check('a fully kitted shop cooks faster', d.cookMult < 1, String(d.cookMult));
-  check('a maxed track cannot be bought again', buy(pr, 'kimbap', wallet) === false);
+  check('a maxed track cannot be bought again', buy(pr, 'ramen', wallet) === false);
 }
 
 // --- 15. hiring costs money every day --------------------------------------
@@ -526,7 +532,7 @@ function fullService(w, p) {
   const shut = makeWorld(d);
   const asker = spawnInto(shut.parties, shut.occupancy, Math.random, CUSTOMER_TYPES.soldier, shut.d).party;
   asker.state = 'waiting';
-  asker.ordered = ['kimbap'];
+  asker.ordered = ['ramen'];
   asker.servedCount = 0;
   syncOrders(shut.kitchen, shut.parties, [], d);
   check('the kitchen refuses a dish off the menu', shut.kitchen.orders.length === 0,
@@ -553,15 +559,16 @@ function fullService(w, p) {
   g.wallet.money = 48250;
   g.wallet.served = 37;
   g.wallet.unpaid = 2;
+  g.wallet.soothed = 4;
   g.day.number = 9;
   const wallet = g.wallet;
-  buy(g.progress, 'kimbap', wallet);
+  buy(g.progress, 'ramen', wallet);
   buy(g.progress, 'staff', wallet);
   buy(g.progress, 'pay_kiosk', wallet);
   // What tomorrow is meant to point at. Bought at the books and shown the
   // morning after, so the tab being closed in between is exactly the case it
   // has to survive.
-  g.focus = { dish: 'kimbap', station: MENU.kimbap.station, day: 10 };
+  g.focus = { dish: 'ramen', station: MENU.ramen.station, day: 10 };
   const expected = { money: wallet.money, staff: g.progress.ops.staff };
 
   check('writing a save reports success', saveGame(g, store) === true);
@@ -570,12 +577,24 @@ function fullService(w, p) {
   check('a save is found on the way back in', applySave(back, loadGame(store)) === true);
   check('the till is restored', back.wallet.money === expected.money, String(back.wallet.money));
   check('the counters are restored', back.wallet.served === 37 && back.wallet.unpaid === 2);
+  // The coach reads this one, so a save that loses it would re-teach a shop
+  // that has been running for a week.
+  check('answered complaints are counted across days', back.wallet.soothed === 4,
+    String(back.wallet.soothed));
+  // A save written before that counter existed is a shop that has simply
+  // never answered one, not a save to throw away.
+  const older = JSON.parse(JSON.stringify(loadGame(store)));
+  delete older.wallet.soothed;
+  const old = fakeGame();
+  check('a save from before it existed still opens', applySave(old, older) === true);
+  check('and starts the count at nothing', old.wallet.soothed === 0,
+    String(old.wallet.soothed));
   check('the day is restored', back.day.number === 9, String(back.day.number));
-  check('the menu is restored', derive(back.progress).dishes.has('kimbap'));
+  check('the menu is restored', derive(back.progress).dishes.has('ramen'));
   check('the till is restored', derive(back.progress).payMode.id === 'kiosk');
   check('the payroll is restored', derive(back.progress).staff === expected.staff);
   check('what tomorrow points at comes back too',
-    back.focus && back.focus.dish === 'kimbap' && back.focus.day === 10,
+    back.focus && back.focus.dish === 'ramen' && back.focus.day === 10,
     JSON.stringify(back.focus));
   check('tomorrow still costs money',
     dailyCostOf(derive(back.progress))
@@ -1295,13 +1314,33 @@ function fullService(w, p) {
 
   // Every key it can return has to have words in both languages.
   const keys = ['order', 'ordered', 'take', 'serve', 'serveNobody',
-                'pay', 'settling', 'wait', 'eating', 'cooking'];
+                'pay', 'settling', 'wait', 'eating', 'cooking', 'soothe'];
   for (const lang of ['en', 'ko']) {
     setLang(lang);
     check(`every step of the first run reads in ${lang}`,
       keys.every((k) => say(`coach.${k}`) !== `coach.${k}`));
   }
   setLang('en');
+
+  // The second lesson: a raised hand. It is the only other thing the shop
+  // ever explains, and it waits for a hand to go up to explain it.
+  game.wallet.served = 1;
+  game.wallet.soothed = 0;
+  p.state = 'waiting';
+  p.complaint = null;
+  check('nothing to say while every table is content', !soothingLesson(game));
+  const { raise: raiseHand } = await import('../src/sim/complaint.js');
+  raiseHand(p, 'slow', null);
+  p.complaint.t = 3;
+  check('a raised hand is explained once', soothingLesson(game));
+  check('and the ring is on that table',
+    soothingStep(game).x === p.x && soothingStep(game).what === 'slow');
+  game.wallet.served = 0;
+  check('the first lesson is never interrupted by the second', !soothingLesson(game));
+  game.wallet.served = 1;
+  game.wallet.soothed = 1;
+  check('and a shop that has answered one is never told again', !soothingLesson(game));
+  p.complaint = null;
 }
 
 // What the shop says out loud ----------------------------------------------
@@ -2397,14 +2436,15 @@ function fullService(w, p) {
   // dish the shop opened with.
   {
     const rich = createProgress();
-    for (const id of ['kimbap', 'ramen', 'budae', 'donkatsu', 'jeyuk']) rich.levels[id] = 1;
+    for (const id of ['odeng', 'ramen', 'budae', 'donkatsu', 'jeyuk']) rich.levels[id] = 1;
     const short = applyEvent(derive(rich), 'shortage');
     check('a short delivery takes three things off', short.soldOut.length === 3);
     check('and they are the dearest three',
       ['budae', 'jeyuk', 'donkatsu'].every((id) => short.soldOut.includes(id)),
       short.soldOut.join(','));
-    check('there is always something left to sell', short.dishes.has('tteokbokki'));
-    check('a one-dish shop is never short', !applyEvent(plain, 'shortage').soldOut);
+    check('there is always something left to sell',
+      short.dishes.has('tteokbokki') && short.dishes.has('kimbap'));
+    check('the two opening dishes are never short', !applyEvent(plain, 'shortage').soldOut);
   }
 
   check('an ordinary day bends nothing', applyEvent(plain, null) === plain);

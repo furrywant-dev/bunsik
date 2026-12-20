@@ -16,6 +16,7 @@ import { DAY_EVENTS, PLAIN_WEIGHT, SETTLED_IN } from '../src/data/events.js';
 import { dailyCostOf } from '../src/sim/economy.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
 import { MENU } from '../src/data/menu.js';
+import { CUSTOMER_TYPES, canServe } from '../src/data/customers.js';
 import { nameOf, setLang } from '../src/i18n.js';
 
 setLang('ko');
@@ -56,6 +57,21 @@ for (let day = 1; day <= DAYS; day++) {
 
   for (const id of d.dishes) {
     if (!seen.dishes.has(id)) { seen.dishes.add(id); fresh.push(`메뉴 ${nameOf(MENU[id])}`); }
+  }
+  // Day one has nothing new by definition, which made this table print a dash
+  // against the only day every player sees. What it opens with is the answer
+  // to the question this file asks, so it says it.
+  if (day === 1) {
+    fresh.push(`메뉴 ${[...d.dishes].map((id) => nameOf(MENU[id])).join('·')}`);
+  }
+  // How much of the cast can get through the door. A customer only walks in
+  // if the board has something they came for, so a short menu is a short cast
+  // as well as a short till.
+  const cast = Object.values(CUSTOMER_TYPES).filter((t) => canServe(t, d)).length;
+  if (cast !== seen.cast) {
+    if (seen.cast !== undefined) fresh.push(`손님 유형 ${seen.cast} → ${cast}종`);
+    else fresh.push(`손님 유형 ${cast}종`);
+    seen.cast = cast;
   }
   if (day === SETTLED_IN) fresh.push('날씨·손님 사건이 붙기 시작');
   if (day > 1 && dailyCostOf(d) > dailyCostOf(derive({ ...progress, day: day - 1 }))) {

@@ -12,12 +12,40 @@
 // showing or not.
 
 import { MENU } from '../data/menu.js';
-import { needsOrderTaken, needsCollecting, nextWantedDish } from './customer.js';
+import { needsOrderTaken, needsCollecting, needsSoothing, nextWantedDish } from './customer.js';
 import { onShelf } from './kitchen.js';
 import { PASS, shelfSpot } from './layout.js';
 
 export function coaching(game) {
   return game.wallet.served < 1 && game.day.phase === 'service';
+}
+
+// The second lesson, and the only other one: a table with its hand up.
+//
+// It needs teaching more than anything else in the shop. The first day raises
+// about eight of them, every one of them a drawn bubble over somebody's head
+// that does nothing if it is ignored, and nowhere does the game say that
+// walking over is what answers it. The first lesson cannot carry it either -
+// that one is finished by the first bill, and a hand usually goes up later.
+//
+// So it waits for its own moment and then stops for good: once this save has
+// settled one complaint it is never shown again, exactly like the first.
+export function soothingLesson(game) {
+  return game.day.phase === 'service'
+    && !coaching(game)
+    && (game.wallet.soothed || 0) < 1
+    && !!raisedHand(game);
+}
+
+// The table that has been waiting longest with its hand up: the one a person
+// would walk to, and the one most likely to leave if nobody does.
+function raisedHand(game) {
+  let worst = null;
+  for (const p of game.parties) {
+    if (p.gone || !needsSoothing(p)) continue;
+    if (!worst || p.complaint.t > worst.complaint.t) worst = p;
+  }
+  return worst;
 }
 
 // The party that ordered this dish and is still waiting for it.
@@ -81,6 +109,15 @@ function practiceStep(game, p, carry) {
     return { key: 'cooking', ...atPass() };
   }
   return { key: 'ordered', dish: MENU[dishId] };
+}
+
+// What the second lesson says, and which table it points at. Named after what
+// they are unhappy about, because that is what tells the player whether to
+// walk over or go and fix the thing itself.
+export function soothingStep(game) {
+  const p = raisedHand(game);
+  if (!p) return null;
+  return { key: 'soothe', what: p.complaint.id, x: p.x, y: p.y };
 }
 
 export function nextStep(game) {

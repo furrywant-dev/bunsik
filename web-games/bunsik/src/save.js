@@ -126,7 +126,8 @@ export function serialize(game) {
       }
       : null,
     wallet: {
-      money: w.money, served: w.served, walkouts: w.walkouts,
+      money: w.money, served: w.served, soothed: w.soothed || 0,
+      walkouts: w.walkouts,
       covered: w.covered, unpaid: w.unpaid, wages: w.wages,
     },
     levels: { ...p.levels },
@@ -221,6 +222,10 @@ export function deserialize(text) {
     if (v === null) return null;
     wallet[key] = v;
   }
+  // Added after the first saves were written, and only the coach reads it, so
+  // a save without it is a shop that has simply never answered a raised hand:
+  // it gets the lesson once more rather than being thrown away.
+  wallet.soothed = intIn(rw.soothed, 0, 1e12) || 0;
 
   const rl = raw.levels;
   if (!rl || typeof rl !== 'object') return null;

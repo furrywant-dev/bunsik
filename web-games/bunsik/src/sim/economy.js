@@ -27,7 +27,10 @@ function ops(d) {
 export const RUSHED = 0.72;
 
 export function createWallet() {
-  return { money: 0, served: 0, walkouts: 0, covered: 0, unpaid: 0, wages: 0 };
+  // `soothed` is only ever read by the coach: it is how the shop knows
+  // whether this save has ever answered a raised hand, and so whether the
+  // second lesson still needs showing.
+  return { money: 0, served: 0, soothed: 0, walkouts: 0, covered: 0, unpaid: 0, wages: 0 };
 }
 
 // 0..1, from how much patience was left, then adjusted by how they were

@@ -168,8 +168,11 @@ export function applyEvent(d, id, rand = Math.random) {
   // round at the door, and that is what this day's `crowd` is — not weather
   // keeping anybody in, but the ones who looked at the board and left.
   if (e.off) {
+    // Never what the shop opened with. Those two are the board the whole cast
+    // walks in for, and a van that takes them away does not shorten the menu,
+    // it empties the room.
     const open2 = [...d.dishes]
-      .filter((id2) => id2 !== 'tteokbokki' && MENU[id2])
+      .filter((id2) => MENU[id2] && MENU[id2].unlockCost)
       .sort((a, b) => MENU[b].price - MENU[a].price);
     const picked = new Set(open2.slice(0, Math.min(e.off, open2.length)));
     if (picked.size) {

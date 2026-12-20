@@ -49,6 +49,11 @@ function build(size, ops, seed) {
   for (const id of Object.keys(MENU).filter((k) => MENU[k].unlockCost).slice(0, DISHES)) {
     progress.levels[id] = 1;
   }
+  // DISH_IDS=cola,kimbap opens those dishes by name instead, for asking which
+  // second thing on the board is worth opening rather than how many.
+  for (const id of DISH_IDS) {
+    if (MENU[id]) progress.levels[id] = 1;
+  }
   const d = applyEvent(derive(progress), EVENT, rng(seed ^ 0x5bf03635));
   const wallet = createWallet();
   wallet.money = inHandOf({ size, ...ops });
@@ -381,6 +386,7 @@ function fillKitchen(size) {
 }
 const HIRE = process.argv.includes('--hire');
 const DISHES = Number(process.env.DISHES || 0);
+const DISH_IDS = (process.env.DISH_IDS || '').split(',').filter(Boolean);
 // SURVIVE=1 asks a different question from the rest of this file: not what a
 // shop earns in three days, but how many days it lasts before it cannot pay
 // for its own opening.

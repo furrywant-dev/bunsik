@@ -13,7 +13,7 @@ import {
   createKitchen, updateKitchen, syncOrders, takeWanted, putBack, clearKitchen,
   kitchenHeat, holdPush,
 } from './sim/kitchen.js';
-import { coaching, nextStep } from './sim/coach.js';
+import { coaching, nextStep, soothingLesson, soothingStep } from './sim/coach.js';
 import { createWallet, dailyCostOf } from './sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, anyoneWants,
@@ -1028,6 +1028,18 @@ function drawHud() {
       });
       ctx.restore();
     }
+  } else if (soothingLesson(game)) {
+    // The one other thing the shop ever explains, and it waits for a hand to
+    // go up to explain it. Said in the same place as the first lesson so it
+    // reads as the same voice, and never at the same time as it.
+    const step = soothingStep(game);
+    if (step) {
+      text(ctx, say('coach.soothe', { what: say(`complaint.${step.what}`) }),
+        WORLD_W / 2, WORLD_H - 34, {
+          size: 21, color: '#fff', stroke: 'rgba(0,0,0,.7)', strokeWidth: 4,
+          align: 'center', weight: 700,
+        });
+    }
   }
 }
 
@@ -1114,15 +1126,18 @@ function render() {
   if (coaching(game) && input.anyInputSeen) {
     const step = nextStep(game);
     if (step.x !== undefined) coachRing(ctx, step.x, step.y, game.elapsed);
+  } else if (soothingLesson(game)) {
+    const step = soothingStep(game);
+    if (step) coachRing(ctx, step.x, step.y, game.elapsed);
   }
   const focus = shopFocus();
   drawPass(ctx, game.kitchen, game.derived);
   drawSelfBar(ctx, game.derived, game.selfbar);
   drawStools(ctx, game.derived);
   // The floor mark for the way into the kitchen, under everybody's feet. Never
-  // during the first lesson, which puts its own ring on the same spot and is
-  // not about the kitchen.
-  if (game.day.phase === 'service' && !coaching(game)
+  // while either lesson is up: the first puts its own ring on the same spot,
+  // and the second is pointing at a table. One thing at a time.
+  if (game.day.phase === 'service' && !coaching(game) && !soothingLesson(game)
       && !game.player.carry && !game.kitchen.shelf.length) {
     drawWayMark(ctx, PASS.stand.x, PASS.stand.y, PASS.w, game.elapsed);
   }

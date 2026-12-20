@@ -292,6 +292,7 @@ export function trySoothe(p, dt, world) {
   if (world) {
     cue(world, comp ? 'coin' : 'order');
     noteSoothed(world.day, comp);
+    if (world.wallet) world.wallet.soothed = (world.wallet.soothed || 0) + 1;
   }
   return true;
 }
