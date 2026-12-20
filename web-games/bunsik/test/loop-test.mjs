@@ -60,7 +60,7 @@ import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
 import { useLook, PASS, atPass, atHatch, seatKind, TABLES, TAKEAWAY,
   currentFurniture, shelfSpot } from '../src/sim/layout.js';
 import { goalFor, onPass } from '../src/sim/tap.js';
-import { coaching, nextStep, soothingLesson, soothingStep } from '../src/sim/coach.js';
+import { coaching, nextStep, soothingLesson, soothingStep, kitchenLesson } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
 import { WORLD_H } from '../src/sim/layout.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
@@ -1337,7 +1337,7 @@ function fullService(w, p) {
 
   // Every key it can return has to have words in both languages.
   const keys = ['order', 'ordered', 'take', 'serve', 'serveNobody',
-                'pay', 'settling', 'wait', 'eating', 'cooking', 'soothe'];
+                'pay', 'settling', 'wait', 'eating', 'cooking', 'soothe', 'kitchen'];
   for (const lang of ['en', 'ko']) {
     setLang(lang);
     check(`every step of the first run reads in ${lang}`,
@@ -1364,6 +1364,33 @@ function fullService(w, p) {
   game.wallet.soothed = 1;
   check('and a shop that has answered one is never told again', !soothingLesson(game));
   p.complaint = null;
+
+  // The third lesson: the door behind the hatch. It is a losing move for most
+  // shops, so what is worth guarding is every reason it stays quiet.
+  game.wallet.wentIn = 0;
+  game.derived = { staff: 1, kitchenHired: [] };
+  p.state = 'waiting';
+  kitchen.shelf.length = 0;
+  kitchen.orders.length = 0;
+  kitchen.hobs.length = 0;
+  check('nothing is said while the kitchen is keeping up', !kitchenLesson(game));
+  kitchen.orders.push('tteokbokki', 'tteokbokki');
+  check('a kitchen falling behind is explained once', kitchenLesson(game));
+  game.derived = { staff: 0, kitchenHired: [] };
+  check('but never to a shop with nobody on the floor', !kitchenLesson(game));
+  game.derived = { staff: 1, kitchenHired: ['fry'] };
+  check('nor to one that paid for cooks instead', !kitchenLesson(game));
+  game.derived = { staff: 1, kitchenHired: [] };
+  kitchen.shelf.push({ dish: 'tteokbokki', age: 0 });
+  check('nor while a plate is standing on the sill', !kitchenLesson(game));
+  kitchen.shelf.length = 0;
+  p.state = 'awaiting_order';
+  check('nor while somebody is waiting to order', !kitchenLesson(game));
+  p.state = 'waiting';
+  check('it is back once the floor is clear again', kitchenLesson(game));
+  game.wallet.wentIn = 1;
+  check('and a shop that has been through is never told again', !kitchenLesson(game));
+  kitchen.orders.length = 0;
 }
 
 // What the shop says out loud ----------------------------------------------

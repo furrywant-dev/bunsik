@@ -127,7 +127,7 @@ export function serialize(game) {
       : null,
     wallet: {
       money: w.money, served: w.served, soothed: w.soothed || 0,
-      walkouts: w.walkouts,
+      wentIn: w.wentIn || 0, walkouts: w.walkouts,
       covered: w.covered, unpaid: w.unpaid, wages: w.wages,
     },
     levels: { ...p.levels },
@@ -226,6 +226,7 @@ export function deserialize(text) {
   // a save without it is a shop that has simply never answered a raised hand:
   // it gets the lesson once more rather than being thrown away.
   wallet.soothed = intIn(rw.soothed, 0, 1e12) || 0;
+  wallet.wentIn = intIn(rw.wentIn, 0, 1e12) || 0;
 
   const rl = raw.levels;
   if (!rl || typeof rl !== 'object') return null;

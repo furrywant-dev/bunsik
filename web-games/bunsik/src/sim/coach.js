@@ -111,6 +111,35 @@ function practiceStep(game, p, carry) {
   return { key: 'ordered', dish: MENU[dishId] };
 }
 
+// The third lesson, and the last: the door behind the hatch.
+//
+// It is the most particular thing in the game and nothing ever mentioned it.
+// Teaching it is not a matter of saying it early, because going round the
+// back is a losing move most of the time, and a lesson that teaches a losing
+// move is worse than no lesson. test/kitchen-trip.mjs says when it pays, and
+// this waits for exactly that:
+//
+//   somebody is minding the floor      - a shop with no hire loses the room
+//   the kitchen has not been bought    - paying for cooks buys the same thing
+//   there is nothing else to do        - empty hands, empty sill, no hand up
+//   the kitchen is behind              - otherwise there is nothing to push
+//
+// And once this save has been through, never again.
+const KITCHEN_BEHIND = 2;
+
+export function kitchenLesson(game) {
+  if (game.day.phase !== 'service') return false;
+  if (coaching(game) || soothingLesson(game)) return false;
+  if ((game.wallet.wentIn || 0) >= 1) return false;
+  const d = game.derived;
+  if (!d || !d.staff) return false;
+  if (d.kitchenHired && d.kitchenHired.length) return false;
+  if (game.player.carry || game.kitchen.shelf.length) return false;
+  if (game.parties.some((p) => !p.gone && (needsSoothing(p) || needsOrderTaken(p)
+    || needsCollecting(p)))) return false;
+  return game.kitchen.orders.length + game.kitchen.hobs.length >= KITCHEN_BEHIND;
+}
+
 // What the second lesson says, and which table it points at. Named after what
 // they are unhappy about, because that is what tells the player whether to
 // walk over or go and fix the thing itself.

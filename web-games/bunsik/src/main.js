@@ -13,7 +13,7 @@ import {
   createKitchen, updateKitchen, syncOrders, takeWanted, putBack, clearKitchen,
   kitchenHeat, holdPush,
 } from './sim/kitchen.js';
-import { coaching, nextStep, soothingLesson, soothingStep } from './sim/coach.js';
+import { coaching, nextStep, soothingLesson, soothingStep, kitchenLesson } from './sim/coach.js';
 import { createWallet, dailyCostOf } from './sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, anyoneWants,
@@ -851,6 +851,7 @@ function update(dt) {
 // nothing is paused, nobody waits, and what the floor does without you is the
 // price of whatever the kitchen gains.
 function enterKitchen() {
+  game.wallet.wentIn = (game.wallet.wentIn || 0) + 1;
   game.kitchenView = createKitchenView();
   game.throughT = 0;
   game.aimedAtHatch = false;
@@ -1040,6 +1041,12 @@ function drawHud() {
           align: 'center', weight: 700,
         });
     }
+  } else if (kitchenLesson(game)) {
+    // The way in is already marked on the floor; this says what it is for.
+    text(ctx, say('coach.kitchen'), WORLD_W / 2, WORLD_H - 34, {
+      size: 21, color: '#fff', stroke: 'rgba(0,0,0,.7)', strokeWidth: 4,
+      align: 'center', weight: 700,
+    });
   }
 }
 
