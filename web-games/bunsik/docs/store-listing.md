@@ -30,9 +30,9 @@ whole reason it is this long. Not to be shortened in one place only.
     You have signed a lease on a small Korean snack bar and the first customers
     are already at the door.
 
-    There are no buttons to press. Stand where the work is and the work gets
-    done: at a table to take an order, at the hatch to pick up a plate, beside
-    somebody with their hand up to hear them out. The kitchen cooks behind the
+    There is no action button and nothing to time. Stand where the work is and
+    the work gets done: at a table to take an order, at the counter to pick up
+    a plate, beside somebody with their hand up to hear them out. The kitchen cooks behind the
     wall, and you can go back there and stand over the cook to push the pace —
     but every second you spend in the kitchen is a second nobody is on the
     floor.
@@ -86,6 +86,12 @@ than anything clever.
 | Square cover | `store/cover-square-en.png` | 800x800, 1:1 |
 | Video, landscape | `store/preview-landscape.mp4` | 18.9s, 1920x1080, no audio, 7.5MB |
 | Video, portrait | `store/preview-portrait.mp4` | 18.9s, 720x1080, no audio, 3.0MB |
+| Game | zip of `index.html`, `src/`, `assets/` | 89 files, 6.2MB — limits are 1500 files and 250MB |
+
+The zip holds the game and nothing else: no tests, no tools, no store art, no
+notes. Build it from a clean checkout so nothing untracked rides along, and
+check it serves and plays from its own folder before it goes up — a file that
+is only ever loaded at runtime does not show up in a build.
 
 **The English covers are the ones that go in.** The Korean set
 (`cover-*-ko.png`) stays in the repository for Korean listings and for the
