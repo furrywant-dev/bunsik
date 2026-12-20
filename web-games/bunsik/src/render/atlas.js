@@ -9,7 +9,8 @@
 // drawing the shape version, so the shop is always playable.
 
 import { SHEET_FILES, KITCHEN_FILES, SHEET_SRC_W } from '../data/sprites.js';
-import { SHOP_LOOKS } from '../data/looks.js';
+import { SHOP_LOOKS, MENU_BOARD } from '../data/looks.js';
+import { roundRect } from './draw.js';
 import { getLang } from '../i18n.js';
 
 const sheets = {};
@@ -158,6 +159,50 @@ export function drawMenuBoard(ctx, w, h, room) {
   const m = room.menuEn;
   ctx.drawImage(s.img, m.x * w / ART_W, m.y * h / ART_H,
     m.w * w / ART_W, m.h * h / ART_H);
+  return true;
+}
+
+// The plates on the painted board for things the shop cannot sell today,
+// covered over.
+//
+// The board is painted into the room, so before this it said the same ten
+// things on the first morning as on the last: on day one eight of its ten
+// plates named something nobody could order. Now a plate is only legible once
+// the dish behind it is, which also means a delivery that fails takes its
+// plate off the wall for the day — `dishes` is already short of both.
+//
+// Not a flat black rectangle: a plate goes grey and a little dark, the way a
+// board does under a strip of tape, and keeps its own rounded shape so it
+// still reads as a plate rather than a hole.
+const LOCK_FILL = 'rgba(38, 32, 28, 0.56)';
+const LOCK_EDGE = 'rgba(38, 32, 28, 0.30)';
+
+export function drawMenuLocks(ctx, w, h, room, dishes) {
+  if (!room.menuSlots || !dishes) return false;
+  const kx = w / ART_W;
+  const ky = h / ART_H;
+  ctx.save();
+  for (let i = 0; i < room.menuSlots.length; i++) {
+    const want = MENU_BOARD[i];
+    if (!want) continue;
+    const open = Array.isArray(want)
+      ? want.some((id) => dishes.has(id))
+      : dishes.has(want);
+    if (open) continue;
+    const [x0, y0, x1, y1] = room.menuSlots[i];
+    const x = x0 * kx;
+    const y = y0 * ky;
+    const pw = (x1 - x0) * kx;
+    const ph = (y1 - y0) * ky;
+    const r = Math.min(pw, ph) * 0.2;
+    roundRect(ctx, x, y, pw, ph, r);
+    ctx.fillStyle = LOCK_FILL;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, 2 * ky);
+    ctx.strokeStyle = LOCK_EDGE;
+    ctx.stroke();
+  }
+  ctx.restore();
   return true;
 }
 

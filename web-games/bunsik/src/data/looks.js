@@ -20,6 +20,11 @@ import { DEFAULT_SHOP_SIZE } from './shops.js';
 //              same room, so only the ten plates are in the file: the wall
 //              between them stays transparent and the original shows through.
 //              Korean draws nothing extra - the painting is already Korean.
+//  menuSlots   the ten name plates on the painted board, left to right, each
+//              as a box on the 1920x1080 picture. Measured off the picture
+//              itself, plate by plate, from the tight box of its own dark
+//              outline - the plates are in perspective and no two are the
+//              same width. MENU_BOARD below says which dish each one is.
 //  counterTop  the surface the counter presents along the back wall
 //  boardBottom the bottom of the painted menu board, which is as high up the
 //              wall as the serving hatch may reach before it covers the names
@@ -38,6 +43,13 @@ import { DEFAULT_SHOP_SIZE } from './shops.js';
 const STEEL_SMALL = {
   file: 'bg-shop-steel-small.webp',
   menuEn: { file: 'menu-en-steel-small.webp', x: 323, y: 239, w: 1289, h: 102 },
+  menuSlots: [
+    [329, 245, 463, 335], [468, 245, 591, 335],
+    [595, 245, 719, 335], [722, 245, 844, 335],
+    [848, 245, 970, 335], [973, 245, 1096, 335],
+    [1098, 245, 1222, 335], [1225, 245, 1349, 335],
+    [1353, 245, 1476, 335], [1479, 245, 1606, 335],
+  ],
   stationY: 447,
   binY: 377,
   workLine: 477,
@@ -52,6 +64,13 @@ const STEEL_SMALL = {
 const STEEL_MID = {
   file: 'bg-shop-steel-mid.webp',
   menuEn: { file: 'menu-en-steel-mid.webp', x: 338, y: 182, w: 1270, h: 101 },
+  menuSlots: [
+    [344, 188, 468, 277], [473, 188, 593, 277],
+    [597, 188, 719, 277], [726, 188, 845, 277],
+    [849, 188, 970, 277], [974, 188, 1095, 277],
+    [1098, 188, 1221, 277], [1225, 188, 1347, 277],
+    [1350, 188, 1473, 277], [1478, 188, 1602, 277],
+  ],
   stationY: 325,
   binY: 254,
   workLine: 355,
@@ -66,6 +85,13 @@ const STEEL_MID = {
 const STEEL_LARGE = {
   file: 'bg-shop-steel-large.webp',
   menuEn: { file: 'menu-en-steel-large.webp', x: 357, y: 67, w: 1198, h: 104 },
+  menuSlots: [
+    [363, 73, 476, 165], [482, 73, 592, 165],
+    [599, 73, 711, 165], [717, 73, 829, 165],
+    [836, 73, 948, 165], [960, 73, 1072, 165],
+    [1079, 73, 1192, 165], [1199, 73, 1309, 165],
+    [1317, 73, 1429, 165], [1437, 73, 1549, 165],
+  ],
   stationY: 237,
   binY: 160,
   workLine: 267,
@@ -90,6 +116,13 @@ const STEEL_LARGE = {
 const WOOD_SMALL = {
   file: 'bg-shop-wood-small.webp',
   menuEn: { file: 'menu-en-wood-small.webp', x: 323, y: 239, w: 1288, h: 104 },
+  menuSlots: [
+    [329, 245, 462, 337], [468, 245, 591, 337],
+    [595, 245, 719, 337], [722, 245, 844, 337],
+    [847, 245, 970, 337], [973, 245, 1095, 337],
+    [1098, 245, 1222, 337], [1224, 245, 1348, 337],
+    [1352, 245, 1475, 337], [1479, 245, 1605, 337],
+  ],
   stationY: 446,
   binY: 372,
   workLine: 476,
@@ -104,6 +137,13 @@ const WOOD_SMALL = {
 const WOOD_MID = {
   file: 'bg-shop-wood-mid.webp',
   menuEn: { file: 'menu-en-wood-mid.webp', x: 339, y: 181, w: 1269, h: 104 },
+  menuSlots: [
+    [345, 187, 466, 279], [472, 187, 594, 279],
+    [596, 187, 720, 279], [722, 187, 845, 279],
+    [848, 187, 970, 279], [973, 187, 1095, 279],
+    [1097, 187, 1221, 279], [1223, 187, 1347, 279],
+    [1350, 187, 1474, 279], [1477, 187, 1602, 279],
+  ],
   stationY: 325,
   binY: 251,
   workLine: 355,
@@ -118,6 +158,13 @@ const WOOD_MID = {
 const WOOD_LARGE = {
   file: 'bg-shop-wood-large.webp',
   menuEn: { file: 'menu-en-wood-large.webp', x: 357, y: 66, w: 1196, h: 105 },
+  menuSlots: [
+    [363, 72, 474, 165], [482, 72, 592, 165],
+    [599, 72, 710, 165], [717, 72, 828, 165],
+    [835, 72, 947, 165], [958, 72, 1071, 165],
+    [1078, 72, 1190, 165], [1197, 72, 1308, 165],
+    [1315, 72, 1426, 165], [1434, 72, 1547, 165],
+  ],
   stationY: 234,
   binY: 158,
   workLine: 264,
@@ -145,6 +192,21 @@ export const SHOP_LOOKS = {
     rooms: { small: WOOD_SMALL, mid: WOOD_MID, large: WOOD_LARGE },
   },
 };
+
+// What the ten painted plates say, left to right, and which dish each one is
+// about. The same board in all six rooms, so this is a fact about the picture
+// rather than about any one of them.
+//
+// The board is not the menu: it has ten plates and the shop sells sixteen
+// things. Five rice dishes are nowhere on the wall, and the last plate says
+// drinks rather than naming either of them, so it lights for whichever of the
+// two is open. A plate for a dish the shop cannot sell today is covered over
+// — see drawMenuLocks — and that covers a sold-out delivery as well as a dish
+// nobody has bought yet, because both come out of the same `dishes` set.
+export const MENU_BOARD = [
+  'tteokbokki', 'sundae', 'odeng', 'twigim', 'ramen',
+  'jjolmyeon', 'bibimbap', 'mandu', 'kimbap', ['cola', 'cider'],
+];
 
 export const LOOK_IDS = ['wood', 'steel'];
 export const DEFAULT_LOOK = 'wood';

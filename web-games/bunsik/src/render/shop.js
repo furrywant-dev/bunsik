@@ -15,7 +15,7 @@ import {
   FULL_SHOP, handState, SET_DOWN, SET_RELEASE, CHEF_HOLD, COAST,
 } from '../sim/kitchen.js';
 import { drawDish } from './character.js';
-import { ready, drawSprite, drawBackground, drawThroughPass } from './atlas.js';
+import { ready, drawSprite, drawBackground, drawThroughPass, drawMenuLocks } from './atlas.js';
 import {
   PROPS, FOOD, BINS, PASS_ART, PROPS_SHEET, PASS_HAND, PASS_HAND_SCALE, CHEF_FACE,
 } from '../data/sprites.js';
@@ -54,8 +54,13 @@ export function drawKiosk(ctx, kind, x, y) {
   fillRound(ctx, x - 17, y - 88, 34, 44, 5, '#8fd0ff');
 }
 
-export function drawFloor(ctx, room) {
-  if (drawBackground(ctx, WORLD_W, WORLD_H, room)) return;
+export function drawFloor(ctx, room, d) {
+  if (drawBackground(ctx, WORLD_W, WORLD_H, room)) {
+    // Straight after the room and its names, while the wall is still the only
+    // thing on the canvas: the plates the shop cannot sell today go dark.
+    drawMenuLocks(ctx, WORLD_W, WORLD_H, room, d && d.dishes);
+    return;
+  }
 
   // wall
   ctx.fillStyle = '#f0e2d0';

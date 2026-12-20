@@ -50,7 +50,7 @@ import {
   hitGate, GATE_QUICK, GATE_CUSTOM, BACK_BUTTON, QUICK_CHOICE,
 } from '../src/render/start.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
-import { SHOP_LOOKS, LOOK_IDS, DEFAULT_LOOK, shopLook, shopRoom, floorTop } from '../src/data/looks.js';
+import { SHOP_LOOKS, LOOK_IDS, DEFAULT_LOOK, MENU_BOARD, shopLook, shopRoom, floorTop } from '../src/data/looks.js';
 import { kitchenHeat } from '../src/sim/kitchen.js';
 import { dishesAt } from '../src/data/menu.js';
 import { PROPS, STATION_ART } from '../src/data/sprites.js';
@@ -1095,6 +1095,29 @@ function fullService(w, p) {
         [ENTRANCE, TAKEAWAY].every((f) => f.y > L.workLine && f.y < 720));
     }
   }
+  // The ten plates painted on the wall. Their boxes were measured off each
+  // picture, so the thing worth guarding is that all six rooms still have ten
+  // of them, in order, inside the picture and not on top of each other: a
+  // plate measured wrong covers the wrong name or half the wall.
+  const boardIds = MENU_BOARD.flat();
+  check('every plate on the board names something the shop could sell',
+    boardIds.every((id) => MENU[id]), boardIds.filter((id) => !MENU[id]).join(','));
+  check('the two opening dishes are both on the wall',
+    boardIds.includes('tteokbokki') && boardIds.includes('kimbap'));
+  for (const id of LOOK_IDS) {
+    for (const size of ['small', 'mid', 'large']) {
+      const slots = shopRoom(id, size).menuSlots;
+      check(`${id} ${size} has a box for all ten plates`,
+        Array.isArray(slots) && slots.length === MENU_BOARD.length,
+        String(slots && slots.length));
+      check(`${id} ${size} keeps its plates on the picture`,
+        slots.every(([x0, y0, x1, y1]) => x0 >= 0 && y0 >= 0 && x1 <= 1920 && y1 <= 1080
+          && x1 - x0 > 40 && y1 - y0 > 40));
+      check(`${id} ${size} reads its plates left to right without overlap`,
+        slots.every((b, i) => i === 0 || b[0] > slots[i - 1][2]));
+    }
+  }
+
   check('an unknown room falls back rather than breaking',
     shopLook('nonsense').id === DEFAULT_LOOK);
   check('and a size with no picture of its own falls back to the middle one',

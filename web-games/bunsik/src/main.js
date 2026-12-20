@@ -1122,7 +1122,7 @@ function render() {
     return;
   }
 
-  drawFloor(ctx, currentRoom());
+  drawFloor(ctx, currentRoom(), game.derived);
   if (coaching(game) && input.anyInputSeen) {
     const step = nextStep(game);
     if (step.x !== undefined) coachRing(ctx, step.x, step.y, game.elapsed);
