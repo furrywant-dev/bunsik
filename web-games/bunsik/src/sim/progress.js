@@ -143,12 +143,6 @@ export function buy(progress, id, wallet) {
   const ops = progress.ops;
   const size = shopSize(progress.shop?.size);
 
-  if (id === 'order_kiosk') {
-    if (ops.order === 'kiosk' || wallet.money < ORDER_MODES.kiosk.cost) return false;
-    wallet.money -= ORDER_MODES.kiosk.cost;
-    ops.order = 'kiosk';
-    return true;
-  }
   if (id === 'pay_kiosk') {
     if (ops.pay === 'kiosk' || wallet.money < PAY_MODES.kiosk.cost) return false;
     wallet.money -= PAY_MODES.kiosk.cost;
@@ -199,6 +193,10 @@ export function buy(progress, id, wallet) {
     return true;
   }
 
+  // A name this build has never heard of buys nothing, rather than throwing.
+  // A save, a stale screen or a test can still ask for the order kiosk, which
+  // was taken out, and asking for something that is not for sale is a no.
+  if (!UPGRADES[id]) return false;
   const price = priceOf(progress, id);
   if (price === null || wallet.money < price) return false;
   wallet.money -= price;
@@ -214,16 +212,10 @@ function named(src) {
   return { label: src.label, labelKo: src.labelKo, hint: src.hint, hintKo: src.hintKo };
 }
 
-// The machines that change how an order is taken and how it is paid for.
+// The machine that changes how a meal is paid for.
 function kioskOffers(progress) {
   const ops = progress.ops;
   const list = [];
-  if (ops.order !== 'kiosk') {
-    list.push({
-      id: 'order_kiosk', ...named(ORDER_MODES.kiosk),
-      price: ORDER_MODES.kiosk.cost, level: 0, max: 1, daily: ORDER_MODES.kiosk.dailyUpkeep,
-    });
-  }
   if (ops.pay !== 'kiosk') {
     list.push({
       id: 'pay_kiosk', ...named(PAY_MODES.kiosk),

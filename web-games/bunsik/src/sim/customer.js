@@ -10,7 +10,7 @@
 import { CUSTOMER_TYPES, rollCustomerType, canServe } from '../data/customers.js';
 import { MENU } from '../data/menu.js';
 import { makeLook } from '../render/character.js';
-import { ENTRANCE, EXIT, TAKEAWAY, KIOSK, KIOSK_STAND, claimSeats, seatPos, seatKind } from './layout.js';
+import { ENTRANCE, EXIT, TAKEAWAY, claimSeats, seatPos, seatKind } from './layout.js';
 import {
   roomPressureFor, settleBill, registerWalkout, registerUnpaid,
 } from './economy.js';
@@ -20,12 +20,6 @@ import { selfBarCalm } from './selfbar.js';
 import { cue } from './cues.js';
 
 let nextSeed = 1;
-
-// Seconds spent at the self-order screen. Some people are faster at it than
-// they would be with a person; some are much, much slower.
-export function kioskTimeFor(type) {
-  return Math.max(0.4, 2.6 + 3.4 * (type.kioskTrouble || 0));
-}
 
 export function createParty(type, rand = Math.random, d = FULL_SHOP) {
   const size = type.groupSize || 1;
@@ -87,16 +81,9 @@ export function spawnInto(parties, occupancy, rand = Math.random, forcedType = n
     keys.forEach((k) => occupancy.add(k));
     party.seatKeys = keys;
 
-    // With a kiosk they order before they sit down.
-    if (!d.orderMode?.needsVisit) {
-      party.state = 'to_kiosk';
-      party.tx = KIOSK_STAND.x;
-      party.ty = KIOSK_STAND.y;
-    } else {
-      const first = seatPos(keys[0]);
-      party.tx = first.x;
-      party.ty = first.y;
-    }
+    const first = seatPos(keys[0]);
+    party.tx = first.x;
+    party.ty = first.y;
   }
   parties.push(party);
 
@@ -182,10 +169,8 @@ function drain(p, dt, world, mult = 1) {
   // to cook while the first person you ever served gets up and walks out
   // teaches one thing, and it is not how to cook.
   if (world.practice) return false;
-  // A stocked self-serve bar buys this off for everybody sitting down. Not
-  // for somebody still stuck at the kiosk by the door, who cannot reach it.
-  const calm = p.state === 'at_kiosk' ? 1 : selfBarCalm(world);
-  p.patience -= dt * roomPressureFor(p, world.parties) * mult * calm;
+  // A stocked self-serve bar buys this off for everybody waiting.
+  p.patience -= dt * roomPressureFor(p, world.parties) * mult * selfBarCalm(world);
   if (p.patience <= 0) {
     cue(world, 'walkout');
     registerWalkout(world.wallet);
@@ -206,23 +191,6 @@ export function updateParty(p, dt, world) {
   p.facingVis += (p.facing - p.facingVis) * Math.min(1, dt * 14);
 
   switch (p.state) {
-    case 'to_kiosk': {
-      if (moveToward(p, dt)) {
-        p.state = 'at_kiosk';
-        p.timer = kioskTimeFor(p.type);
-      }
-      break;
-    }
-    case 'at_kiosk': {
-      // Standing in front of a screen is still standing and waiting.
-      if (drain(p, dt, world, 1.15)) break;
-      p.timer -= dt;
-      if (p.timer <= 0) {
-        p.state = 'to_seat';
-        headForSeat(p);
-      }
-      break;
-    }
     case 'to_seat': {
       if (moveToward(p, dt)) {
         layoutMembers(p);
@@ -233,7 +201,7 @@ export function updateParty(p, dt, world) {
     case 'entering': {
       if (moveToward(p, dt)) {
         layoutMembers(p);
-        p.state = d.orderMode?.needsVisit ? 'awaiting_order' : 'waiting';
+        p.state = 'awaiting_order';
       }
       break;
     }

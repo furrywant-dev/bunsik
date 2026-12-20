@@ -92,7 +92,7 @@ function pickTask(self, world, kitchen, helpers, d) {
   const first = findDeliverable(kitchen, world, helpers, self);
   if (first) return first;
 
-  if (canPerson && d.orderMode?.needsVisit) {
+  if (canPerson) {
     for (const p of world.parties) {
       if (!p.gone && needsOrderTaken(p) && !taken(helpers, self, p)) {
         return { type: 'order', party: p };

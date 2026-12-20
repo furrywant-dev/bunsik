@@ -216,7 +216,12 @@ export function deserialize(text) {
 
   const ro = raw.ops;
   if (!ro || typeof ro !== 'object') return null;
-  if (!ORDER_MODES[ro.order] || !PAY_MODES[ro.pay]) return null;
+  if (!PAY_MODES[ro.pay]) return null;
+  // A save from when orders could be taken by machine. The machine is gone,
+  // and a shop somebody has been running is worth more than the record of
+  // which way they used to take an order, so it opens taking them by hand
+  // rather than being thrown away.
+  const order = ORDER_MODES[ro.order] ? ro.order : 'inperson';
   // A save made before the shop could be chosen simply gets the default one,
   // for the same reason an unknown upgrade track does: an update must not
   // throw away a shop somebody has been running.
@@ -265,7 +270,7 @@ export function deserialize(text) {
     day,
     wallet,
     levels,
-    ops: { order: ro.order, pay: ro.pay, staff, robots, kitchen },
+    ops: { order, pay: ro.pay, staff, robots, kitchen },
     morale,
     reputation,
     shop,

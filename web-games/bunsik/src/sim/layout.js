@@ -30,13 +30,6 @@ export const EXIT = { x: 1320, y: 700 };
 // out past the fridge door. It stands on the floor by the entrance instead,
 // which is where somebody collecting a bag would actually wait.
 export const TAKEAWAY = { x: 1186, y: 436 };
-// Self-order screen. It stands on the floor beside the door, where a real one
-// stands, so the queue forms as people come in instead of partway across the
-// room. It used to sit further in and small enough to miss.
-export const KIOSK = { x: 1150, y: 604 };
-// Where a customer stands to use it: beside the screen, not on it. Standing on
-// the spot the machine occupies hid the machine behind the person entirely.
-export const KIOSK_STAND = { x: 1098, y: 640 };
 
 // The card reader. Nobody queues at it — with one fitted people pay where
 // they sit and walk out — so it lives on the end of the counter, where a card
@@ -341,8 +334,6 @@ export function useLook(lookId, sizeId) {
   ENTRANCE.y = onFloor(668, room);
   EXIT.y = onFloor(700, room);
   TAKEAWAY.y = onFloor(436, room);
-  KIOSK.y = onFloor(604, room);
-  KIOSK_STAND.y = onFloor(640, room);
 
   layOutPass(room);
   layOutSelfBar(room);

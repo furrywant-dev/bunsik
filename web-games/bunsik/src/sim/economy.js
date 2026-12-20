@@ -96,7 +96,7 @@ export function roomPressureFor(party, parties) {
   return Math.max(0.4, Math.min(2.2, 1 + aura));
 }
 
-export const WAITING_STATES = new Set(['waiting', 'awaiting_order', 'at_kiosk']);
+export const WAITING_STATES = new Set(['waiting', 'awaiting_order']);
 
 // What tomorrow costs before a single customer walks in.
 //

@@ -446,7 +446,6 @@ export const PROPS = {
   },
   menuboard: { sheet: PROPS_SHEET, frame: [658, 454, 238, 350], scale: STATION_HEIGHT / REF.props },
   fridge_old: { sheet: PROPS_SHEET, frame: [991, 440, 210, 376], scale: STATION_HEIGHT / REF.props },
-  kiosk_order: { sheet: PROPS_SHEET, frame: [75, 865, 176, 351], scale: STATION_HEIGHT / REF.props },
   kiosk_pay: { sheet: PROPS_SHEET, frame: [368, 925, 198, 258], scale: STATION_HEIGHT / REF.props },
   robot: { sheet: PROPS_SHEET, frame: [667, 867, 213, 349], scale: STATION_HEIGHT / REF.props },
   plant: { sheet: PROPS_SHEET, frame: [969, 892, 239, 315], scale: STATION_HEIGHT / REF.props },

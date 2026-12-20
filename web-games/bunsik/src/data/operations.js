@@ -17,23 +17,19 @@ export const ORDER_MODES = {
     needsVisit: true,     // somebody has to walk over before they can order
     satisfaction: 1.06,
   },
-  kiosk: {
-    id: 'kiosk',
-    label: 'Install An Order Kiosk',
-    labelKo: '주문 키오스크 놓기',
-    hint: 'Frees your hands. Some people struggle with it.',
-    hintKo: '손이 풀린다. 못 다루는 손님도 있다.',
-    // Both machines used to be a one-off and nothing after it, which made the
-    // pair of them the right answer on every shop that could find the money
-    // on the first morning: measured over five days a ten pyeong shop with an
-    // order kiosk cleared twelve thousand a day more than the same shop
-    // without one, for twenty-four thousand paid once. A machine is leased.
-    cost: 10000,
-    dailyUpkeep: 5000,
-    needsVisit: false,
-    satisfaction: 0.90,
-  },
 };
+
+// There was an order kiosk here, and it was taken out. It cut satisfaction
+// from 1.06 to 0.90, which took the same share straight off the takings, and
+// what it bought in return was nineteen per cent less walking for four tenths
+// of a party more served a day: taking orders was never the thing holding the
+// shop up. Measured over three hundred and twenty days on a twenty pyeong
+// shop it was twenty thousand a day worse than not owning one, before it had
+// its word of mouth to answer for as well. A machine nobody should buy at any
+// price is not a decision, it is a trap, so the ordering row is gone and
+// orders are taken by hand. The one machine left is the till, which is a real
+// trade: it pays a quarter of the tips and holds the table for seventy
+// seconds instead of twenty-two.
 
 export const PAY_MODES = {
   inperson: {

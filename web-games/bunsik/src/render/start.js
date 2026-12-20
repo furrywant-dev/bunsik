@@ -68,7 +68,10 @@ function row(count, w, gap) {
 const langX = (i) => WORLD_W - LANG.right - (LANGS.length - i) * (LANG.w + LANG.gap) + LANG.gap;
 const ownerX = row(OWNER_CHOICES.length, OWNER.w, OWNER.gap);
 const sizeX = row(SHOP_SIZE_IDS.length, SIZE.w, SIZE.gap);
-const opsX = row(3, OPS.w, OPS.gap);
+// Two groups now that orders are only ever taken by hand, so they are centred
+// rather than laid out for three and left hanging off to one side.
+const OPS_COUNT = 2;
+const opsX = row(OPS_COUNT, OPS.w, OPS.gap);
 
 export function langRect(i) { return { x: langX(i), y: LANG.y, w: LANG.w, h: LANG.h }; }
 export function lookRect(i) {
@@ -87,7 +90,6 @@ export function staffOptions(choice) {
 // Cash gone before the doors open, for a shop run this way.
 export function upfrontOf(choice) {
   return choice.staff * STAFF.hireCost
-    + (choice.order === 'kiosk' ? ORDER_MODES.kiosk.cost : 0)
     + (choice.pay === 'kiosk' ? PAY_MODES.kiosk.cost : 0);
 }
 
@@ -114,10 +116,7 @@ export function canAfford(choice, change) {
 export function settle(choice) {
   const c = { ...choice };
   c.staff = Math.min(c.staff, shopSize(c.size).staffMax);
-  for (const give of [{ order: 'inperson' }, { pay: 'inperson' }]) {
-    if (inHandOf(c) >= 0) break;
-    Object.assign(c, give);
-  }
+  if (inHandOf(c) < 0) c.pay = 'inperson';
   while (inHandOf(c) < 0 && c.staff > 0) c.staff -= 1;
   return c;
 }
@@ -129,14 +128,6 @@ const opsGroups = (choice) => [
     options: staffOptions(choice).map((n) => ({
       value: n, label: n === 0 ? say('start.none') : String(n),
     })),
-  },
-  {
-    key: 'order',
-    label: say('start.ordering'),
-    options: [
-      { value: 'inperson', label: say('start.byHand') },
-      { value: 'kiosk', label: say('start.byKiosk') },
-    ],
   },
   {
     key: 'pay',

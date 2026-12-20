@@ -162,15 +162,6 @@ export function drawPartyOverlay(ctx, p) {
     if (w) statusIcon(ctx, 'order', hx - w / 2 + 4, hy - 58);
   }
 
-  if (p.state === 'at_kiosk') {
-    const puzzled = (p.type.kioskTrouble || 0) > 0.3;
-    bubble(ctx, hx, hy, 64, 46, puzzled ? '#fff1d6' : '#fffaf2');
-    text(ctx, puzzled ? '?' : '\u2713', hx, hy - 31, {
-      size: 24, color: puzzled ? '#e08b00' : '#2dbd8a',
-      align: 'center', baseline: 'middle', weight: 800,
-    });
-  }
-
   if (p.state === 'billing') {
     bubble(ctx, hx, hy, 70, 48, '#fff6d9');
     statusIcon(ctx, 'billing', hx, hy - 36);

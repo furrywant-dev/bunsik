@@ -250,7 +250,6 @@ function drawFaces(ctx, record) {
 // is for sale is already drawn somewhere in the shop, so the row shows the
 // thing itself: the machine, the table, the plate of food it puts on the menu.
 const OFFER_ART = {
-  order_kiosk: PROPS.kiosk_order,
   pay_kiosk: PROPS.kiosk_pay,
   robot: PROPS.robot,
   tables: PROPS.table,

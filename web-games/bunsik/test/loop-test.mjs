@@ -14,7 +14,7 @@ import {
 import { createWallet, satisfactionOf, dailyCostOf } from '../src/sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, tryTakeOrder, tryCollect,
-  needsOrderTaken, needsCollecting, kioskTimeFor,
+  needsOrderTaken, needsCollecting,
 } from '../src/sim/customer.js';
 import { CUSTOMER_TYPES, CUSTOMER_IDS, canServe } from '../src/data/customers.js';
 import { MENU } from '../src/data/menu.js';
@@ -51,11 +51,11 @@ import { SHOP_LOOKS, LOOK_IDS, DEFAULT_LOOK, shopLook, shopRoom, floorTop } from
 import { kitchenHeat } from '../src/sim/kitchen.js';
 import { dishesAt } from '../src/data/menu.js';
 import { PROPS, STATION_ART } from '../src/data/sprites.js';
-import { KIOSK, PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
+import { PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
 import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations.js';
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
 import { useLook, PASS, atPass, atHatch, seatKind, TABLES, TAKEAWAY,
-  KIOSK_STAND, currentFurniture, shelfSpot } from '../src/sim/layout.js';
+  currentFurniture, shelfSpot } from '../src/sim/layout.js';
 import { goalFor, onPass } from '../src/sim/tap.js';
 import { coaching, nextStep } from '../src/sim/coach.js';
 import { SOUND_BTN, hitSoundButton, hitPauseButton, hitPause } from '../src/render/pause.js';
@@ -381,48 +381,31 @@ function fullService(w, p) {
   check('and shows up as a loss', day.record.net < 0, String(day.record.net));
 }
 
-// --- 16. an order kiosk changes who struggles ------------------------------
+// --- 16. every order is taken by hand --------------------------------------
+//
+// The order kiosk was taken out: it cut satisfaction by a sixth, which came
+// straight off the takings, and bought nothing worth having back. What has to
+// stay true is that there is no way left to skip the walk to the table, and
+// that nothing is still on sale that cannot be bought.
 {
-  check('a grandmother takes far longer at a screen',
-    kioskTimeFor(CUSTOMER_TYPES.grandma) > kioskTimeFor(CUSTOMER_TYPES.exam_student) * 2,
-    `${kioskTimeFor(CUSTOMER_TYPES.grandma).toFixed(1)}s vs ${kioskTimeFor(CUSTOMER_TYPES.exam_student).toFixed(1)}s`);
-  check('a tourist struggles too', kioskTimeFor(CUSTOMER_TYPES.tourist) > kioskTimeFor(CUSTOMER_TYPES.office_worker));
-
   const pr = createProgress();
   const wallet = createWallet();
   wallet.money = 300000;
-  buy(pr, 'order_kiosk', wallet);
+  check('there is only one way to take an order', Object.keys(ORDER_MODES).length === 1);
+  check('and nobody can buy their way out of it',
+    buy(pr, 'order_kiosk', wallet) === false && wallet.money === 300000);
+  check('the books never offer one',
+    offers(pr, 40).every((o) => o.id !== 'order_kiosk'));
+
   const d = derive(pr);
-  check('the kiosk is installed', d.orderMode.id === 'kiosk');
+  check('orders are taken in person', d.orderMode.needsVisit === true);
 
   const w = makeWorld(d);
   const p = spawnInto(w.parties, w.occupancy, Math.random, CUSTOMER_TYPES.grandma, w.d).party;
-  check('they head for the screen first', p.state === 'to_kiosk', p.state);
   tick(w, 14);
-  check('no order needs taking by hand', needsOrderTaken(p) === false);
-  tick(w, 20);
-  check('they end up seated and waiting for food', p.state === 'waiting', p.state);
-
-  // Compare each type against itself: how much more patience the screen costs
-  // them than being served by a person. Types have different patience to begin
-  // with, so only the difference between the two modes is meaningful.
-  const untilReady = (mode, type) => {
-    const ww = makeWorld(mode);
-    const q = spawnInto(ww.parties, ww.occupancy, Math.random, type, ww.d).party;
-    for (let i = 0; i < 60 / STEP; i++) {
-      updateParty(q, STEP, ww.world);
-      if (needsOrderTaken(q)) tryTakeOrder(q);   // a person is right there
-      if (q.state === 'waiting') break;
-    }
-    return q.patience / q.type.patience;
-  };
-  const screenCost = (type) => untilReady(FULL_SHOP, type) - untilReady(d, type);
-  const granny = screenCost(CUSTOMER_TYPES.grandma);
-  const student = screenCost(CUSTOMER_TYPES.exam_student);
-  check('the screen costs a grandmother more than a student', granny > student,
-    `grandmother -${(granny * 100).toFixed(1)}%  student -${(student * 100).toFixed(1)}%`);
-  check('a screen barely slows a student down', student < 0.1,
-    `${(student * 100).toFixed(1)}%`);
+  check('somebody has to go and take it', needsOrderTaken(p) === true, p.state);
+  tryTakeOrder(p);
+  check('and once taken they wait for food', p.state === 'waiting', p.state);
 }
 
 // --- 17. a payment kiosk frees the table but costs the tips -----------------
@@ -571,7 +554,7 @@ function fullService(w, p) {
   const wallet = g.wallet;
   buy(g.progress, 'kimbap', wallet);
   buy(g.progress, 'staff', wallet);
-  buy(g.progress, 'order_kiosk', wallet);
+  buy(g.progress, 'pay_kiosk', wallet);
   // What tomorrow is meant to point at. Bought at the books and shown the
   // morning after, so the tab being closed in between is exactly the case it
   // has to survive.
@@ -586,14 +569,14 @@ function fullService(w, p) {
   check('the counters are restored', back.wallet.served === 37 && back.wallet.unpaid === 2);
   check('the day is restored', back.day.number === 9, String(back.day.number));
   check('the menu is restored', derive(back.progress).dishes.has('kimbap'));
-  check('the kiosk is restored', derive(back.progress).orderMode.id === 'kiosk');
+  check('the till is restored', derive(back.progress).payMode.id === 'kiosk');
   check('the payroll is restored', derive(back.progress).staff === expected.staff);
   check('what tomorrow points at comes back too',
     back.focus && back.focus.dish === 'kimbap' && back.focus.day === 10,
     JSON.stringify(back.focus));
   check('tomorrow still costs money',
     dailyCostOf(derive(back.progress))
-      === derive(back.progress).rent + STAFF.dailyWage + ORDER_MODES.kiosk.dailyUpkeep);
+      === derive(back.progress).rent + STAFF.dailyWage + PAY_MODES.kiosk.dailyUpkeep);
 
   clearSave(store);
   check('clearing really clears', loadGame(store) === null);
@@ -660,7 +643,15 @@ function fullService(w, p) {
   check('and a track it never knew counts as unbought',
     !!older && older.levels.griddle === 0 && older.levels.budae === 0);
   check('a corrupt level is still rejected', mangle((c) => { c.levels.griddle = 'lots'; }) === null);
-  check('an unknown order mode is rejected', mangle((c) => { c.ops.order = 'telepathy'; }) === null);
+  // The order kiosk was taken out. A save that still names it, or names
+  // anything else this build cannot read, opens taking orders by hand rather
+  // than being thrown away: a shop somebody has been running is worth more
+  // than the record of how they used to take an order.
+  const hadKiosk = mangle((c) => { c.ops.order = 'kiosk'; });
+  check('a save from when orders came by machine still loads', hadKiosk !== null);
+  check('and opens taking them by hand', !!hadKiosk && hadKiosk.ops.order === 'inperson');
+  check('an unknown payment mode is still rejected',
+    mangle((c) => { c.ops.pay = 'telepathy'; }) === null);
   check('more staff than can be hired is rejected',
     mangle((c) => { c.ops.staff = STAFF.max + 1; }) === null);
   check('negative robots are rejected', mangle((c) => { c.ops.robots = -1; }) === null);
@@ -867,29 +858,26 @@ function fullService(w, p) {
   check('hiring costs money today', inHandOf(hired) === small.startingMoney - STAFF.hireCost);
   check('and every day after', fixedCostOf(hired) === small.dailyRent + STAFF.dailyWage);
 
-  const kiosk = { ...plain, order: 'kiosk' };
-  check('a kiosk costs money today',
-    inHandOf(kiosk) === small.startingMoney - ORDER_MODES.kiosk.cost);
+  const kiosk = { ...plain, pay: 'kiosk' };
+  check('a till costs money today',
+    inHandOf(kiosk) === small.startingMoney - PAY_MODES.kiosk.cost);
   // A machine is leased, not bought outright: cheaper on the first morning
   // than a person, and still there on the books every morning after.
   check('and a lease every day after',
-    fixedCostOf(kiosk) === small.dailyRent + ORDER_MODES.kiosk.dailyUpkeep);
+    fixedCostOf(kiosk) === small.dailyRent + PAY_MODES.kiosk.dailyUpkeep);
   check('and cheaper by the day than a person',
-    ORDER_MODES.kiosk.dailyUpkeep < STAFF.dailyWage
-      && PAY_MODES.kiosk.dailyUpkeep < STAFF.dailyWage);
+    PAY_MODES.kiosk.dailyUpkeep < STAFF.dailyWage);
 
-  // Both machines on the first morning is the most a shop can be set up with,
-  // and the smallest shop has to be able to reach it.
-  const both = { ...plain, order: 'kiosk', pay: 'kiosk' };
-  check('the smallest shop can start with both machines', inHandOf(both) > 0);
-  const broke = { ...plain, size: 'large', order: 'kiosk', pay: 'kiosk' };
-  check('and the largest can, with nothing left over', inHandOf(broke) === 0);
-  check('which leaves it nothing for a part-timer',
-    canAfford(broke, { staff: 1 }) === false);
+  // The till and a pair of hands on the first morning is the most the
+  // smallest shop can be set up with, and it has to be able to reach it.
+  const both = { ...plain, pay: 'kiosk', staff: 1 };
+  check('the smallest shop can start with the till and a hand', inHandOf(both) > 0);
+  const broke = { ...plain, size: 'large', pay: 'kiosk' };
+  check('the largest can afford the till', inHandOf(broke) >= 0);
   check('and the setup it has is still payable', inHandOf(settle(broke)) >= 0);
 
   // Moving to a smaller shop must never leave a bill that cannot be paid.
-  const squeezed = settle({ ...plain, size: 'small', staff: 3, order: 'kiosk', pay: 'kiosk' });
+  const squeezed = settle({ ...plain, size: 'small', staff: 3, pay: 'kiosk' });
   check('a small shop drops what it cannot hold or pay for',
     squeezed.staff <= SHOP_SIZES.small.staffMax && inHandOf(squeezed) >= 0,
     `staff ${squeezed.staff}, in hand ${inHandOf(squeezed)}`);
@@ -1081,8 +1069,8 @@ function fullService(w, p) {
       check(`and keeps every stool on the screen`,
         TABLES.every((t) => t.seats.every((q) => q.x > 140 && q.x < 1060
           && q.y > L.workLine - 40 && q.y < 720)));
-      check(`and its door, hatch and screen on it too`,
-        [ENTRANCE, TAKEAWAY, KIOSK, KIOSK_STAND].every((f) => f.y > L.workLine && f.y < 720));
+      check(`and its door and hatch on it too`,
+        [ENTRANCE, TAKEAWAY].every((f) => f.y > L.workLine && f.y < 720));
     }
   }
   check('an unknown room falls back rather than breaking',
@@ -1167,7 +1155,7 @@ function fullService(w, p) {
   // One left unused is a thing the shop sells and never puts in the room.
   const used = new Set([
     ...Object.values(STATION_ART),
-    'table', 'stool', 'st_takeaway', 'kiosk_order', 'kiosk_pay', 'robot',
+    'table', 'stool', 'st_takeaway', 'kiosk_pay', 'robot',
     // The same two in the other look's material, chosen by lookProp.
     'table_steel', 'stool_steel',
     // Scenery the painted rooms already have, kept for the shape fallback.
@@ -1176,15 +1164,13 @@ function fullService(w, p) {
   const orphans = Object.keys(PROPS).filter((k) => !used.has(k));
   check('no prop is drawn by nothing', orphans.length === 0, orphans.join(', '));
 
-  // The machines must stand clear of the door and of the tables, or people
-  // walk through them on the way in.
-  const spots = [KIOSK, PAY_POINT];
-  check('the machines are inside the shop',
+  // The till must stand clear of the door and of the tables, or people walk
+  // through it on the way in.
+  const spots = [PAY_POINT];
+  check('the till is inside the shop',
     spots.every((s) => s.x > 0 && s.x < 1280 && s.y > 0 && s.y < 720));
   check('and not standing in the doorway',
     spots.every((s) => Math.hypot(s.x - ENTRANCE.x, s.y - ENTRANCE.y) > 60));
-  check('nor on top of each other',
-    Math.hypot(KIOSK.x - PAY_POINT.x, KIOSK.y - PAY_POINT.y) > 60);
   check('nor on a table',
     openTables().every((t) => spots.every((s) => Math.hypot(s.x - t.x, s.y - t.y) > 90)));
 

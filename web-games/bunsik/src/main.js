@@ -5,7 +5,7 @@
 // portal iframe gives us.
 
 import {
-  WORLD_W, WORLD_H, openTables, useLook, currentRoom, KIOSK, PAY_POINT, TAKEAWAY,
+  WORLD_W, WORLD_H, openTables, useLook, currentRoom, PAY_POINT, TAKEAWAY,
   keepOffCounter, PASS, atPass, SELF_BAR, atSelfBar,
 } from './sim/layout.js';
 import { goalFor as goalForTap, nearestParty as nearestPartyIn } from './sim/tap.js';
@@ -1019,11 +1019,8 @@ function render() {
   }
   for (const h of game.helpers) drawables.push({ y: h.y, helper: h });
   drawables.push({ y: TAKEAWAY.y, takeaway: true });
-  // The machines stand on the floor like everything else, so people walk in
-  // front of them and behind them properly.
-  if (game.derived.orderMode.id === 'kiosk') {
-    drawables.push({ y: KIOSK.y, kiosk: 'kiosk_order', x: KIOSK.x });
-  }
+  // The till stands on the floor like everything else, so people walk in
+  // front of it and behind it properly.
   if (game.derived.payMode.id === 'kiosk') {
     drawables.push({ y: PAY_POINT.y, kiosk: 'kiosk_pay', x: PAY_POINT.x });
   }
@@ -1179,10 +1176,6 @@ function a11yControls() {
       ['staff', say('start.crew'), staffOptions(c).map((n) => ({
         value: n, label: n === 0 ? say('start.none') : String(n),
       }))],
-      ['order', say('start.ordering'), [
-        { value: 'inperson', label: say('start.byHand') },
-        { value: 'kiosk', label: say('start.byKiosk') },
-      ]],
       ['pay', say('start.paying'), [
         { value: 'inperson', label: say('start.byHand') },
         { value: 'kiosk', label: say('start.byKiosk') },
