@@ -435,7 +435,6 @@ export function drawPass(ctx, kitchen, d = FULL_SHOP) {
   // of the lamps the hatch has inside it.
   drawNoren(ctx, o);
   drawPassSign(ctx, o);
-  drawPassBoard(ctx, kitchen, d);
 
   // What is ready, standing on the shelf. The kitchen holds a finished plate
   // on the heat until there is room here, so a full shelf is the shop telling
@@ -468,6 +467,12 @@ export function drawPass(ctx, kitchen, d = FULL_SHOP) {
 
 // What the hatch has to say, which belongs over whoever is standing at it.
 export function drawPassFront(ctx, kitchen, d = FULL_SHOP, focus = null, t = 0) {
+  // The two counts go over everybody. They were painted on the counter with
+  // the rest of the room, which read well in an empty shop and not at all in
+  // a busy one: on a narrow screen a customer at the end table puts a speech
+  // bubble straight through them, and a readout you cannot read when the shop
+  // is full is a readout for the wrong half of the game.
+  drawPassBoard(ctx, kitchen, d);
   // Both of these go under the shelf rather than over the hatch: in a thirty
   // pyeong room the top of the hatch is up among the painted dish names, and a
   // word dropped there lands on top of one of them.

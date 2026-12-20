@@ -40,9 +40,23 @@ export function drawPauseButton(ctx) {
   ctx.fillRect(b.x + 2, b.y - 8, 4, 16);
 }
 
+// The two corner buttons are nineteen world pixels across, which on a phone
+// held sideways is about ten real ones: too small to hit and too close
+// together to hit the right one. They are not redrawn bigger — there is
+// nothing up there worth more room — but the area that answers to a finger is,
+// and the two areas are cut apart along the line between them so a thumb aimed
+// at one can never land on the other.
+const TOP_PAD_X = 30;
+const TOP_TOP = PAUSE_BTN.y - 32;
+const TOP_SPLIT = (PAUSE_BTN.y + SOUND_BTN.y) / 2;
+const TOP_BOTTOM = SOUND_BTN.y + 32;
+
+function inTopStrip(x, y) {
+  return Math.abs(x - PAUSE_BTN.x) <= TOP_PAD_X && y >= TOP_TOP && y <= TOP_BOTTOM;
+}
+
 export function hitPauseButton(x, y) {
-  const b = PAUSE_BTN;
-  return Math.abs(x - b.x) <= b.r + 4 && Math.abs(y - b.y) <= b.r + 4;
+  return inTopStrip(x, y) && y < TOP_SPLIT;
 }
 
 // A speaker, with a bar through it when everything is off.
@@ -77,8 +91,7 @@ export function drawSoundButton(ctx, on) {
 }
 
 export function hitSoundButton(x, y) {
-  const b = SOUND_BTN;
-  return Math.abs(x - b.x) <= b.r + 4 && Math.abs(y - b.y) <= b.r + 4;
+  return inTopStrip(x, y) && y >= TOP_SPLIT;
 }
 
 // `armed` is true once the player has tapped "start a new shop" once.
