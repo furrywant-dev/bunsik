@@ -12,6 +12,11 @@ export const input = {
   pointer: { active: false, x: 0, y: 0 },
   dir: { x: 0, y: 0 },
   anyInputSeen: false,
+  // Has the cook ever been told to walk? Not the same as having been touched:
+  // the shop is reached through three taps on the opening screens, so by the
+  // time the door opens every player has "touched something" and nobody has
+  // necessarily worked out that the floor is what you press.
+  walkSeen: false,
   press: null,   // { x, y } in world space, or { confirm: true } from the keyboard
   tap: null,     // { x, y }: a press and release in the same place, nothing dragged
 };

@@ -16,7 +16,7 @@ export const LANG_LABELS = { en: 'English', ko: '한국어' };
 const STRINGS = {
   en: {
     'hud.day': 'DAY {n}',
-    'hud.hint': 'Hold anywhere to move',
+    'hud.hint': 'Tap or hold anywhere to walk there',
     'coach.order': 'Walk up to them — that is how you take an order',
     'coach.ordered': 'The kitchen has it. {dish} is on',
     'coach.take': 'The {dish} is up. Go to the hatch and take it',
@@ -141,7 +141,7 @@ const STRINGS = {
     'settle.perDay': '/day',
     'settle.tomorrow': 'fixed tomorrow {n}',
     'start.quick': 'Start a small shop',
-    'start.quickNote': 'Ten pyeong, counter seats, the rest picked for you',
+    'start.quickNote': 'A small counter shop. The rest is picked for you',
     'start.custom': 'Set it up yourself',
     'start.customNote': 'Choose the shop, the crew and how orders are taken',
     'start.back': 'Back',
@@ -194,7 +194,7 @@ const STRINGS = {
   },
   ko: {
     'hud.day': '{n}일차',
-    'hud.hint': '아무 데나 누른 채로 움직이기',
+    'hud.hint': '누르거나 끌면 그쪽으로 걸어갑니다',
     'coach.order': '손님 앞까지 걸어가면 주문을 받습니다',
     'coach.ordered': '주방에 들어갔습니다. {dish} 조리 중',
     'coach.take': '{dish} 나왔습니다. 창구 앞으로 가서 받으세요',

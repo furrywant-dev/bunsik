@@ -316,6 +316,7 @@ function updatePlayer(dt) {
   const pl = game.player;
   const dir = readMove(pl.x, pl.y);
   pl.moving = dir.x !== 0 || dir.y !== 0;
+  if (pl.moving || pl.goal) input.walkSeen = true;
   // A hand on the controls outranks a walk that was asked for earlier.
   if (pl.moving) pl.goal = null;
   else if (pl.goal) {
@@ -603,6 +604,7 @@ function update(dt) {
   if (game.ad.busy) {
     setSizzle(0);
     consumePress();
+    dropTap();
     return;
   }
 
@@ -611,12 +613,17 @@ function update(dt) {
   if (view.portrait) {
     setSizzle(0);
     consumePress();
+    dropTap();
     return;
   }
 
   if (game.phase === 'start') {
     setSizzle(0);
     const press = consumePress();
+    // The same press is also sitting in the tap slot, and the shop reads that
+    // slot as a place to walk to. Left there, pressing OPEN walked the cook to
+    // wherever the button had been before the room was even drawn.
+    dropTap();
     if (!press) return;
 
     // The first screen asks for nothing: one press opens a small shop, and
@@ -654,6 +661,7 @@ function update(dt) {
   if (game.day.phase === 'settlement') {
     setSizzle(0);
     const press = consumePress();
+    dropTap();
     if (!press) return;
 
     // Nothing on this screen but the one button once the shop has closed:
@@ -997,21 +1005,29 @@ function drawHud() {
   // the only thing worth saying back there.
   if (game.kitchenView) return;
 
-  if (!input.anyInputSeen && game.elapsed < 14) {
-    const a = 0.55 + Math.sin(game.elapsed * 3) * 0.2;
-    ctx.save();
-    ctx.globalAlpha = a;
-    text(ctx, say('hud.hint'), WORLD_W / 2, WORLD_H - 34, {
-      size: 24, color: '#fff', stroke: 'rgba(0,0,0,.6)', align: 'center', weight: 700,
-    });
-    ctx.restore();
-  } else if (coaching(game)) {
+  // Two things have to be said at the start, and they are not the same thing.
+  // What to do comes from the lesson; how to do anything at all is this one
+  // line, and it stays up until the cook has been walked somewhere. It used to
+  // hang on "nothing has been touched yet", which is never true in the shop:
+  // the door is three taps away from the title.
+  const teaching = coaching(game);
+  if (teaching) {
     const step = nextStep(game);
+    const low = !input.walkSeen;
     text(ctx, say(`coach.${step.key}`, { dish: nameOf(step.dish) }),
-      WORLD_W / 2, WORLD_H - 34, {
+      WORLD_W / 2, WORLD_H - (low ? 64 : 34), {
         size: 21, color: '#fff', stroke: 'rgba(0,0,0,.7)', strokeWidth: 4,
         align: 'center', weight: 700,
       });
+    if (low) {
+      ctx.save();
+      ctx.globalAlpha = 0.78 + Math.sin(game.elapsed * 3) * 0.18;
+      text(ctx, say('hud.hint'), WORLD_W / 2, WORLD_H - 30, {
+        size: 24, color: '#ffd166', stroke: 'rgba(0,0,0,.7)', strokeWidth: 4,
+        align: 'center', weight: 700,
+      });
+      ctx.restore();
+    }
   }
 }
 
