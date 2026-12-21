@@ -344,55 +344,141 @@ export function setSizzle(amount) {
 
 // --- music ----------------------------------------------------------------
 
-// A bed, not a tune. Four chords going round, a soft pad under them and the
-// odd pentatonic note on top. Nothing with a hook in it: this plays for as
-// long as somebody keeps the shop open, and a melody that good at being
-// remembered is a melody they end up muting.
+// A tune, with a beat under it.
+//
+// What was here was a bed: four chords drifting round a three-and-a-half
+// second bar, with the odd note dropped on top at no particular moment. It
+// was written to be unmemorable, on the reasoning that anything catchy gets
+// muted by hour two. That reasoning holds for a game somebody leaves running.
+// It is the wrong trade for a shop that is meant to feel busy: a room with no
+// pulse in it feels slow however many people are in it, and the first thing
+// said about this game by the person who commissioned it was that it was dull.
+//
+// So: a hundred and twenty to the minute, a bass on the one and the three,
+// eighths ticking between them, and an eight-bar tune over the top that comes
+// back round. Bright on purpose — I, V, vi, IV is the brightest four chords
+// there are, and the melody never leaves C major pentatonic, so nothing in it
+// can sound sour against a chord underneath.
+//
+// The thing that makes a loop wear out is not the tune, it is hearing the same
+// bar twice in a row. The turn is eight bars rather than four, the tune sits
+// out one bar in four, and the offbeats lean late, so what comes round is a
+// phrase rather than a pattern.
+const BAR = 2.0;
+const BEAT = BAR / 4;
+const EIGHTH = BEAT / 2;
+// How far the offbeat eighths lean late. Dead-straight eighths sound
+// mechanical; this is the difference between a drum machine and a shop.
+const SWING = 0.03;
+
 const CHORDS = [
-  [-9, -2, 3, 7],    // C  major-ish
-  [-12, -5, 0, 4],   // A  minor
-  [-14, -7, -2, 3],  // F
-  [-7, 0, 4, 9],     // G
+  { pad: [-9, -5, -2, 3], bass: -21 },      // C
+  { pad: [-10, -7, -2, 2], bass: -14 },     // G
+  { pad: [-12, -9, -5, 0], bass: -12 },     // Am
+  { pad: [-16, -12, -9, -4], bass: -16 },   // F
 ];
-const PENT = [3, 5, 7, 10, 12, 15];
-const BAR = 3.4;
+
+// The tune, one row per bar of the eight-bar turn: which eighth the note lands
+// on, and how far above A4 it sits. Every note is C, D, E, G or A, which is
+// what keeps it from clashing with whichever chord is underneath it.
+const TUNE = [
+  [[0, 7], [3, 10], [6, 7]],
+  [[0, 5], [2, 7], [4, 10], [7, 5]],
+  [[1, 3], [3, 7], [6, 12]],
+  [[0, 10], [4, 7]],
+  [[0, 10], [3, 12], [6, 10]],
+  [[2, 7], [4, 5], [6, 7], [7, 10]],
+  [[1, 12], [5, 10]],
+  [[0, 7], [2, 5], [4, 3]],
+];
+
+// Where an eighth falls, swung.
+function at(t0, eighth) {
+  return t0 + eighth * EIGHTH + (eighth % 2 ? SWING : 0);
+}
+
+function pluck(t0, n, dur, peak, wave) {
+  const ctx = A.ctx;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = wave;
+  o.frequency.value = SEMI(n);
+  env(g, t0, dur, peak, 0.01);
+  o.connect(g);
+  g.connect(A.musicBus);
+  o.start(t0);
+  o.stop(t0 + dur + 0.03);
+}
+
+// The ticking between the beats. Filtered noise rather than a note, quiet
+// enough to be felt rather than heard, and louder on two and four.
+function tick(t0, peak, offset) {
+  const ctx = A.ctx;
+  const s = ctx.createBufferSource();
+  s.buffer = A.noise;
+  // Not looped, and not started at a random point in the buffer. Both of
+  // those put a single sample's worth of discontinuity at the start of the
+  // burst, which at this rate is eight clicks a bar for as long as the shop
+  // is open. The window is a twentieth of a second out of a two second
+  // buffer, so there is plenty of room to walk along it instead.
+  const g = ctx.createGain();
+  env(g, t0, 0.05, peak, 0.008);
+  // A band rather than a shelf. Open the top end right up and the burst
+  // carries energy at the edge of what the rate can hold; the limiter on the
+  // master oversamples, and what it does with that is a single sample near
+  // full scale on the front of every tick. A narrow band around six
+  // kilohertz still reads as a hat and leaves that edge alone.
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 6200;
+  f.Q.value = 1.6;
+  s.connect(g);
+  g.connect(f);
+  f.connect(A.musicBus);
+  s.start(t0, offset);
+  s.stop(t0 + 0.09);
+}
 
 function scheduleBar(t0) {
   const ctx = A.ctx;
-  const chord = CHORDS[A.musicBar % CHORDS.length];
+  const bar = A.musicBar % 8;
+  const chord = CHORDS[bar % CHORDS.length];
 
-  // The pad: two slightly detuned voices per note, slow in and slow out.
-  for (const n of chord) {
+  // The pad: two slightly detuned voices per note, in fast and out by the end
+  // of the bar, so it breathes with the beat instead of smearing across it.
+  for (const n of chord.pad) {
     for (const cents of [-5, 5]) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'triangle';
       o.frequency.value = SEMI(n) * Math.pow(2, cents / 1200);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.028, t0 + 0.9);
-      g.gain.linearRampToValueAtTime(0.0001, t0 + BAR + 0.5);
+      g.gain.linearRampToValueAtTime(0.015, t0 + 0.12);
+      g.gain.linearRampToValueAtTime(0.0001, t0 + BAR);
       o.connect(g);
       g.connect(A.musicBus);
       o.start(t0);
-      o.stop(t0 + BAR + 0.6);
+      o.stop(t0 + BAR + 0.1);
     }
   }
 
-  // And one or two notes over the top, placed but not played to a beat.
-  const beats = [0.0, 0.85, 1.7, 2.55];
-  beats.forEach((b, i) => {
-    if (((A.musicBar * 7 + i * 3) % 5) > 2) return;    // sparse, and not random
-    const n = PENT[(A.musicBar * 3 + i * 2) % PENT.length];
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'sine';
-    o.frequency.value = SEMI(n);
-    env(g, t0 + b, 0.7, 0.05, 0.02);
-    o.connect(g);
-    g.connect(A.musicBus);
-    o.start(t0 + b);
-    o.stop(t0 + b + 0.75);
-  });
+  // The bass: the one and the three, and a push into the next bar on the way
+  // out of every second one.
+  pluck(t0, chord.bass, 0.42, 0.058, 'triangle');
+  pluck(t0 + 2 * BEAT, chord.bass, 0.42, 0.05, 'triangle');
+  if (bar % 2 === 1) pluck(at(t0, 7), chord.bass + 7, 0.2, 0.038, 'triangle');
+
+  for (let e = 0; e < 8; e++) {
+    tick(at(t0, e), e === 2 || e === 6 ? 0.018 : 0.009,
+      ((A.musicBar * 8 + e) * 0.11) % 1.8);
+  }
+
+  // And the tune, which sits out one bar in four so the room gets a breath.
+  if (bar !== 3) {
+    for (const [e, n] of TUNE[bar]) {
+      pluck(at(t0, e), n, 0.3, 0.042, 'triangle');
+    }
+  }
 
   A.musicBar += 1;
 }

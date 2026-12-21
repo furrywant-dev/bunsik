@@ -27,8 +27,10 @@ for (const n of names) {
   parts.push({ name: n, d });
 }
 parts.push({ name: 'sizzle', d: await render(3.0, () => setSizzle(1)) });
-parts.push({ name: 'music', d: await render(14.0, () => {
-  for (let t = 0; t < 14; t += 0.5) tickMusic(true, t);
+// Two full turns of the eight-bar loop, so a bar that only comes round once
+// in eight is heard twice before anybody calls the tune finished.
+parts.push({ name: 'music', d: await render(33.0, () => {
+  for (let t = 0; t < 33; t += 0.5) tickMusic(true, t);
 }) });
 
 // peak and loudness per piece, so a silent or clipping sound is caught here
