@@ -15,6 +15,12 @@ import { createWallet, satisfactionOf, dailyCostOf, settleBill } from '../src/si
 import { COMBO, comboBonus, comboStep } from '../src/data/heat.js';
 import { REGULARS, patienceLift, payLift } from '../src/data/regulars.js';
 import {
+  GOALS, GOAL_COUNT, GOAL_GROUPS, GOAL_PAY, GOAL_SWEEP,
+} from '../src/data/goals.js';
+import {
+  createForm, noteForm, rollGoals, goalMet, goalLost, settleGoals,
+} from '../src/sim/goals.js';
+import {
   createRegulars, startDayRegulars, dueBack, remember, forget, snub,
 } from '../src/sim/regulars.js';
 import {
@@ -2745,6 +2751,60 @@ function fullService(w, p) {
   startDayRegulars(only);
   check('the night\'s tally is cleared in the morning',
     only.gained.length === 0 && only.lost.length === 0 && only.list.length === 2);
+}
+
+// --- the day's three goals -------------------------------------------------
+{
+  const form = createForm();
+  const fixedRand = (vals) => { let i = 0; return () => vals[i++ % vals.length]; };
+
+  const three = rollGoals(form, fixedRand([0.01, 0.37, 0.61, 0.83, 0.2, 0.5, 0.7, 0.9]));
+  check('three goals a morning', three.length === GOAL_COUNT);
+  check('and never the same one twice',
+    new Set(three.map((g) => g.id)).size === three.length);
+  // Two goals from the same bundle is one goal written twice, and a morning
+  // with nothing to decide between.
+  const groupOf = (id) => GOAL_GROUPS.findIndex((grp) => grp.includes(id));
+  const groups = three.map((g) => groupOf(g.id)).filter((n) => n >= 0);
+  check('and never two that want the same thing',
+    new Set(groups).size === groups.length);
+  check('every goal comes with a target it can reach',
+    three.every((g) => GOALS[g.id] && typeof g.target === 'number' && g.target >= 0));
+
+  // Reaching and holding are not opposites while the day is still running.
+  const reach = { id: 'serve', target: 10, done: false };
+  const hold = { id: 'calm', target: 3, done: false };
+  check('a goal not reached yet is not failed',
+    !goalMet(reach, { served: 4 }) && !goalLost(reach, { served: 4 }));
+  check('and reaching it is met', goalMet(reach, { served: 10 }));
+  check('a goal being held is met until it is broken',
+    goalMet(hold, { walkouts: 3 }) && !goalLost(hold, { walkouts: 3 }));
+  check('and broken it is lost for good',
+    !goalMet(hold, { walkouts: 4 }) && goalLost(hold, { walkouts: 4 }));
+
+  // What they pay. Three met pays the sweep on top; two does not.
+  const set = [
+    { id: 'serve', target: 10 }, { id: 'calm', target: 3 }, { id: 'run', target: 5 },
+  ];
+  const all = settleGoals(set, { served: 11, walkouts: 1, bestCombo: 6 });
+  check('all three pays the sweep as well',
+    all.met === 3 && all.sweep && all.pay === GOAL_PAY * 3 + GOAL_SWEEP);
+  const some = settleGoals(set, { served: 11, walkouts: 9, bestCombo: 6 });
+  check('two of three pays two', some.met === 2 && !some.sweep && some.pay === GOAL_PAY * 2);
+  check('and none pays nothing',
+    settleGoals(set, { served: 0, walkouts: 9, bestCombo: 0 }).pay === 0);
+
+  // The bar follows the shop. A week of better days raises it; a disaster
+  // does not drop it to nothing.
+  const f = createForm();
+  const was = f.served;
+  for (let i = 0; i < 12; i++) noteForm(f, { served: 60, revenue: 200000 });
+  check('a shop that grows is asked for more', f.served > was * 2);
+  for (let i = 0; i < 40; i++) noteForm(f, { served: 0, revenue: 0 });
+  check('and a ruined shop is still asked for something',
+    f.served >= 6 && f.revenue >= 15000);
+  check('the target asks for more than the shop already does',
+    GOALS.serve.target({ served: 20, revenue: 60000 }) > 20);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

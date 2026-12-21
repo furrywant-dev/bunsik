@@ -190,18 +190,43 @@ function drawBooks(ctx, record) {
   // source; this says which of it was earned on the floor and which was the
   // shop's own reward, because a number that appears from nowhere teaches
   // nothing about how to earn it again.
+  // Where the rest of it came from: getting through a rush clean, and
+  // whatever this morning's three goals came to. Both are takings and both
+  // are already in the figure on the right; this says which of it was earned
+  // on the floor and which the shop paid itself, because a number that
+  // appears from nowhere teaches nothing about how to earn it again.
+  //
+  // One line if the two fit beside the figure, two if they do not. The
+  // goals come second: a rush is won in the moment and a goal over a day,
+  // and read in that order they say what kind of night it was.
+  const notes = [];
   if (record.rushBonus > 0) {
-    const label = say('settle.takings');
-    const note = `${say('settle.rushBonus')} +${record.rushBonus.toLocaleString()}`;
-    const at = PX + 40 + textWidth(ctx, label, 15, 600) + 12;
-    // Only if it fits beside the figure it is explaining. The two languages
-    // write both the label and the number at different lengths, and a note
-    // that runs under the takings explains nothing.
+    notes.push(`${say('settle.rushBonus')} +${record.rushBonus.toLocaleString()}`);
+  }
+  if (record.goalPay > 0) {
+    const how = record.goalsSweep ? say('settle.goalSweep')
+      : say('settle.goalsMet', { met: record.goalsMet || 0, of: record.goalsOf || 0 });
+    notes.push(`${say('settle.goals')} ${how} +${record.goalPay.toLocaleString()}`);
+  }
+  if (notes.length) {
+    const at = PX + 40 + textWidth(ctx, say('settle.takings'), 15, 600) + 12;
     const free = right - textWidth(ctx, record.revenue.toLocaleString(), 19, 700) - 12;
-    if (at + textWidth(ctx, note, 12.5, 700) <= free) {
-      text(ctx, note, at, PY + 96, { size: 12.5, color: '#1f6f52', weight: 700 });
+    const one = notes.join(' \u00b7 ');
+    // A size smaller before giving up on one line: the two notes together
+    // overrun the figure by a few pixels on a quiet night, and a second row
+    // of type sits closer to the costs line than it should.
+    const size = at + textWidth(ctx, one, 12.5, 700) <= free ? 12.5
+      : at + textWidth(ctx, one, 11, 700) <= free ? 11 : 0;
+    if (size) {
+      text(ctx, one, at, PY + 96, { size, color: '#1f6f52', weight: 700 });
+    } else {
+      notes.forEach((note, i) => {
+        if (at + textWidth(ctx, note, 12.5, 700) > free) return;
+        text(ctx, note, at, PY + 96 + i * 14, { size: 12.5, color: '#1f6f52', weight: 700 });
+      });
     }
   }
+
   line(say('settle.costs'), record.wages, PY + 124, '#ef476f', record.wages > 0 ? '-' : '');
 
   ctx.fillStyle = 'rgba(138,128,112,.3)';

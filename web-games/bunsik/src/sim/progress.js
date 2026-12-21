@@ -15,6 +15,7 @@ import {
 } from '../data/kitchen-crew.js';
 import { DEFAULT_LOOK } from '../data/looks.js';
 import { OWNER_CHOICES } from '../data/sprites.js';
+import { createForm } from './goals.js';
 
 export function createProgress() {
   const levels = {};
@@ -42,6 +43,10 @@ export function createProgress() {
     // unlock nothing — and that is the point: they are the only line on the
     // settlement that is about the person playing rather than the business.
     best: { net: 0, served: 0, combo: 0 },
+    // What the shop has been managing lately, which is what the day's goals
+    // are set against. Kept here rather than on the day because it is an
+    // average of the week, and a day is one night of it.
+    form: createForm(),
   };
 }
 

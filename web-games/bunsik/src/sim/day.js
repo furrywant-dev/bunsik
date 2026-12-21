@@ -7,6 +7,7 @@ import { REPUTATION, BROKE, reputationAfter, moraleRate } from '../data/operatio
 import { rentRiseOn } from '../data/shops.js';
 import { rollDayEvent } from '../data/events.js';
 import { cue } from './cues.js';
+import { createForm, noteForm, rollGoals, goalMet, settleGoals } from './goals.js';
 
 export const DAY_LENGTH = 150;     // seconds of service
 export const CLOSING_GRACE = 28;   // time for the people already inside to finish
@@ -28,6 +29,10 @@ export function createDay() {
     rushDone: null,
     rushShoutT: 0,
     rushBonus: 0,
+    // Three things to try for today, and the three for tomorrow once the
+    // books have been done.
+    goals: [],
+    nextGoals: null,
     event: null,                       // what kind of day this is
     nextEvent: null,                   // and what tomorrow looks like
     dishes: {},                        // what went out, by dish
@@ -272,6 +277,24 @@ function closeDay(day, world) {
       ? rentRiseOn(world.derived.size, day.number + 1) : 0,
   };
 
+  // What this morning's three goals came to. Settled against the record
+  // rather than against the live tallies, so a goal is judged on the day
+  // that was and not on the frame the shutters happened to come down in,
+  // and paid into the same till the plates went into — which is what puts
+  // it in tonight's takings and in tonight's profit, where a player can see
+  // what it was worth.
+  day.record.goals = (day.goals || []).map((g) => ({ ...g, done: goalMet(g, day.record) }));
+  const paid = settleGoals(day.goals, day.record);
+  day.record.goalsMet = paid.met;
+  day.record.goalsOf = paid.of;
+  day.record.goalsSweep = paid.sweep;
+  day.record.goalPay = paid.pay;
+  if (paid.pay) {
+    world.wallet.money += paid.pay;
+    day.record.revenue += paid.pay;
+    day.record.net += paid.pay;
+  }
+
   // Whether the shop is still a shop. The wages have just gone out, so this is
   // the balance the player actually has to open with, and a shop that cannot
   // pay for its own opening is not trading, it is borrowing from nobody.
@@ -288,6 +311,18 @@ function closeDay(day, world) {
   // player can see coming is a day they can spend last night's takings on,
   // which is the only thing that makes the settlement screen a decision
   // rather than a receipt.
+  // And tomorrow's three. Rolled tonight for the same reason the weather is:
+  // a player who could reload the tab until the goals suited them would be
+  // playing a different game, and the shop's form is settled now rather than
+  // in the morning, so the bar is set by the week that actually happened.
+  if (world.progress) {
+    if (!world.progress.form) world.progress.form = createForm();
+    noteForm(world.progress.form, day.record);
+    // Its own stream, for the same reason the book of regulars has one: the
+    // morning's three must not move what happens on the floor.
+    day.nextGoals = rollGoals(world.progress.form, world.goalRand || Math.random);
+    day.record.nextGoals = day.nextGoals;
+  }
   day.nextEvent = rollDayEvent(day.number + 1, world.derived || {
     dishes: new Set(), staff: 0, reputation: REPUTATION.start,
   });
@@ -325,6 +360,10 @@ export function startNextDay(day, world) {
   day.rushDone = null;
   day.rushShoutT = 0;
   day.rushBonus = 0;
+  // This morning's three, drawn at last night's books.
+  day.goals = day.nextGoals || rollGoals(
+    (world.progress && world.progress.form) || createForm(), world.goalRand || Math.random);
+  day.nextGoals = null;
   day.record = null;
   snapshotWallet(day, world.wallet);
 }

@@ -314,6 +314,13 @@ const CUES = {
     blip(t + 0.13, 1568, 1568, 0.4, 0.085, 'sine');
     blip(t + 0.25, 1865, 1865, 0.34, 0.14, 'triangle');
   },
+  // One of the day's three goals met. A short rising pair that lands on the
+  // octave: done, and nothing more — it must not sound bigger than the fever
+  // or the shop will read a goal as the better thing to chase.
+  goal: (t) => {
+    blip(t, SEMI(7), SEMI(7), 0.22, 0.1, 'sine');
+    blip(t + 0.09, SEMI(12), SEMI(12), 0.26, 0.2, 'sine');
+  },
   // A rush starting. Two rising thirds, deliberately like a shop's door chime
   // heard through a wall: the crowd has not arrived yet, it is on its way.
   rush: (t) => {

@@ -9,8 +9,15 @@
 import { CUSTOMER_TYPES, canServe } from '../data/customers.js';
 import { REGULARS, makeRegular } from '../data/regulars.js';
 
-export function createRegulars(list = []) {
+// `rand` is the book's own stream of chance, kept apart from the one the
+// floor draws on. Whether this arrival is somebody coming back is a question
+// about the book, not about the street, and drawing it from the shop's own
+// stream meant that turning the book off changed every tip and every
+// customer after it — which made the two tables unmeasurable against each
+// other, since they were no longer the same fortnight.
+export function createRegulars(list = [], rand = null) {
   return {
+    rand,
     list,
     // What happened to the book today, for the books tonight. Cleared when
     // the shutters go up, not when they come down: a settlement screen that
@@ -41,8 +48,9 @@ export function dueBack(book, rand, d, parties = []) {
     return type && canServe(type, d) && d.dishes.has(r.dish);
   });
   if (!out.length) return null;
-  if (rand() >= Math.min(0.6, REGULARS.returnChance * out.length)) return null;
-  return out[Math.floor(rand() * out.length)];
+  const roll = book.rand || rand;
+  if (roll() >= Math.min(0.6, REGULARS.returnChance * out.length)) return null;
+  return out[Math.floor(roll() * out.length)];
 }
 
 // Somebody left happy enough to think about coming back. Returns the entry if
@@ -63,7 +71,7 @@ export function remember(book, party, satisfaction, rand = Math.random) {
   }
   if (book.list.length >= REGULARS.max) return null;
   if (satisfaction < REGULARS.winsAt) return null;
-  if (rand() >= REGULARS.winChance) return null;
+  if ((book.rand || rand)() >= REGULARS.winChance) return null;
   const entry = makeRegular(book.nextId++, party, satisfaction);
   book.list.push(entry);
   book.gained.push(entry);

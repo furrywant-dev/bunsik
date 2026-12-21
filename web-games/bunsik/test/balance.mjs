@@ -22,6 +22,7 @@ import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
 import { comboBonus, FEVER } from '../src/data/heat.js';
 import { createRegulars, startDayRegulars } from '../src/sim/regulars.js';
+import { createForm, rollGoals } from '../src/sim/goals.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
 import { KITCHEN_ROLES, KITCHEN_ROLE_IDS, pushLift } from '../src/data/kitchen-crew.js';
 import { inHandOf } from '../src/render/start.js';
@@ -82,8 +83,17 @@ function build(size, ops, seed) {
     feverUsed: 0,
     // The shop's memory of people. REGULARS=0 runs the same days with nobody
     // ever coming back, which is how much they are worth.
-    regulars: process.env.REGULARS === '0' ? null : createRegulars(),
+    // Both of these draw on streams of their own, so that turning one off
+    // changes what it is for and nothing else: on the shop's own stream, a
+    // table with the book off was no longer the same fortnight as one with
+    // it on, and the two could not be read against each other at all.
+    regulars: process.env.REGULARS === '0' ? null
+      : createRegulars([], rng(seed ^ 0x27d4eb2f)),
   };
+  // The day's three goals come off progress, so the measured shop has to
+  // carry the form the targets are set from. GOALS=0 runs the same days with
+  // nothing set and nothing paid, which is how much they are worth.
+  progress.form = createForm();
   // Standing over the head cook all service, with the floor left to whoever
   // was hired for it. The extreme of the choice, which is what makes it
   // readable: the push is on the whole time and the owner's hands are off.
@@ -97,10 +107,12 @@ function build(size, ops, seed) {
     // worth a few per cent of the day either way — enough to swamp the thing
     // being measured. Seeded, two tables differ only by what was changed.
     rand: rng(seed ^ 0x2545f491),
+    goalRand: rng(seed ^ 0x5bf03635),
   };
   g.day.number = Number(process.env.FROM_DAY || 1);
   g.progress.day = g.day.number;
   g.world.regulars = g.regulars;
+  g.day.goals = process.env.GOALS === '0' ? [] : rollGoals(progress.form, g.world.goalRand);
   g.d = applyEvent(derive(progress), EVENT, rng(seed ^ 0x9e3779b9));
   g.world.derived = g.d;
   g.helpers = createHelpers(g.d, []);
@@ -378,9 +390,12 @@ function runDay(g) {
     complaints: rec.complaints || 0,
     fixed: rec.complaintsFixed || 0,
     comped: rec.comped || 0,
+    goalsMet: rec.goalsMet || 0,
+    goalPay: rec.goalPay || 0,
     reputation: g.progress.reputation,
   };
   startNextDay(g.day, g.world);
+  if (process.env.GOALS === '0') g.day.goals = [];
   startDayRegulars(g.regulars);
   if (EVENT) g.day.event = EVENT;
   // What a player does on the settlement screen with money in hand: take on
@@ -469,7 +484,7 @@ const ONLY = process.env.ONLY || '';
 for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
-  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  문전/일  최고연속 피버/일  단골  단골방문  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
+  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  문전/일  최고연속 피버/일  단골  단골방문  목표달성  목표금/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
     + (SURVIVE ? '  버틴날' : ''));
   for (const size of ['small', 'mid', 'large']) {
     let ops = ops0;
@@ -491,7 +506,7 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     // shop whose book is four people who have each been in once is not the
     // shop a book of four nine-timers is, and the two read the same without
     // the second figure.
-    let book = 0; let visits = 0;
+    let book = 0; let visits = 0; let gmet = 0; let gpay = 0;
     for (let r = 0; r < RUNS; r++) {
       const g = build(size, ops, 1234 + r * 7919);
       for (let dyn = 0; dyn < DAYS; dyn++) {
@@ -503,6 +518,7 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
         satSum += o.satSum; satCount += o.satCount;
         gripes += o.complaints; fixed += o.fixed; comped += o.comped;
         combo += o.bestCombo; fever += o.feverUsed;
+        gmet += o.goalsMet; gpay += o.goalPay;
         book += g.regulars ? g.regulars.list.length : 0;
         visits += g.regulars ? g.regulars.list.reduce((a, r) => a + r.visits, 0) : 0;
         g.bestCombo = 0; g.combo = 0; g.feverUsed = 0; g.fever = 0; g.feverLeft = 0;
@@ -520,6 +536,8 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
       + ` ${(fever / n).toFixed(1).padStart(5)}`
       + ` ${(book / n).toFixed(1).padStart(5)}`
       + ` ${(book ? visits / book : 0).toFixed(1).padStart(8)}`
+      + ` ${(gmet / n).toFixed(2).padStart(8)}`
+      + ` ${Math.round(gpay / n).toLocaleString().padStart(9)}`
       + ` ${f(take / n)} ${f(net / n)} ${f(walked / n)} ${f(end / RUNS)}`
       + ` ${(satCount ? satSum / satCount : 0).toFixed(2).padStart(5)}`
       + ` ${(rep / RUNS).toFixed(2).padStart(5)}`

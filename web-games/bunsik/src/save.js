@@ -21,8 +21,10 @@ import { OWNER_CHOICES } from './data/sprites.js';
 import { MENU } from './data/menu.js';
 import { DAY_EVENTS } from './data/events.js';
 import { CUSTOMER_TYPES } from './data/customers.js';
+import { GOALS, GOAL_COUNT } from './data/goals.js';
 import { REGULARS } from './data/regulars.js';
 import { createRegulars } from './sim/regulars.js';
+import { createForm, rollGoals } from './sim/goals.js';
 import { LANGS, getLang, setLang } from './i18n.js';
 
 export const SAVE_KEY = 'bunsik.save';
@@ -152,6 +154,17 @@ export function serialize(game) {
       served: (p.best && p.best.served) || 0,
       combo: (p.best && p.best.combo) || 0,
     },
+    // This morning's three goals, and what the shop has been managing
+    // lately, which is what tomorrow's are set against. Both written for the
+    // same reason: a set of goals that could be rolled again by reloading
+    // the tab is not a set of goals.
+    // `done` goes with them: it is only what has already been shouted
+    // about, and without it a tab reloaded at four o'clock announces this
+    // morning's goals all over again.
+    goals: (game.day.goals || []).map((g) => ({ id: g.id, target: g.target, done: !!g.done })),
+    form: game.progress.form
+      ? { served: game.progress.form.served, revenue: game.progress.form.revenue }
+      : null,
     // The shop's memory of people. Written the same way and for the same
     // reason: a save from before regulars existed reads an empty book, and
     // nobody loses a fortnight's shop to gain one.
@@ -177,6 +190,22 @@ const moneyIn = (v) => (Number.isFinite(v) && Math.abs(v) <= 1e12 ? Math.round(v
 // The day's books, read back. They decide what one screen shows and nothing
 // else — no money moves on the strength of them, because it moved when they
 // were written — so a set that does not read cleanly is simply dropped.
+// A list of goals as it was written out. Anything misshapen is dropped
+// rather than refused: a goal is a nicety and no part of it is worth
+// refusing to open a shop over.
+function readGoals(raw) {
+  if (!Array.isArray(raw)) return null;
+  const out = raw
+    .slice(0, GOAL_COUNT)
+    .map((g) => (g && typeof g === 'object' && GOALS[g.id] ? {
+      id: g.id,
+      target: moneyIn(g.target),
+      done: !!g.done,
+    } : null))
+    .filter((g) => g && g.target !== null && g.target >= 0);
+  return out.length ? out : null;
+}
+
 function readSettling(raw, day) {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw.record;
@@ -195,9 +224,36 @@ function readSettling(raw, day) {
   // leaves the box blank, which is what an unknown shop deserves.
   // What the day heard. Optional, so a save from before the shop had anybody
   // to complain simply shows no line rather than being thrown away.
-  for (const key of ['complaints', 'complaintsFixed', 'comped', 'rentRise']) {
+  //
+  // Every box on the screen is listed here. It is easy to add a figure to
+  // the books and forget this list, and the shop did exactly that twice: a
+  // tab closed on the settlement and opened again came back with the people
+  // turned away, the best run and the regulars all reading nought, because
+  // those three were written out faithfully and then dropped on the way in.
+  for (const key of [
+    'complaints', 'complaintsFixed', 'comped', 'rentRise',
+    'turnedAway', 'bestCombo', 'feverUsed', 'rushBonus',
+    'regulars', 'regularsWon', 'regularsLost',
+    'goalsMet', 'goalsOf', 'goalPay',
+  ]) {
     const v = moneyIn(r[key]);
     if (v !== null && v >= 0) record[key] = v;
+  }
+  if (r.goalsSweep) record.goalsSweep = true;
+  // What went out today, so the books can still name the dish the street
+  // came for.
+  if (r.dishes && typeof r.dishes === 'object') {
+    record.dishes = {};
+    for (const [id, n] of Object.entries(r.dishes)) {
+      const v = intIn(n, 0, 1e6);
+      if (v !== null && MENU[id]) record.dishes[id] = v;
+    }
+  }
+  // Today's three and tomorrow's. A goal naming something this build has
+  // never heard of is dropped; the rest of the list stands.
+  for (const key of ['goals', 'nextGoals']) {
+    const list = readGoals(r[key]);
+    if (list) record[key] = list;
   }
   const owed = intIn(r.arrears, 0, 99);
   if (owed !== null && owed > 0) {
@@ -328,6 +384,15 @@ export function deserialize(text) {
     } : null))
     .filter((r) => r && r.id && r.type && r.dish);
 
+  const goals = readGoals(raw.goals);
+  const rform = raw.form && typeof raw.form === 'object' ? raw.form : {};
+  const form = {
+    served: moneyIn(rform.served),
+    revenue: moneyIn(rform.revenue),
+  };
+  const haveForm = form.served !== null && form.served > 0
+    && form.revenue !== null && form.revenue > 0;
+
   const staff = intIn(ro.staff, 0, STAFF.max);
   const robots = intIn(ro.robots, 0, ROBOT.max);
   if (staff === null || robots === null) return null;
@@ -351,6 +416,8 @@ export function deserialize(text) {
     extraHand,
     best,
     regulars,
+    goals,
+    form: haveForm ? form : null,
     shop,
     focus,
     lang,
@@ -397,6 +464,10 @@ export function applySave(game, state) {
   game.progress.extraHand = state.extraHand || 0;
   game.progress.best = state.best || { net: 0, served: 0, combo: 0 };
   game.regulars = createRegulars(state.regulars || []);
+  game.progress.form = state.form || createForm();
+  // A save from before there were goals opens with three fresh ones rather
+  // than with none: a day with no goals on the board would read as a bug.
+  game.day.goals = state.goals || rollGoals(game.progress.form);
   game.progress.closed = (state.arrears || 0) >= BROKE.grace;
   game.progress.shop = { ...game.progress.shop, ...state.shop };
   game.focus = state.focus || null;
@@ -415,6 +486,12 @@ export function applySave(game, state) {
     game.day.event = null;
     game.day.nextEvent = state.event || null;
     game.day.record.nextEvent = state.event || null;
+    // And tomorrow's three, which were rolled at these books. Without this
+    // they would be rolled again in the morning, from the same form — a
+    // different three every time the tab was closed on the settlement.
+    game.day.nextGoals = game.day.record.nextGoals
+      || rollGoals(game.progress.form || createForm());
+    game.day.record.nextGoals = game.day.nextGoals;
     if (game.ad) game.ad.rewardedUsed = state.settling.rewardedUsed;
   }
   return true;

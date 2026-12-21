@@ -25,6 +25,8 @@ import {
 } from './sim/selfbar.js';
 import { CUSTOMER_TYPES } from './data/customers.js';
 import { createRegulars, startDayRegulars } from './sim/regulars.js';
+import { rollGoals, goalMet, goalLost, goalNow } from './sim/goals.js';
+import { GOALS, GOAL_PAY, GOAL_SWEEP } from './data/goals.js';
 import { MENU } from './data/menu.js';
 import { makeLook, drawCharacter, drawRobot } from './render/character.js';
 import {
@@ -202,6 +204,9 @@ const game = {
   // and who it was if the shop knew them.
   doorFlash: 0,
   doorLost: null,
+  // The goal that was just met, and how long its word has left on screen.
+  goalShout: null,
+  goalShoutT: 0,
   // The run of plates the owner has carried over without losing anybody, the
   // step of it last shouted about, and how long that shout has left.
   combo: 0,
@@ -280,6 +285,9 @@ function openShop() {
   game.wallet.money = inHandOf(c);
   game.player.look.sprite = c.owner;
   game.phase = 'playing';
+  // The first morning's three. Every morning after this one gets them at the
+  // books the night before.
+  game.day.goals = rollGoals(game.progress.form);
   refreshShop();
   snapshotWallet(game.day, game.wallet);
   saveGame(game, game.store);
@@ -304,7 +312,9 @@ function giveUpShop() {
   game.progress.extraHand = 0;
   // The shop is somebody else's now, and nobody is their regular.
   game.regulars = createRegulars();
+  game.progress.form = fresh.form;
   Object.assign(game.day, createDay());
+  game.day.goals = rollGoals(game.progress.form);
   for (const p of game.parties) {
     for (const k of p.seatKeys) game.occupancy.delete(k);
   }
@@ -971,6 +981,29 @@ function update(dt) {
   // the wallet's own totals rather than hooked into the three places that do
   // the losing, so a fourth way of losing somebody cannot be added without
   // this noticing.
+  // A goal just met. Checked here rather than where each figure is counted,
+  // because the eight of them are counted in eight places and a goal that
+  // had to be told about from each of them would be eight chances to forget
+  // one. `done` is kept on the goal so this says it once.
+  if (game.day.goals && game.day.phase === 'service') {
+    const counts = countsNow();
+    for (const g of game.day.goals) {
+      if (g.done || !goalMet(g, counts)) continue;
+      // A goal you hold rather than reach is only met at the shutters: a
+      // shop told at noon that it has kept its walkouts down has been told
+      // something that is not true yet.
+      if (GOALS[g.id] && GOALS[g.id].kind === 'atMost') continue;
+      g.done = true;
+      game.goalShout = g;
+      game.goalShoutT = 0;
+      cue('goal');
+    }
+  }
+  if (game.goalShout) {
+    game.goalShoutT += dt;
+    if (game.goalShoutT > 2.2) game.goalShout = null;
+  }
+
   const missed = game.wallet.walkouts + game.wallet.unpaid + (game.wallet.turnedAway || 0);
   if (missed > game.missSeen) {
     game.missSeen = missed;
@@ -1107,6 +1140,95 @@ function soldOutNames() {
 //
 // It swells for a moment each time a step is reached and then settles, so a
 // glance tells you the number and the corner of an eye tells you it moved.
+// What the shop counts as it stands this second, in the shape the books
+// come in. The goals read today off this while it is still moving, so that
+// the three lines on the wall mean the same thing at noon as they will at
+// the settlement.
+function countsNow() {
+  const w = game.wallet;
+  const s = game.day.snapshot || { served: 0, walkouts: 0, money: 0 };
+  return {
+    served: w.served - (s.served || 0),
+    walkouts: w.walkouts - (s.walkouts || 0),
+    turnedAway: (w.turnedAway || 0) - (s.turnedAway || 0),
+    revenue: w.money - (s.money || 0),
+    bestCombo: game.comboBest,
+    feverUsed: game.feverUsed,
+    complaints: game.day.complaints || 0,
+    complaintsFixed: game.day.complaintsFixed || 0,
+    regularsWon: game.regulars ? game.regulars.gained.length : 0,
+  };
+}
+
+// Today's three, on the wall under the money.
+//
+// On the floor rather than only at the books, because a goal a player reads
+// about after the shutters come down is a score, not a goal. Three thin
+// lines, left aligned under the till, where the eye already goes for the
+// money: a goal has to be glanceable in the middle of a rush or it will be
+// read once in the morning and never again.
+function drawGoals() {
+  const goals = game.day.goals;
+  if (!goals || !goals.length || game.day.phase === 'settlement') return;
+  const counts = countsNow();
+  goals.forEach((g, i) => {
+    const def = GOALS[g.id];
+    if (!def) return;
+    const met = goalMet(g, counts);
+    const lost = goalLost(g, counts);
+    const now = goalNow(g, counts);
+    const label = say(`goal.${g.id}`, { n: g.target.toLocaleString() });
+    // Where it stands, in the goal's own terms: a count towards a number, or
+    // the one that is being held and how much room is left in it.
+    const tally = def.kind === 'atMost'
+      ? `${now.toLocaleString()}/${g.target.toLocaleString()}`
+      : `${Math.min(now, g.target).toLocaleString()}/${g.target.toLocaleString()}`;
+    // A goal you reach is banked the moment you reach it and gets the tick.
+    // A goal you hold is not won until the shutters come down, however well
+    // it is going, so it never gets one: a tick at noon on a line that can
+    // still be lost is a promise the shop cannot keep.
+    const banked = met && def.kind !== 'atMost';
+    const safe = met && def.kind === 'atMost';
+    const y = 62 + i * 25;
+    const w = textWidth(ctx, label, 13, 700) + textWidth(ctx, tally, 12, 800) + 36;
+    fillRound(ctx, 18, y, w, 22, 11,
+      lost ? 'rgba(90,24,34,.62)' : banked ? 'rgba(31,111,82,.82)' : 'rgba(28,22,18,.5)');
+    text(ctx, banked ? '\u2713' : lost ? '\u2715' : '\u00b7', 29, y + 16, {
+      size: 13, color: banked ? '#b7f5d8' : lost ? '#ff9db0' : '#b5ab99',
+      align: 'center', weight: 800,
+    });
+    text(ctx, label, 38, y + 16, {
+      size: 13, color: lost ? '#e8b7c2' : '#fff', weight: 700,
+    });
+    text(ctx, tally, 38 + textWidth(ctx, label, 13, 700) + 8, y + 16, {
+      size: 12,
+      color: banked ? '#b7f5d8' : lost ? '#ff9db0' : safe ? '#9be8c6' : '#ffd166',
+      weight: 800,
+    });
+  });
+}
+
+// A goal met, said once. Over the till rather than in the middle of the
+// room: the three lines it is about are up there, and this is the moment one
+// of them turns green.
+function drawGoalShout() {
+  const g = game.goalShout;
+  if (!g || !GOALS[g.id]) return;
+  const age = game.goalShoutT;
+  const rise = Math.min(1, age / 0.2);
+  const fade = age > 1.6 ? Math.max(0, 1 - (age - 1.6) / 0.6) : 1;
+  const line = `${say('goal.done')} · ${say(`goal.${g.id}`)}`;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  const w = textWidth(ctx, line, 17, 800) + 26;
+  const y = 142 + 10 * (1 - rise);
+  fillRound(ctx, 18, y, w, 28, 14, 'rgba(31,111,82,.92)');
+  text(ctx, line, 18 + w / 2, y + 20, {
+    size: 17, color: '#fff', align: 'center', weight: 800,
+  });
+  ctx.restore();
+}
+
 // The shape of the day, said out loud.
 //
 // The simulation already thickens and thins the queue on its own, and a player
@@ -1243,6 +1365,7 @@ function drawHud() {
       size: 13, color: '#fff', align: 'center', weight: 800,
     });
   }
+  drawGoals();
   drawRush(barX);
   drawPauseButton(ctx);
   drawSoundButton(ctx, sfxOn() || musicOn());
@@ -1520,6 +1643,7 @@ function render() {
       game.feverLeft / FEVER.seconds, game.elapsed);
     if (game.feverLeft > 0 && game.feverShoutT < 0.9) drawFeverShout(ctx, game.feverShoutT);
     drawRushDone();
+    drawGoalShout();
   }
 
   drawHud();
