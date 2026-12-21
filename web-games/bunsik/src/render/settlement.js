@@ -32,6 +32,13 @@ const BTN = { w: 260, h: 48 };
 export const REWARD_BUTTON = {
   x: WORLD_W / 2 - BTN.w - 12, y: PY + PANEL.h - 62, w: BTN.w, h: BTN.h,
 };
+// The night band (tomorrow's weather, or what the shop owes) sits in the left
+// column between the last customer card and the rewarded-ad line. The card
+// bottoms are at PY + 428 and the ad line reads from PY + 480, so the band is
+// 40 tall rather than 48: at 48 it ran under the ad line and hid it.
+const BAND_Y = PY + 430;
+const BAND_H = 40;
+
 export const NEXT_BUTTON = {
   x: WORLD_W / 2 + 12, y: PY + PANEL.h - 62, w: BTN.w, h: BTN.h,
 };
@@ -113,7 +120,7 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
     // the right, for money. The portal asks that a rewarded ad never be the
     // only road to a thing, and a road nobody is told about is not a road.
     text(ctx, say('settle.adAlt'), REWARD_BUTTON.x + REWARD_BUTTON.w / 2,
-      REWARD_BUTTON.y - 14, { size: 13, color: '#8a8070', align: 'center', weight: 600 });
+      REWARD_BUTTON.y - 8, { size: 13, color: '#8a8070', align: 'center', weight: 600 });
   } else if (!shut && blocked && adState && !adState.rewardedUsed) {
     // An adblocker has taken the offer away. Saying so beats a screen that is
     // quietly missing something everybody else can see.
@@ -282,9 +289,9 @@ function drawTomorrow(ctx, record) {
   const ink = id && EVENT_INK[id] ? EVENT_INK[id] : '#b07a16';
   const x = PX + 40;
   const w = 422;
-  fillRound(ctx, x, PY + 438, w, 48, 12, '#f1e8d8');
-  fillRound(ctx, x, PY + 438, 5, 48, 2.5, ink);
-  text(ctx, say('day.tomorrow'), x + 16, PY + 457, {
+  fillRound(ctx, x, BAND_Y, w, BAND_H, 12, '#f1e8d8');
+  fillRound(ctx, x, BAND_Y, 5, BAND_H, 2.5, ink);
+  text(ctx, say('day.tomorrow'), x + 16, BAND_Y + 15, {
     size: 12, color: '#a8a090', weight: 800, spacing: 0.6,
   });
   // A rent rise is a kind of day too, and the only one the player cannot
@@ -292,13 +299,13 @@ function drawTomorrow(ctx, record) {
   // has a name, it is said after it rather than instead of it: both are
   // things tomorrow does, and leaving either out makes the books a lie.
   const name = id && DAY_EVENTS[id] ? say(`day.${id}.name`) : say('settle.rentUpName');
-  text(ctx, name, x + 16, PY + 476, { size: 15, color: ink, weight: 800 });
+  text(ctx, name, x + 16, BAND_Y + 31, { size: 15, color: ink, weight: 800 });
   const at = x + 16 + textWidth(ctx, name, 15, 800) + 12;
   const parts = [];
   if (id && DAY_EVENTS[id]) parts.push(say(`day.${id}.note`));
   if (rise) parts.push(say('settle.rentUp', { money: rise.toLocaleString() }));
   const note = parts.join(' ');
-  text(ctx, note, at, PY + 475, {
+  text(ctx, note, at, BAND_Y + 30, {
     size: fit(ctx, note, 12, x + w - 14 - at, 600), color: '#8a8070', weight: 600,
   });
 }
@@ -309,10 +316,10 @@ function drawArrears(ctx, record, wallet) {
   const shut = n >= BROKE.grace;
   const x = PX + 40;
   const w = 422;
-  const y = PY + 438;
-  fillRound(ctx, x, y, w, 48, 12, shut ? '#f6dcd8' : '#f6ecd3');
-  fillRound(ctx, x, y, 5, 48, 2.5, shut ? '#c0442f' : '#e08b00');
-  text(ctx, say(shut ? 'settle.shutTitle' : 'settle.oweTitle'), x + 16, y + 19, {
+  const y = BAND_Y;
+  fillRound(ctx, x, y, w, BAND_H, 12, shut ? '#f6dcd8' : '#f6ecd3');
+  fillRound(ctx, x, y, 5, BAND_H, 2.5, shut ? '#c0442f' : '#e08b00');
+  text(ctx, say(shut ? 'settle.shutTitle' : 'settle.oweTitle'), x + 16, y + 15, {
     size: 12, color: shut ? '#c0442f' : '#b07a16', weight: 800, spacing: 0.6,
   });
   // The rent rise still gets said on a warning night. That night is the one
@@ -325,7 +332,7 @@ function drawArrears(ctx, record, wallet) {
     parts.push(say('settle.rentUp', { money: record.rentRise.toLocaleString() }));
   }
   const note = parts.join(' ');
-  text(ctx, note, x + 16, y + 38, {
+  text(ctx, note, x + 16, y + 31, {
     size: fit(ctx, note, 13, w - 30, 600), color: '#6b6355', weight: 600,
   });
 }
