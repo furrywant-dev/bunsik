@@ -126,6 +126,13 @@ Both come out at 18.93s against the 20s limit. Re-record after any change to
 either room, the wall or the HUD: the first set outlived the kitchen it was
 shot in by two days and showed a room the game no longer had.
 
+The square cover is the one the mobile listing leans on, and it has to say
+what the game is, not only what the food is: the first one drawn showed the
+cook and the pan alone and read as a picture of tteokbokki. The one in now
+keeps the cook at about half the frame and puts the queue, the counter and the
+other two dishes around him, so a 200px thumbnail still shows a shop with
+people waiting in it. Any redraw has to keep those.
+
 **The English covers are the ones that go in.** The Korean set
 (`cover-*-ko.png`) stays in the repository for Korean listings and for the
 press kit; CrazyGames shows one cover to everybody, the listing is in English,
