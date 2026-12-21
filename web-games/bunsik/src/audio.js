@@ -306,6 +306,21 @@ const CUES = {
     });
     hiss(t, 0.5, 0.1, 600, 5200, 1.1);
   },
+  // A rush starting. Two rising thirds, deliberately like a shop's door chime
+  // heard through a wall: the crowd has not arrived yet, it is on its way.
+  rush: (t) => {
+    blip(t, SEMI(0), SEMI(0), 0.26, 0.14, 'triangle');
+    blip(t + 0.1, SEMI(4), SEMI(4), 0.26, 0.14, 'triangle');
+    blip(t + 0.2, SEMI(7), SEMI(7), 0.3, 0.2, 'triangle');
+  },
+  // A rush got through with nobody lost. Settles on the tonic instead of
+  // climbing off it, so that it sounds like something finishing.
+  rushdone: (t) => {
+    [12, 16, 19, 24].forEach((n, i) => {
+      blip(t + i * 0.07, SEMI(n), SEMI(n), 0.22, 0.16, 'sine');
+    });
+    blip(t + 0.3, SEMI(24), SEMI(24), 0.26, 0.4, 'triangle');
+  },
 };
 
 // Two of the same sound inside this many seconds is one sound. A busy shop

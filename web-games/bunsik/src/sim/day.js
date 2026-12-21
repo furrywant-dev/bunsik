@@ -6,6 +6,7 @@ import { payWages } from './economy.js';
 import { REPUTATION, BROKE, reputationAfter, moraleRate } from '../data/operations.js';
 import { rentRiseOn } from '../data/shops.js';
 import { rollDayEvent } from '../data/events.js';
+import { cue } from './cues.js';
 
 export const DAY_LENGTH = 150;     // seconds of service
 export const CLOSING_GRACE = 28;   // time for the people already inside to finish
@@ -19,6 +20,14 @@ export function createDay() {
     met: {},
     satSum: 0,
     satCount: 0,
+    // Which stretch of the day it is, how many had been lost when it began,
+    // and which rush was just got through clean.
+    stretch: null,
+    rushLost: 0,
+    rushServed: 0,
+    rushDone: null,
+    rushShoutT: 0,
+    rushBonus: 0,
     event: null,                       // what kind of day this is
     nextEvent: null,                   // and what tomorrow looks like
     dishes: {},                        // what went out, by dish
@@ -61,7 +70,10 @@ export function noteArrival(day, typeId) {
 // earned nothing: the floor was never the thing that was short. Now the door
 // brings more people than one person can get to.
 export function spawnIntervalFor(day, d = null) {
-  const base = Math.max(1.33, 2.42 - (day.number - 1) * 0.15);
+  // Arrivals are a gap between people, so a stretch that brings half as many
+  // again is a gap two thirds as long. Applied here rather than at the end so
+  // that the shape of the day survives a caller with no shop to hand.
+  const base = Math.max(1.33, 2.42 - (day.number - 1) * 0.15) / rushAt(day.clock).rate;
   if (!d) return base;
   const seats = (d.tableCount || 0) * 3 + (d.barCount || 0);
   // 12 seats is the mid shop, which is the pace the game is tuned at. The
@@ -79,12 +91,112 @@ export function spawnIntervalFor(day, d = null) {
   const rep = typeof d.reputation === 'number' ? d.reputation : REPUTATION.start;
   // And what kind of day it is: rain keeps people at home, a festival up the
   // road empties into the shop all at once.
+  // And the time of day. This is a gap between arrivals, so a stretch that
+  // brings half as many people again is a gap two thirds as long.
   return base * room * moraleRate(rep, REPUTATION.crowd) * (d.crowd || 1);
+}
+
+// The shape of a trading day.
+//
+// Everybody used to arrive at the same rate from the moment the shutter went
+// up to the moment it came down, which is not how a food shop works and, more
+// to the point, is not how one feels to run: two and a half minutes at one
+// pitch is tiring whatever the pitch is. A day needs somewhere to catch your
+// breath so that the next thing can be frightening.
+//
+// `upTo` is how far through service the stretch ends, and `rate` is how many
+// people come compared with the old flat day. The rates are weighted by
+// length to average almost exactly one, so the same number of people walk
+// past the door in a day as before and only their arrangement changes: the
+// balance was measured on that figure and nothing here is meant to move it.
+//
+// Two of the stretches are marked `peak`. Those are the ones the shop is
+// warned about beforehand and paid for getting through, and the two quiet
+// stretches on either side exist to make them land.
+export const RUSHES = [
+  { id: 'open', upTo: 0.15, rate: 0.75 },
+  { id: 'lunch', upTo: 0.40, rate: 1.26, peak: true },
+  { id: 'lull', upTo: 0.55, rate: 0.78 },
+  { id: 'school', upTo: 0.80, rate: 1.34, peak: true },
+  { id: 'last', upTo: 0.95, rate: 1.15 },
+  { id: 'wind', upTo: 1.01, rate: 0.45 },
+];
+
+// How long before a rush the shop is told it is coming. Long enough to put
+// the pans on and get back on the floor, short enough that the warning is
+// still about what is happening now.
+export const RUSH_WARN = 5;
+// What getting through a rush without losing anybody is worth. Flat rather
+// than a share of the takings: it is paid for not losing people, so it must
+// not be bigger in the shop that loses more of them.
+export const RUSH_BONUS = 4000;
+
+// How far through service the clock is, 0 at opening and 1 at closing.
+export function throughDay(clock) {
+  return 1 - Math.max(0, Math.min(1, clock / DAY_LENGTH));
+}
+
+export function rushAt(clock) {
+  const t = throughDay(clock);
+  for (const r of RUSHES) if (t <= r.upTo) return r;
+  return RUSHES[RUSHES.length - 1];
+}
+
+// The rush about to start, if one starts within the warning. Returns null the
+// rest of the time, including during the rush itself: a sign saying a crowd is
+// coming, while the crowd is in the room, is a sign nobody believes again.
+export function rushComing(day) {
+  if (day.phase !== 'service') return null;
+  const t = throughDay(day.clock);
+  for (let i = 1; i < RUSHES.length; i++) {
+    if (!RUSHES[i].peak) continue;
+    const starts = RUSHES[i - 1].upTo;
+    const lead = RUSH_WARN / DAY_LENGTH;
+    if (t > starts - lead && t <= starts) return RUSHES[i];
+  }
+  return null;
+}
+
+function lostSoFar(world) {
+  const w = world.wallet;
+  return w.walkouts + w.unpaid + (w.turnedAway || 0);
 }
 
 export function updateDay(day, dt, world) {
   if (day.phase === 'service') {
     day.clock -= dt;
+    // Which stretch the shop is in, and whether a rush just started or ended.
+    // Worked out from the clock rather than counted down, so a dropped frame
+    // or a tab left in the background cannot leave the day in a stretch it
+    // has already passed.
+    const now = rushAt(day.clock);
+    if (!day.stretch || day.stretch.id !== now.id) {
+      const was = day.stretch;
+      // A rush survived without losing a soul. Said once, as it ends.
+      //
+      // Serving somebody is part of it. A shop with the lights off loses
+      // nobody either, and paying it for that would make the best way
+      // through a rush to stand still and wait for it to pass.
+      if (was && was.peak) {
+        const clean = lostSoFar(world) <= (day.rushLost || 0)
+          && world.wallet.served > (day.rushServed || 0);
+        day.rushDone = clean ? was.id : null;
+        if (day.rushDone) {
+          world.wallet.money += RUSH_BONUS;
+          day.rushBonus = (day.rushBonus || 0) + RUSH_BONUS;
+          cue(world, 'rushdone');
+        }
+        day.rushShoutT = 0;
+      }
+      day.stretch = now;
+      day.rushLost = lostSoFar(world);
+      day.rushServed = world.wallet.served;
+      if (now.peak) cue(world, 'rush');
+    }
+    if (day.rushDone) {
+      day.rushShoutT = (day.rushShoutT || 0) + dt;
+      if (day.rushShoutT > 2.6) day.rushDone = null;
+    }
     if (day.clock <= 0) {
       day.clock = 0;
       day.phase = 'closing';
@@ -142,6 +254,7 @@ function closeDay(day, world) {
     // anybody, and how many went out during a fever. Both are kept on the
     // game rather than the day — the day never sees a plate — and handed
     // over here.
+    rushBonus: day.rushBonus || 0,
     bestCombo: world.bestCombo || 0,
     feverUsed: world.feverUsed || 0,
     dishes: day.dishes || {},
@@ -199,6 +312,12 @@ export function startNextDay(day, world) {
   day.complaintsFixed = 0;
   day.comped = 0;
   day.dishes = {};
+  day.stretch = null;
+  day.rushLost = 0;
+  day.rushServed = 0;
+  day.rushDone = null;
+  day.rushShoutT = 0;
+  day.rushBonus = 0;
   day.record = null;
   snapshotWallet(day, world.wallet);
 }

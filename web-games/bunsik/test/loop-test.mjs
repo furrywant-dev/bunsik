@@ -22,6 +22,7 @@ import { MENU } from '../src/data/menu.js';
 import {
   createDay, updateDay, startNextDay, snapshotWallet, noteArrival,
   spawnIntervalFor, DAY_LENGTH, CLOSING_GRACE,
+  RUSHES, RUSH_BONUS, RUSH_WARN, rushAt, rushComing, throughDay,
 } from '../src/sim/day.js';
 import {
   hitNextButton, NEXT_BUTTON, REWARD_BUTTON, hitRewardButton, rewardOffered,
@@ -2599,6 +2600,72 @@ function fullService(w, p) {
   check('the best figures are kept', prog.best.net === 50000 && prog.best.combo === 7);
   check('a worse night does not lower them',
     !recordDay(prog, { net: 10, served: 1, bestCombo: 1 }).net && prog.best.net === 50000);
+}
+
+// --- the shape of a trading day -------------------------------------------
+//
+// The rushes exist to make the day uneven. What they must not do is change
+// how many people come in a day: the whole economy was measured on that one
+// figure, so a rush that quietly brings a tenth more customers is a pay rise
+// nobody asked for and nobody would find.
+{
+  const span = (i) => RUSHES[i].upTo - (i === 0 ? 0 : RUSHES[i - 1].upTo);
+  const mean = RUSHES.reduce((sum, r, i) => sum + span(i) * r.rate, 0);
+  check('the stretches cover the whole day',
+    RUSHES[RUSHES.length - 1].upTo >= 1 && RUSHES.every((r, i) => span(i) > 0));
+  // A touch above one on purpose. Bunching arrivals costs a shop custom even
+  // when the total is unchanged — the rush overflows the seats while the lull
+  // leaves them empty — and the extra few per cent of the quiet stretches is
+  // what puts the night's takings back where they were measured.
+  check('and bring about the flat day\'s crowd', Math.abs(mean - 1) < 0.12, mean.toFixed(3));
+
+  check('the day opens quiet and ends quiet',
+    !rushAt(DAY_LENGTH).peak && !rushAt(0).peak);
+  check('and has two rushes in it', RUSHES.filter((r) => r.peak).length === 2);
+  check('a rush is busier than the stretch before it',
+    RUSHES.every((r, i) => !r.peak || r.rate > RUSHES[i - 1].rate * 1.4));
+
+  // The clock counts down, so being further through the day is a smaller
+  // clock. Getting this backwards would run the day's shape in reverse and
+  // nothing else in the shop would notice.
+  check('further through the day is further along',
+    throughDay(DAY_LENGTH) === 0 && throughDay(0) === 1
+    && throughDay(DAY_LENGTH / 2) === 0.5);
+
+  // Arrivals are a gap, so a busier stretch is a shorter gap.
+  const gapAt = (clock) => spawnIntervalFor({ number: 1, clock }, null);
+  const lunch = RUSHES[1];
+  const lull = RUSHES[2];
+  const at = (frac) => DAY_LENGTH * (1 - frac);
+  check('people come faster in a rush',
+    gapAt(at((lunch.upTo + RUSHES[0].upTo) / 2)) < gapAt(at((lull.upTo + lunch.upTo) / 2)));
+
+  // The warning. It has to be up before the rush and gone once it is here:
+  // a sign saying a crowd is coming, while the crowd is in the room, is a
+  // sign nobody believes a second time.
+  const warnAt = (frac) => rushComing({ phase: 'service', clock: at(frac) });
+  const lead = RUSH_WARN / DAY_LENGTH;
+  check('the rush is announced before it starts',
+    warnAt(RUSHES[0].upTo - lead / 2) === lunch);
+  check('and not once it has started', warnAt(RUSHES[0].upTo + 0.01) === null);
+  check('and not long before', warnAt(RUSHES[0].upTo - lead * 3) === null);
+  check('nothing is announced after hours', rushComing({ phase: 'closing', clock: 0 }) === null);
+
+  // Getting through one clean pays. It must not pay a shop that is shut: an
+  // empty room loses nobody either, and paying for that would make standing
+  // still the best way through a rush.
+  const clean = (served) => {
+    const day = createDay(1);
+    const world = { parties: [], wallet: createWallet(), cues: [] };
+    for (let t = 0; t < DAY_LENGTH; t += 0.5) {
+      world.wallet.served = served ? Math.ceil(t / 10) : 0;
+      updateDay(day, 0.5, world);
+      if (day.phase !== 'service') break;
+    }
+    return day.rushBonus || 0;
+  };
+  check('a rush got through clean pays', clean(true) === RUSH_BONUS * 2);
+  check('but a shop that served nobody is paid nothing', clean(false) === 0);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

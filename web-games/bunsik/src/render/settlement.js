@@ -185,6 +185,23 @@ function drawBooks(ctx, record) {
   };
 
   line(say('settle.takings'), record.revenue, PY + 96, '#2b2b33');
+  // Where part of the takings came from, if any of it was paid for getting
+  // through a rush clean. The figure above is the night's money whatever its
+  // source; this says which of it was earned on the floor and which was the
+  // shop's own reward, because a number that appears from nowhere teaches
+  // nothing about how to earn it again.
+  if (record.rushBonus > 0) {
+    const label = say('settle.takings');
+    const note = `${say('settle.rushBonus')} +${record.rushBonus.toLocaleString()}`;
+    const at = PX + 40 + textWidth(ctx, label, 15, 600) + 12;
+    // Only if it fits beside the figure it is explaining. The two languages
+    // write both the label and the number at different lengths, and a note
+    // that runs under the takings explains nothing.
+    const free = right - textWidth(ctx, record.revenue.toLocaleString(), 19, 700) - 12;
+    if (at + textWidth(ctx, note, 12.5, 700) <= free) {
+      text(ctx, note, at, PY + 96, { size: 12.5, color: '#1f6f52', weight: 700 });
+    }
+  }
   line(say('settle.costs'), record.wages, PY + 124, '#ef476f', record.wages > 0 ? '-' : '');
 
   ctx.fillStyle = 'rgba(138,128,112,.3)';

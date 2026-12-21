@@ -36,7 +36,7 @@ import { initInput, readMove, input, consumePress, consumeTap, dropTap, pressAt 
 import { syncA11y } from './a11y.js';
 import {
   createDay, updateDay, startNextDay, snapshotWallet, noteArrival,
-  spawnIntervalFor, closeEarly, DAY_LENGTH,
+  spawnIntervalFor, closeEarly, DAY_LENGTH, rushComing, RUSH_BONUS,
 } from './sim/day.js';
 import {
   drawSettlement, drawClosingBanner, hitNextButton, hitRewardButton, hitUpgrade,
@@ -1087,6 +1087,63 @@ function soldOutNames() {
 //
 // It swells for a moment each time a step is reached and then settles, so a
 // glance tells you the number and the corner of an eye tells you it moved.
+// The shape of the day, said out loud.
+//
+// The simulation already thickens and thins the queue on its own, and a player
+// who is looking at the floor will feel it a few seconds late — by which time
+// the seats are gone. So the warning comes first and is worth more than the
+// crowd: five seconds is enough to put the pans on and get back out front,
+// which is exactly the decision a rush is supposed to be about.
+//
+// Drawn under the clock on the right rather than across the middle: it has to
+// be readable while the room is busy, and the middle of the screen is where
+// the room is.
+function drawRush(barX) {
+  const d = game.day;
+  if (d.phase !== 'service') return;
+  const coming = rushComing(d);
+  const here = d.stretch && d.stretch.peak ? d.stretch : null;
+  if (!coming && !here) return;
+  const r = coming || here;
+  const label = coming
+    ? say('rush.coming', { rush: say(`rush.${r.id}`) })
+    : say(`rush.${r.id}`);
+  // A warning that sits still is scenery. It beats about twice a second while
+  // the rush is still coming and holds steady once it is here, so that the
+  // change of state is visible without reading the words again.
+  const beat = coming ? 0.5 + 0.5 * Math.sin(game.elapsed * 11) : 1;
+  const w = textWidth(ctx, label, 14, 800) + 22;
+  const x = barX + 70 - w;
+  const y = d.event && DAY_EVENTS[d.event] ? 79 : 54;
+  fillRound(ctx, x, y, w, 22, 11,
+    coming ? `rgba(239,71,111,${0.5 + 0.42 * beat})` : 'rgba(255,122,61,.92)');
+  text(ctx, label, x + w / 2, y + 16, {
+    size: 14, color: '#fff', align: 'center', weight: 800,
+  });
+}
+
+// Got through one clean. Said in the middle, because this one is a reward and
+// a reward nobody notices is not one.
+function drawRushDone() {
+  const d = game.day;
+  if (!d.rushDone) return;
+  const age = d.rushShoutT || 0;
+  const rise = Math.min(1, age / 0.25);
+  const fade = age > 2 ? Math.max(0, 1 - (age - 2) / 0.6) : 1;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  const y = WORLD_H / 2 - 40 - 18 * rise;
+  text(ctx, say('rush.cleared', { rush: say(`rush.${d.rushDone}`) }), WORLD_W / 2, y, {
+    size: 30, color: '#fff', weight: 900, align: 'center',
+    stroke: 'rgba(0,0,0,.65)', strokeWidth: 5,
+  });
+  text(ctx, `+${RUSH_BONUS.toLocaleString()}`, WORLD_W / 2, y + 32, {
+    size: 26, color: '#ffd166', weight: 900, align: 'center',
+    stroke: 'rgba(0,0,0,.65)', strokeWidth: 5,
+  });
+  ctx.restore();
+}
+
 function drawCombo() {
   if (game.combo < COMBO.tiers[0].at || game.day.phase === 'settlement') return;
   const shout = game.comboShoutT / COMBO.shout;
@@ -1166,6 +1223,7 @@ function drawHud() {
       size: 13, color: '#fff', align: 'center', weight: 800,
     });
   }
+  drawRush(barX);
   drawPauseButton(ctx);
   drawSoundButton(ctx, sfxOn() || musicOn());
   drawCombo();
@@ -1430,6 +1488,7 @@ function render() {
     drawFeverButton(ctx, game.fever / FEVER.full,
       game.feverLeft / FEVER.seconds, game.elapsed);
     if (game.feverLeft > 0 && game.feverShoutT < 0.9) drawFeverShout(ctx, game.feverShoutT);
+    drawRushDone();
   }
 
   drawHud();
