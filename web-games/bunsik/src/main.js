@@ -1153,6 +1153,17 @@ function render() {
   if (game.day.phase === 'service' && !coaching(game) && !soothingLesson(game)
       && !game.player.carry && !game.kitchen.shelf.length) {
     drawWayMark(ctx, PASS.stand.x, PASS.stand.y, PASS.w, game.elapsed);
+    // And what the mark is for, in words, until this save has been through it
+    // once. The mark says a thing is there and the arrow says it goes through
+    // the wall, and neither of them says that the way to take it is to tap it:
+    // the only line that said so appeared after the tap, which is no use to
+    // the person who has not worked out that there is a tap to make.
+    if (!game.wallet.wentIn && !game.aimedAtHatch) {
+      text(ctx, say('kitchen.tapIn'), PASS.stand.x, PASS.stand.y + 36, {
+        size: 13, color: '#eaf8ff', stroke: 'rgba(0,0,0,.55)',
+        align: 'center', weight: 800,
+      });
+    }
   }
 
   // Show who is quietly covering whose bill.

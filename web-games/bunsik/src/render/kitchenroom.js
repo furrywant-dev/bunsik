@@ -107,6 +107,7 @@ export function drawKitchenRoom(ctx, game) {
     walkT: game.player.walkT, moving: view.moving, apron: true,
   });
 
+
   // Who he is standing over, and what that is worth. The number is the point:
   // leaning on the head cook is worth several times leaning on the fry hand,
   // and nobody would guess that from the drawing.
@@ -156,6 +157,30 @@ export function drawKitchenRoom(ctx, game) {
   }
 
   band(ctx, game.hallState, view.out / WAY_IN);
+
+  // The same filling ring as the way in, at his feet, while he stands in the
+  // doorway, and over the strip rather than under it. The strip says what it
+  // is at the far right of the screen, which is not where he is looking: the
+  // only thing telling him that standing still was doing anything was a bar
+  // creeping across a band he had already read once. Going in and coming out
+  // look alike now.
+  if (view.out > 0) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,209,102,.95)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    // Round his middle rather than his feet: his feet are on the bottom edge
+    // of the screen by the time he is standing in the doorway, and a ring
+    // drawn there is half off the picture.
+    ctx.arc(view.x, Math.min(view.y - 38, WORLD_H - 44), 30, -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * Math.min(1, view.out / WAY_IN));
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, say('kitchen.out'), view.x, view.y - 118, {
+      size: 14, color: '#fff6e2', stroke: 'rgba(0,0,0,.6)',
+      align: 'center', weight: 800,
+    });
+  }
 }
 
 // The ring that fills while somebody stands at the hatch on their way through.
