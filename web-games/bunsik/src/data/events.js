@@ -114,10 +114,24 @@ export const DAY_EVENTS = {
 // kinds of day in it is a week with four decisions in it.
 export const PLAIN_WEIGHT = 58;
 
-// The first two days are always ordinary. The opening day is a lesson and the
-// one after it is the first time the player runs the place unaided; neither is
-// the moment to tell somebody their part-timer has not turned up.
-export const SETTLED_IN = 2;
+// The opening day is always ordinary: it is a lesson, and there is no night
+// before it to be told about it on.
+export const SETTLED_IN = 1;
+
+// The first night the books speak, they always have something to say.
+//
+// The settlement screen's whole argument is that the night before is where
+// the planning happens, and the store page says so out loud. A first night
+// that draws an ordinary day says nothing, and the one player who most needs
+// convincing to come back tomorrow is the one who has seen the screen once.
+// So the second day is named, every game, and the name is drawn from the
+// three days that give a reason to spend tonight's takings: more people, or
+// bigger tables, or everybody wanting it in a bag.
+//
+// A quiet day is left out on purpose — it is a true forecast that asks for
+// nothing — and so is a rowdy one, because answering a raised hand is the
+// second lesson and it has usually not been taught by the end of day one.
+export const FIRST_NIGHT = ['festival', 'group', 'takeout'];
 
 export function eventOf(id) { return (id && DAY_EVENTS[id]) || null; }
 
@@ -126,6 +140,10 @@ export function eventOf(id) { return (id && DAY_EVENTS[id]) || null; }
 // part-timers, and nobody writes about a shop nobody has heard of.
 export function rollDayEvent(dayNumber, d, rand = Math.random) {
   if (dayNumber <= SETTLED_IN) return null;
+  if (dayNumber === SETTLED_IN + 1) {
+    return FIRST_NIGHT[Math.min(FIRST_NIGHT.length - 1,
+      Math.floor(rand() * FIRST_NIGHT.length))];
+  }
   const open = Object.values(DAY_EVENTS).filter((e) => !e.needs || e.needs(d));
   let total = PLAIN_WEIGHT;
   for (const e of open) total += e.weight;

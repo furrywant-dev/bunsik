@@ -73,7 +73,7 @@ for (let day = 1; day <= DAYS; day++) {
     else fresh.push(`손님 유형 ${cast}종`);
     seen.cast = cast;
   }
-  if (day === SETTLED_IN) fresh.push('날씨·손님 사건이 붙기 시작');
+  if (day === SETTLED_IN + 1) fresh.push('날씨·손님 사건이 붙기 시작');
   if (day > 1 && dailyCostOf(d) > dailyCostOf(derive({ ...progress, day: day - 1 }))) {
     fresh.push('임대료 인상');
   }

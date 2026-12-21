@@ -37,7 +37,7 @@ import {
   crewSpot, roleAt, WAY_IN, FLOOR_FROM, LINE_Y, PUSH_REACH, FLOOR_TOP, DOOR_Y, pictureTo,
 } from '../src/sim/kitchenroom.js';
 import { SHOP_SIZE_IDS } from '../src/data/shops.js';
-import { rollDayEvent, applyEvent } from '../src/data/events.js';
+import { rollDayEvent, applyEvent, FIRST_NIGHT } from '../src/data/events.js';
 import { RENT, rentFor, rentRiseOn } from '../src/data/shops.js';
 import { BROKE } from '../src/data/operations.js';
 import { OWNER_CHOICES } from '../src/data/sprites.js';
@@ -2450,8 +2450,12 @@ function fullService(w, p) {
 {
   const plain = derive(createProgress());
 
-  check('the opening days are never anything but ordinary',
-    rollDayEvent(1, plain, () => 0) === null && rollDayEvent(2, plain, () => 0) === null);
+  check('the opening day is never anything but ordinary',
+    rollDayEvent(1, plain, () => 0) === null);
+  // The first night always names the day after it, whatever the dice say, and
+  // never names one the player has not been taught to handle.
+  check('the first night always has something to say',
+    [0, 0.34, 0.67, 0.999].every((r) => FIRST_NIGHT.includes(rollDayEvent(2, plain, () => r))));
   check('after that a day can be something', rollDayEvent(3, plain, () => 0) !== null);
   check('and most days still are not', rollDayEvent(3, plain, () => 0.999) === null);
 
