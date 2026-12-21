@@ -88,6 +88,10 @@ function build(size, ops, seed) {
   g.world = {
     parties: g.parties, wallet, occupancy: g.occupancy, derived: d, cues: [],
     day: g.day, progress,
+    // The tip is the one coin-toss in a bill, and left on Math.random it was
+    // worth a few per cent of the day either way — enough to swamp the thing
+    // being measured. Seeded, two tables differ only by what was changed.
+    rand: rng(seed ^ 0x2545f491),
   };
   g.day.number = Number(process.env.FROM_DAY || 1);
   g.progress.day = g.day.number;

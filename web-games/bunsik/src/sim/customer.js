@@ -258,7 +258,7 @@ export function updateParty(p, dt, world) {
           p.state = 'billing';
           p.billTimer = d.payMode.unpaidAfter;
         } else {
-          p.payout = settleBill(world.wallet, p, world.parties, d);
+          p.payout = settleBill(world.wallet, p, world.parties, d, world.rand || Math.random);
           noteServed(world.day, p.payout.satisfaction);
           cue(world, 'coin');
           p.flash = 1.4;
@@ -320,7 +320,7 @@ export function tryTakeOrder(p) {
 export function tryCollect(p, world) {
   if (p.state !== 'billing') return false;
   const d = world.derived || FULL_SHOP;
-  p.payout = settleBill(world.wallet, p, world.parties, d);
+  p.payout = settleBill(world.wallet, p, world.parties, d, world.rand || Math.random);
   noteServed(world.day, p.payout.satisfaction);
   p.flash = 1.4;
   leave(p, world.occupancy, false);

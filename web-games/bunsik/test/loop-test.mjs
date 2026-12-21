@@ -2580,8 +2580,12 @@ function fullService(w, p) {
     return w.money;
   };
   check('no run leaves the bill alone', billWith(0) === billWith(undefined));
-  check('a run of ten is worth half the bill again',
-    Math.abs(billWith(0.5) / billWith(0) - 1.5) < 0.02);
+  check('a run adds exactly what it says to the bill',
+    Math.abs(billWith(0.25) / billWith(0) - 1.25) < 0.02);
+  // The top step is what decides whether a good player can outrun the rent,
+  // so it is pinned: raising it is a balance decision, not a tidy-up.
+  check('and the longest run is worth a quarter of the bill',
+    COMBO.tiers[COMBO.tiers.length - 1].bonus === 0.25);
 
   // The books' high scores. A record broken is said once; the same day's
   // figures the next night are no longer a record.
