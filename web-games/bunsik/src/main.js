@@ -1473,6 +1473,30 @@ function a11yControls() {
 let last = performance.now();
 let acc = 0;
 
+// How full the room feels, smoothed. The number of people in the shop jumps
+// about by one every few seconds; the music should not.
+let musicHeat = 0;
+let musicBusy = false;
+
+// Which bed the shop is under, or null for silence. The last stretch of the
+// day and the night after it each get their own; the rest of service depends
+// on how full the room is, and the two thresholds are far apart so one party
+// arriving cannot flip the music back and forth.
+const LAST_STRETCH = 30;   // seconds of service that already feel like closing
+
+function moodNow(dt) {
+  if (booting || game.paused || view.portrait || game.phase !== 'playing') return null;
+  if (game.day.phase === 'settlement') return 'night';
+  if (game.day.phase === 'closing') return 'closing';
+  if (coaching(game)) return 'warmup';
+  if (game.day.clock <= LAST_STRETCH) return 'closing';
+  const here = game.parties.reduce((n, p) => (p.gone ? n : n + 1), 0);
+  musicHeat += (here - musicHeat) * Math.min(1, dt * 0.7);
+  if (musicHeat >= 4.2) musicBusy = true;
+  else if (musicHeat <= 2.4) musicBusy = false;
+  return musicBusy ? 'busy' : 'quiet';
+}
+
 function frame(now) {
   let dt = (now - last) / 1000;
   last = now;
@@ -1497,10 +1521,7 @@ function frame(now) {
   render();
   syncA11y(a11yHost, a11yControls(), view, pressAt);
   describeScene();
-  // The bed plays while the shop is open and stops for the menu, the
-  // settlement and the opening screen, which have enough going on.
-  tickMusic(!booting && game.phase === 'playing' && !game.paused && !view.portrait
-    && game.day.phase === 'service');
+  tickMusic(moodNow(dt));
   requestAnimationFrame(frame);
 }
 

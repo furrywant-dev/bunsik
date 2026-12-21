@@ -27,11 +27,16 @@ for (const n of names) {
   parts.push({ name: n, d });
 }
 parts.push({ name: 'sizzle', d: await render(3.0, () => setSizzle(1)) });
-// Two full turns of the eight-bar loop, so a bar that only comes round once
-// in eight is heard twice before anybody calls the tune finished.
-parts.push({ name: 'music', d: await render(33.0, () => {
-  for (let t = 0; t < 33; t += 0.5) tickMusic(true, t);
-}) });
+// Every mood, two full turns of its eight-bar loop each, so a bar that only
+// comes round once in eight is heard twice before anybody calls it finished.
+// Sixteen bars is longer at seventy-six to the minute than at a hundred and
+// forty-two, so each gets the time its own tempo needs.
+const MOOD_SECONDS = { warmup: 46, quiet: 36, busy: 31, closing: 28, night: 51 };
+for (const [mood, secs] of Object.entries(MOOD_SECONDS)) {
+  parts.push({ name: `music:${mood}`, d: await render(secs, () => {
+    for (let t = 0; t < secs; t += 0.5) tickMusic(mood, t);
+  }) });
+}
 
 // peak and loudness per piece, so a silent or clipping sound is caught here
 for (const p of parts) {

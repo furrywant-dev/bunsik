@@ -59,6 +59,7 @@ const A = {
   adPlaying: false,
   musicNext: 0,          // when the next music bar is due, in context time
   musicBar: 0,
+  musicMood: null,       // which of MOODS is being scheduled right now
   last: new Map(),       // cue name -> when it last played, for throttling
   dead: false,
 };
@@ -344,41 +345,55 @@ export function setSizzle(amount) {
 
 // --- music ----------------------------------------------------------------
 
-// A tune, with a beat under it.
+// One song, five lights.
 //
 // What was here was a bed: four chords drifting round a three-and-a-half
 // second bar, with the odd note dropped on top at no particular moment. It
 // was written to be unmemorable, on the reasoning that anything catchy gets
 // muted by hour two. That reasoning holds for a game somebody leaves running.
 // It is the wrong trade for a shop that is meant to feel busy: a room with no
-// pulse in it feels slow however many people are in it, and the first thing
-// said about this game by the person who commissioned it was that it was dull.
+// pulse in it feels slow however many people are in it.
 //
-// So: a hundred and twenty to the minute, a bass on the one and the three,
-// eighths ticking between them, and an eight-bar tune over the top that comes
-// back round. Bright on purpose — I, V, vi, IV is the brightest four chords
-// there are, and the melody never leaves C major pentatonic, so nothing in it
-// can sound sour against a chord underneath.
+// So: a bass on the one and the three, eighths ticking between them, and an
+// eight-bar tune over the top that comes back round. Bright on purpose — I,
+// V, vi, IV is the brightest four chords there are, and the melody never
+// leaves C major pentatonic, so nothing in it can sound sour against a chord
+// underneath.
 //
-// The thing that makes a loop wear out is not the tune, it is hearing the same
-// bar twice in a row. The turn is eight bars rather than four, the tune sits
-// out one bar in four, and the offbeats lean late, so what comes round is a
-// phrase rather than a pattern.
-const BAR = 2.0;
-const BEAT = BAR / 4;
-const EIGHTH = BEAT / 2;
+// The five moods are not five tunes. They are the same four chords read at
+// different speeds, starting on a different one, with more or less of the
+// room playing: the shop before its first customer hears them slowly, the
+// quiet shop gets the tune, a full shop gets the beat under it, the last
+// minute drives, and the night counts up with no percussion. A change of mood
+// lands as the same shop in a different light rather than as a track change,
+// and nothing has to cross-fade: a mood swaps at the bar line, because the
+// bar line is the only place the scheduler ever decides anything.
+//
+// The thing that makes a loop wear out is not the tune, it is hearing the
+// same bar twice in a row. Each turn is eight bars rather than four, the tune
+// sits bars out, and the offbeats lean late, so what comes round is a phrase
+// rather than a pattern.
+
+const BEATS = 4;
 // How far the offbeat eighths lean late. Dead-straight eighths sound
 // mechanical; this is the difference between a drum machine and a shop.
 const SWING = 0.03;
 
-const CHORDS = [
-  { pad: [-9, -5, -2, 3], bass: -21 },      // C
-  { pad: [-10, -7, -2, 2], bass: -14 },     // G
-  { pad: [-12, -9, -5, 0], bass: -12 },     // Am
-  { pad: [-16, -12, -9, -4], bass: -16 },   // F
-];
+const C = { pad: [-9, -5, -2, 3], bass: -21 };
+const G = { pad: [-10, -7, -2, 2], bass: -14 };
+const Am = { pad: [-12, -9, -5, 0], bass: -12 };
+const F = { pad: [-16, -12, -9, -4], bass: -16 };
+const Dm = { pad: [-7, -4, 0, 5], bass: -19 };
 
-// The tune, one row per bar of the eight-bar turn: which eighth the note lands
+// Rotations of the same four chords. Where the loop starts decides what it
+// feels like: on C it opens, on Am it broods, on F it settles. Only the
+// closing turn brings in a chord of its own — the ii is what makes the last
+// minute feel like it is being pulled somewhere.
+const BRIGHT = [C, G, Am, F];
+const PUSH = [Am, Dm, G, C];
+const WARM = [F, C, Am, G];
+
+// The tune, one row per bar of an eight-bar turn: which eighth the note lands
 // on, and how far above A4 it sits. Every note is C, D, E, G or A, which is
 // what keeps it from clashing with whichever chord is underneath it.
 const TUNE = [
@@ -392,9 +407,78 @@ const TUNE = [
   [[0, 7], [2, 5], [4, 3]],
 ];
 
+// The same shape with the gaps filled in, for the last minute.
+const RUSH = [
+  [[0, 12], [2, 10], [4, 7], [6, 10]],
+  [[0, 7], [3, 5], [5, 7], [7, 10]],
+  [[0, 12], [2, 15], [4, 12], [6, 10]],
+  [[0, 7], [2, 10], [5, 12], [7, 10]],
+  [[0, 15], [2, 12], [4, 10], [6, 12]],
+  [[0, 10], [3, 7], [5, 10], [7, 12]],
+  [[0, 15], [2, 12], [4, 15], [6, 12]],
+  [[0, 10], [2, 7], [4, 5], [6, 3]],
+];
+
+// And with the gaps opened right up, for the title card and the night.
+const CALM = [
+  [[0, 7]],
+  [[2, 10]],
+  [[0, 12], [4, 10]],
+  [[4, 7]],
+  [[0, 10]],
+  [[2, 12]],
+  [[0, 15], [4, 12]],
+  [[2, 10], [6, 7]],
+];
+
+// bpm      how fast the bar goes round
+// chords   which rotation, and so which chord the turn opens on
+// tune     the melody, or null for chords alone
+// rest     bars of the turn the tune sits out, so the room gets a breath
+// hats     how loud the eighths tick; 0 is no percussion at all
+// drive    bass on every beat rather than on the one and the three
+// pad/lead  how loud the chords and the melody sit
+// hold     how long a melody note rings
+const MOODS = {
+  // The first customer has not been served yet, so the clock is frozen and
+  // the game is still explaining itself. Slow, no pulse: a shop with the
+  // shutter half up.
+  warmup: {
+    bpm: 84, chords: WARM, tune: CALM, rest: [1, 5],
+    hats: 0, drive: false, pad: 0.019, lead: 0.03, bass: 0.044, hold: 0.62,
+  },
+  // Open, and there is time to think. The tune carries it, the beat stays
+  // out of the way.
+  quiet: {
+    bpm: 108, chords: BRIGHT, tune: TUNE, rest: [3, 6],
+    hats: 0.5, drive: false, pad: 0.015, lead: 0.038, bass: 0.052, hold: 0.34,
+  },
+  // Full room. This is the one from before, at the tempo it was written for.
+  busy: {
+    bpm: 128, chords: BRIGHT, tune: TUNE, rest: [3],
+    hats: 1, drive: false, pad: 0.015, lead: 0.044, bass: 0.058, hold: 0.3,
+  },
+  // The last minute, and the grace after the shutter comes down. Nothing
+  // rests, the bass walks, and the chords pull towards the one.
+  closing: {
+    bpm: 142, chords: PUSH, tune: RUSH, rest: [],
+    hats: 1.3, drive: true, pad: 0.013, lead: 0.046, bass: 0.05, hold: 0.22,
+  },
+  // Counting the till. No percussion, long notes, and the turn ends on the
+  // five so the morning has somewhere to go.
+  night: {
+    bpm: 76, chords: WARM, tune: CALM, rest: [3, 7],
+    hats: 0, drive: false, pad: 0.018, lead: 0.032, bass: 0.046, hold: 0.7,
+  },
+};
+
+function barLen(mood) {
+  return (60 / mood.bpm) * BEATS;
+}
+
 // Where an eighth falls, swung.
-function at(t0, eighth) {
-  return t0 + eighth * EIGHTH + (eighth % 2 ? SWING : 0);
+function at(t0, eighth, bar) {
+  return t0 + eighth * (bar / 8) + (eighth % 2 ? SWING : 0);
 }
 
 function pluck(t0, n, dur, peak, wave) {
@@ -439,10 +523,12 @@ function tick(t0, peak, offset) {
   s.stop(t0 + 0.09);
 }
 
-function scheduleBar(t0) {
+function scheduleBar(t0, mood) {
   const ctx = A.ctx;
   const bar = A.musicBar % 8;
-  const chord = CHORDS[bar % CHORDS.length];
+  const chord = mood.chords[bar % mood.chords.length];
+  const len = barLen(mood);
+  const beat = len / BEATS;
 
   // The pad: two slightly detuned voices per note, in fast and out by the end
   // of the bar, so it breathes with the beat instead of smearing across it.
@@ -453,45 +539,65 @@ function scheduleBar(t0) {
       o.type = 'triangle';
       o.frequency.value = SEMI(n) * Math.pow(2, cents / 1200);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.015, t0 + 0.12);
-      g.gain.linearRampToValueAtTime(0.0001, t0 + BAR);
+      g.gain.linearRampToValueAtTime(mood.pad, t0 + 0.12);
+      g.gain.linearRampToValueAtTime(0.0001, t0 + len);
       o.connect(g);
       g.connect(A.musicBus);
       o.start(t0);
-      o.stop(t0 + BAR + 0.1);
+      o.stop(t0 + len + 0.1);
     }
   }
 
-  // The bass: the one and the three, and a push into the next bar on the way
-  // out of every second one.
-  pluck(t0, chord.bass, 0.42, 0.058, 'triangle');
-  pluck(t0 + 2 * BEAT, chord.bass, 0.42, 0.05, 'triangle');
-  if (bar % 2 === 1) pluck(at(t0, 7), chord.bass + 7, 0.2, 0.038, 'triangle');
-
-  for (let e = 0; e < 8; e++) {
-    tick(at(t0, e), e === 2 || e === 6 ? 0.018 : 0.009,
-      ((A.musicBar * 8 + e) * 0.11) % 1.8);
+  // The bass: the one and the three, every beat when the mood drives, and a
+  // push into the next bar on the way out of every second one.
+  const hits = mood.drive ? [0, 1, 2, 3] : [0, 2];
+  for (const b of hits) {
+    pluck(t0 + b * beat, chord.bass, beat * 0.84,
+      mood.bass * (b === 0 ? 1 : 0.86), 'triangle');
+  }
+  if (bar % 2 === 1) {
+    pluck(at(t0, 7, len), chord.bass + 7, beat * 0.4, mood.bass * 0.66, 'triangle');
   }
 
-  // And the tune, which sits out one bar in four so the room gets a breath.
-  if (bar !== 3) {
-    for (const [e, n] of TUNE[bar]) {
-      pluck(at(t0, e), n, 0.3, 0.042, 'triangle');
+  if (mood.hats > 0) {
+    for (let e = 0; e < 8; e++) {
+      tick(at(t0, e, len), (e === 2 || e === 6 ? 0.018 : 0.009) * mood.hats,
+        ((A.musicBar * 8 + e) * 0.11) % 1.8);
+    }
+  }
+
+  if (mood.tune && !mood.rest.includes(bar)) {
+    for (const [e, n] of mood.tune[bar]) {
+      pluck(at(t0, e, len), n, mood.hold, mood.lead, 'triangle');
     }
   }
 
   A.musicBar += 1;
 }
 
-// Called every frame. Keeps about a second of music queued up, so a dropped
-// frame never leaves a hole, and stops dead when the music is off: the bars
-// that are already queued are the only ones that play.
-export function tickMusic(playing, now = null) {
-  if (!A.ctx || A.dead || !A.music || !playing) return;
+// Called every frame with the name of the mood the shop is in, or a falsy
+// value when there should be no music at all. Keeps about a second queued up,
+// so a dropped frame never leaves a hole.
+//
+// A change of mood takes effect at the next bar line and restarts the turn,
+// which is what keeps a switch from landing in the middle of a phrase. The
+// bars already queued play out first, so the handover is a bar late at worst
+// and never a cut.
+export function tickMusic(mood, now = null) {
+  const want = mood === true ? 'busy' : mood;
+  const m = want && MOODS[want];
+  if (!A.ctx || A.dead || !A.music || !m) {
+    A.musicMood = null;
+    return;
+  }
+  if (A.musicMood !== want) {
+    A.musicMood = want;
+    A.musicBar = 0;
+  }
   const t = now === null ? A.ctx.currentTime : now;
   if (A.musicNext < t) A.musicNext = t + 0.05;
   while (A.musicNext < t + 1.0) {
-    try { scheduleBar(A.musicNext); } catch { return; }
-    A.musicNext += BAR;
+    try { scheduleBar(A.musicNext, m); } catch { return; }
+    A.musicNext += barLen(m);
   }
 }
