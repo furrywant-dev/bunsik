@@ -76,7 +76,9 @@ import {
   setSfx, setMusic, sfxOn, musicOn, audioState, audioSilenced,
   setForcedMute, setAdMute,
 } from './audio.js';
-import { shopSize, DEFAULT_SHOP_SIZE, SHOP_SIZES, SHOP_SIZE_IDS } from './data/shops.js';
+import {
+  shopSize, DEFAULT_SHOP_SIZE, SHOP_SIZES, SHOP_SIZE_IDS, seatsOf,
+} from './data/shops.js';
 import { DEFAULT_LOOK, floorTop, SHOP_LOOKS, LOOK_IDS } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { drawRotate } from './render/rotate.js';
@@ -642,10 +644,23 @@ function nextDay() {
   // its own bite out of them.
   restDay(game.progress);
   noteShift(game.progress);
+  // Key money paid last night buys a different room this morning. The floor
+  // is rebuilt before anything else is: the tables, the bar and the hatch all
+  // move, and the day that is about to open has to be laid out in the room it
+  // is actually opening in.
+  const moved = game.progress.moved || null;
+  if (moved) {
+    useLook(game.progress.shop.look, game.progress.shop.size);
+    game.progress.moved = null;
+  }
   // The day turns over first: the shop has to be built for the day it is
   // about to open, not for the one that just closed.
   startNextDay(game.day, game.world);
   refreshShop();
+  if (moved) {
+    game.curtain = { t: 0, from: moved.from, to: moved.to };
+    cue('move');
+  }
   game.ad.rewardedUsed = false;
   game.ad.note = null;
   game.player.carry = null;
@@ -734,6 +749,20 @@ function update(dt) {
     setSizzle(0);
     consumePress();
     dropTap();
+    return;
+  }
+
+  // Moving day. The shutters are still down on the new place: the clock
+  // waits, nobody walks in, and the only thing happening is the room
+  // arriving. Held rather than played underneath, because a day that starts
+  // while the player is reading what they just bought is a day they lose the
+  // front of.
+  if (game.curtain) {
+    game.curtain.t += dt;
+    setSizzle(0);
+    consumePress();
+    dropTap();
+    if (game.curtain.t >= CURTAIN.len) game.curtain = null;
     return;
   }
 
@@ -1289,6 +1318,67 @@ function drawRush(barX) {
 
 // Got through one clean. Said in the middle, because this one is a reward and
 // a reward nobody notices is not one.
+// Moving day.
+//
+// A shop that spent four hundred thousand won on a bigger floor and simply
+// found itself standing in it next morning had bought a number. The shutter
+// comes down on the old place, the new lease is read out on the dark, and
+// the shutter goes back up on a room that is visibly not the one that closed
+// last night. It is the only time the game stops to say something happened,
+// which is the point: it happens twice in a shop's life.
+const CURTAIN = { down: 0.45, hold: 1.9, up: 0.75, len: 3.1 };
+
+function drawCurtain() {
+  const c = game.curtain;
+  const t = c.t;
+  // How much of the screen the shutter covers. Down fast, up slower: the
+  // reveal is the part worth watching.
+  const cover = t < CURTAIN.down ? t / CURTAIN.down
+    : t < CURTAIN.down + CURTAIN.hold ? 1
+      : Math.max(0, 1 - (t - CURTAIN.down - CURTAIN.hold) / CURTAIN.up);
+  const h = WORLD_H * cover;
+  ctx.save();
+  ctx.fillStyle = '#17120f';
+  ctx.fillRect(0, 0, WORLD_W, h);
+  // The slats, so it reads as a shutter and not as a loading screen.
+  ctx.fillStyle = 'rgba(255,255,255,.045)';
+  for (let y = 0; y < h; y += 18) ctx.fillRect(0, y, WORLD_W, 8);
+  ctx.fillStyle = '#c0442f';
+  ctx.fillRect(0, Math.max(0, h - 7), WORLD_W, 7);
+
+  // The lease, read out while the shutter is down. Faded in and out with the
+  // hold, so nothing is ever half off the bottom of a moving shutter.
+  const said = Math.min(1, Math.max(0, (t - CURTAIN.down) / 0.3))
+    * Math.min(1, Math.max(0, (CURTAIN.down + CURTAIN.hold - t) / 0.35));
+  if (said > 0.01) {
+    const from = SHOP_SIZES[c.from];
+    const to = SHOP_SIZES[c.to];
+    ctx.globalAlpha = said;
+    const mid = WORLD_H / 2;
+    text(ctx, say('move.done'), WORLD_W / 2, mid - 54, {
+      size: 20, color: '#f2c14a', align: 'center', weight: 800,
+    });
+    // The two rooms, named the way each language names them: pyeong in
+    // Korean, which is how a shop is spoken of there, and the lease's own
+    // words in English. Shrunk to fit rather than cropped, because one of
+    // the two is a good deal longer than the other.
+    const line = say('move.sizes', {
+      from: nameOf(from), to: nameOf(to), fromP: from.pyeong, toP: to.pyeong,
+    });
+    let big = 54;
+    while (big > 26 && textWidth(ctx, line, big, 900) > WORLD_W - 140) big -= 2;
+    text(ctx, line, WORLD_W / 2, mid + 4, {
+      size: big, color: '#fff', align: 'center', weight: 900,
+    });
+    text(ctx, say('move.what', {
+      seats: seatsOf(to), staff: to.staffMax, rent: to.dailyRent.toLocaleString(),
+    }), WORLD_W / 2, mid + 44, {
+      size: 18, color: 'rgba(255,255,255,.82)', align: 'center', weight: 700,
+    });
+  }
+  ctx.restore();
+}
+
 function drawRushDone() {
   const d = game.day;
   if (!d.rushDone) return;
@@ -1699,6 +1789,7 @@ function drawOverlays() {
       }, game.ad,
       game.bought, dailyCostOf(game.derived), game.derived, adsBlocked());
   }
+  if (game.curtain) drawCurtain();
   // Over everything, including the settlement: while this is up, nothing
   // underneath it can be pressed.
   if (game.ad.busy) drawAdWait(ctx, game.elapsed);

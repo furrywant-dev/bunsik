@@ -93,6 +93,28 @@ export const SHOP_SIZES = {
   },
 };
 
+// Where a shop goes when it outgrows the one it is in.
+//
+// The rent below climbs every week, and the note under it says the only
+// answer is to grow — more seats, more hands, a faster kitchen. For a long
+// time that was a lie: the lease signed on day one capped the seats, the
+// part-timers and the kitchen for good, and a shop that had bought
+// everything its size allowed had nothing left to do but watch the rent
+// catch up with it. Moving is the answer the rent was always asking for.
+export const NEXT_SIZE = { small: 'mid', mid: 'large' };
+
+// Key money on the new place, paid in full the night the lease is signed.
+// Five or six good days at the size the shop is already running, so moving
+// is a stretch rather than a formality, and the week it takes to save for it
+// is a week with a reason to open tomorrow.
+export const MOVE_COST = { mid: 240000, large: 420000 };
+
+// A new lease starts the rent clock again. This is the point of moving and
+// not a side effect of it: a ten pyeong shop being squeezed by a rent at two
+// and a half times what it signed for can take a twenty pyeong floor at the
+// opening figure, and get nine more seats for less money than it is paying
+// now. There are two moves in a shop's life, so the clock can be reset twice
+// and no more.
 export const SHOP_SIZE_IDS = ['small', 'mid', 'large'];
 export const DEFAULT_SHOP_SIZE = 'mid';
 

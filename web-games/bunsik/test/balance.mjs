@@ -310,6 +310,13 @@ const EVENT = DAY_EVENTS[process.env.EVENT || ''] ? process.env.EVENT : null;
 // The day's own weather reaches the shop the way it does in the game: through
 // the derived numbers, remade each morning.
 function reshape(g) {
+  // A shop that moved last night is standing in a different room: the floor
+  // has to be laid out again before anything is derived from it.
+  if (g.progress.moved) {
+    useLook(g.progress.shop.look || 'wood', g.progress.shop.size);
+    g.moves = (g.moves || 0) + 1;
+    g.progress.moved = null;
+  }
   g.progress.day = g.day.number;
   g.d = applyEvent(derive(g.progress), g.day.event, g.rand);
   g.world.derived = g.d;
@@ -418,7 +425,13 @@ function runDay(g) {
   if (SURVIVE) {
     for (let i = 0; i < 6; i++) {
       const keep = dailyCostOf(g.d) * 2;
-      const want = offers(g.progress).find((o) => g.wallet.money - o.price > keep);
+      // The move is held to a longer purse than anything else: a shop that
+      // signs a bigger lease with two days in the bank has not moved, it has
+      // changed where it goes under.
+      const want = offers(g.progress)
+        .filter((o) => !(NO_MOVE && o.id === 'move'))
+        .find((o) => g.wallet.money - o.price
+          > (o.id === 'move' ? dailyCostOf(g.d) * 6 : keep));
       if (!want || !buy(g.progress, want.id, g.wallet)) break;
       reshape(g);
     }
@@ -475,6 +488,7 @@ const DISH_IDS = (process.env.DISH_IDS || '').split(',').filter(Boolean);
 // shop earns in three days, but how many days it lasts before it cannot pay
 // for its own opening.
 const SURVIVE = !!process.env.SURVIVE;
+const NO_MOVE = process.env.MOVE === '0';
 const DAYS = Number(process.env.DAYS || 3);
 // Twelve runs of three days is quick but loose: the same settings measured
 // twice came back four to five per cent apart, so a gap under about a tenth

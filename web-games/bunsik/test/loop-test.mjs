@@ -6,6 +6,7 @@
 // actually plays and what it costs.
 
 import { TOTAL_SEATS, BAR } from '../src/sim/layout.js';
+import { MOVE_COST, seatsOf } from '../src/data/shops.js';
 import {
   createKitchen, updateKitchen, syncOrders, takeFromShelf, takeWanted, putBack,
   clearKitchen, onShelf, FULL_SHOP, handState, SET_DOWN, SET_RELEASE,
@@ -43,7 +44,7 @@ import {
 } from '../src/render/settlement.js';
 import {
   createProgress, derive, offers, buy, priceOf, canHireKitchen, recordDay,
-  kitchenLearned,
+  kitchenLearned, nextShop,
 } from '../src/sim/progress.js';
 import {
   KITCHEN_ROLES, pushLift, rushOf, breakRate, warmth, BREAKAGE,
@@ -2883,6 +2884,77 @@ function fullService(w, p) {
   check('skill switched off leaves the old shop exactly as it was',
     speedLift(0) === 1 && waitLift(999) === 1 && kitchenLift(0) === 1);
   SKILL.off = false;
+}
+
+// ---------------------------------------------------------------------------
+// Moving to a bigger shop.
+//
+// The rent climbs every week and the note under it says the only answer is to
+// grow. These checks are that the answer exists, that it carries everything
+// the shop has built, and that it is actually an answer: a new lease at the
+// opening figure, rather than the old squeeze in a bigger room.
+{
+  const pr = createProgress();
+  pr.shop.size = 'small';
+  const w = createWallet();
+  w.money = MOVE_COST.mid - 1;
+  check('a shop that cannot afford the key money does not move',
+    buy(pr, 'move', w) === false && pr.shop.size === 'small');
+
+  w.money = MOVE_COST.mid + 5000;
+  pr.day = 30;
+  pr.ops.staff = 1;
+  pr.hands = [{ id: 2, jobs: 150, shifts: 9 }];
+  // Somebody taken on for the small kitchen whom the bigger lease covers.
+  pr.ops.kitchen = ['prep'];
+  const rentWas = derive(pr).rent;
+  check('the small shop is being squeezed by then', rentWas > SHOP_SIZES.small.dailyRent);
+
+  check('and it can move', buy(pr, 'move', w) === true);
+  check('into the next room up', pr.shop.size === 'mid');
+  check('paying the key money', w.money === 5000);
+  const d = derive(pr);
+  check('on a lease that starts again at the opening figure',
+    d.rent === SHOP_SIZES.mid.dailyRent);
+  check('which is less than the squeeze it was under', d.rent < rentWas);
+  check('with more seats than it had', seatsOf(d.size) > seatsOf(SHOP_SIZES.small));
+  check('the part-timer comes along, fortnight and all',
+    d.hands.length === 1 && d.hands[0].jobs === 150);
+  check('and stops being paid for what the new lease covers',
+    !pr.ops.kitchen.includes('prep') && d.kitchenCrew.includes('prep'));
+  check('the floor is told to show it tomorrow',
+    pr.moved && pr.moved.from === 'small' && pr.moved.to === 'mid');
+
+  // One room left, and then none.
+  const w2 = createWallet();
+  w2.money = MOVE_COST.large;
+  check('and the biggest room is the last one', buy(pr, 'move', w2) === true
+    && pr.shop.size === 'large' && nextShop(pr) === null
+    && buy(pr, 'move', createWallet()) === false);
+
+  // The row itself: only once the shop has outgrown the room.
+  const fresh = createProgress();
+  fresh.shop.size = 'small';
+  fresh.day = 2;
+  check('nobody is sold a second shop on night one',
+    !offers(fresh).some((o) => o.id === 'move'));
+  fresh.day = 12;
+  check('nor while the room still has somewhere to put a table',
+    !offers(fresh).some((o) => o.id === 'move'));
+  // The floor at its ceiling is the shop saying it has run out of room.
+  fresh.levels = { ...fresh.levels, tables: 1 };
+  check('it is there once the floor is full',
+    offers(fresh).some((o) => o.id === 'move'));
+  check('without taking more than one of the five rows',
+    offers(fresh).filter((o) => o.id === 'move').length === 1
+    && offers(fresh).length === 5);
+  // And a shop whose rent has stopped climbing has outgrown the room too,
+  // whatever its floor looks like.
+  const old = createProgress();
+  old.shop.size = 'small';
+  old.day = 400;
+  check('or once the rent has climbed as far as it goes',
+    offers(old).some((o) => o.id === 'move'));
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

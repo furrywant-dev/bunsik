@@ -9,7 +9,10 @@ import {
   ORDER_MODES, PAY_MODES, STAFF, ROBOT, BONUS, MORALE, REPUTATION,
 } from '../data/operations.js';
 import { MENU } from '../data/menu.js';
-import { shopSize, DEFAULT_SHOP_SIZE, rentFor } from '../data/shops.js';
+import {
+  shopSize, DEFAULT_SHOP_SIZE, rentFor, NEXT_SIZE, MOVE_COST, SHOP_SIZE_IDS,
+  seatsOf, RENT,
+} from '../data/shops.js';
 import {
   KITCHEN_ROLES, KITCHEN_ROLE_IDS, crewOf, paceOf, kitchenWages,
 } from '../data/kitchen-crew.js';
@@ -29,7 +32,13 @@ export function createProgress() {
     morale: MORALE.start,
     reputation: REPUTATION.start,
     // Chosen before the first customer, and never changed after.
-    shop: { size: DEFAULT_SHOP_SIZE, owner: OWNER_CHOICES[0], look: DEFAULT_LOOK },
+    // `leaseFrom` is the day this lease was signed, which is what the rent
+    // is worked out from rather than the day count: a shop that moved on day
+    // thirty is a new tenant on day thirty, and pays what a new tenant pays.
+    shop: {
+      size: DEFAULT_SHOP_SIZE, owner: OWNER_CHOICES[0], look: DEFAULT_LOOK,
+      leaseFrom: 1,
+    },
     // Which day the shop is on, and how many settlements in a row it has
     // finished owing money. Both live here rather than on the day because
     // both outlive a day: the rent is worked out from the first and the shop
@@ -165,13 +174,31 @@ export function priceOf(progress, id) {
   return costAt(id, levelOf(progress, id));
 }
 
+// How long the shop has been in this room, counted from the day the lease
+// was signed. A save from before shops could move reads day one, which is
+// what it was already paying.
+export function leaseDayOf(progress) {
+  const day = progress.day || 1;
+  const from = progress.shop?.leaseFrom || 1;
+  return Math.max(1, day - from + 1);
+}
+
+// The bigger room this shop could move into, and what the key money on it
+// comes to. Null once there is nowhere left to go.
+export function nextShop(progress) {
+  const to = NEXT_SIZE[progress.shop?.size || DEFAULT_SHOP_SIZE];
+  if (!to) return null;
+  return { to, price: MOVE_COST[to] };
+}
+
 export function derive(progress) {
   const ops = progress.ops;
   const size = shopSize(progress.shop?.size);
   // What the shop is paying for the room this week. `progress.day` is kept in
   // step with the day count by whoever opens the shop, because the rent is the
   // one derived number that depends on how long the place has been open.
-  const rent = rentFor(size, progress.day || 1);
+  const leaseDay = leaseDayOf(progress);
+  const rent = rentFor(size, leaseDay);
   const dishes = new Set();
   for (const dish of Object.values(MENU)) {
     if (!dish.unlockCost || valueAt(dish.id, levelOf(progress, dish.id))) dishes.add(dish.id);
@@ -190,6 +217,9 @@ export function derive(progress) {
     reputation: reputationOf(progress),
     // The shop came with tables; the upgrade adds to them, up to what the
     // floor can physically hold.
+    // How long this lease has run, which is not how long the shop has been
+    // open once it has moved.
+    leaseDay,
     tableCount: Math.min(size.tables + valueAt('tables', levelOf(progress, 'tables')),
       size.maxTables),
     barCount: size.barSeats,
@@ -237,6 +267,28 @@ export function buy(progress, id, wallet) {
   const ops = progress.ops;
   const size = shopSize(progress.shop?.size);
 
+  // Taking the bigger place. Everything the shop has built comes with it:
+  // the part-timers and what they have learned, the book of regulars, every
+  // upgrade bought. What does not come is the rent, which starts again at
+  // the new room's opening figure, and whichever kitchen hands the new lease
+  // already covers — nobody should go on paying a wage the bigger shop
+  // includes.
+  if (id === 'move') {
+    const next = nextShop(progress);
+    if (!next || wallet.money < next.price) return false;
+    wallet.money -= next.price;
+    const to = shopSize(next.to);
+    progress.shop = {
+      ...progress.shop, size: next.to, leaseFrom: (progress.day || 1) + 1,
+    };
+    if (Array.isArray(ops.kitchen)) {
+      ops.kitchen = ops.kitchen.filter((who) => !to.kitchenCrew.includes(who));
+    }
+    // What the floor has to show tomorrow morning. Read and cleared by
+    // whoever opens the shop.
+    progress.moved = { from: size.id, to: next.to, day: (progress.day || 1) + 1 };
+    return true;
+  }
   if (id === 'pay_kiosk') {
     if (ops.pay === 'kiosk' || wallet.money < PAY_MODES.kiosk.cost) return false;
     wallet.money -= PAY_MODES.kiosk.cost;
@@ -439,6 +491,39 @@ function equipmentOffers(progress) {
 // one of each. The kitchen is a fifth, for the same reason: a shop that can
 // be made faster by hiring somebody should say so on the screen where the
 // money is spent, and not only to whoever thought to look.
+// The bigger place, as a row on the settlement screen.
+//
+// It appears only once the shop has outgrown the room, and not a night
+// earlier. Two things say so: the floor is at its table ceiling, so there is
+// nowhere left to put anybody, or the rent on this lease has climbed as far
+// as it is going to, so the room has stopped being the cheap one.
+//
+// An earlier version put it up the first time the rent moved, around day
+// five. Measured over 120 days that was a trap: the settlement bot took it
+// the moment it could afford it, and shops that had been lasting 86 and 105
+// days died at 58 and 55, because the key money was the buffer and the new
+// room was dearer. A row that the screen puts first has to be a row the shop
+// is ready for.
+function moveOffer(progress) {
+  const next = nextShop(progress);
+  if (!next) return null;
+  const size = shopSize(progress.shop?.size);
+  const d = derive(progress);
+  const capped = d.rent >= rentFor(size, 1e6);
+  const full = d.tableCount >= size.maxTables;
+  if (!capped && !full) return null;
+  const to = shopSize(next.to);
+  return {
+    id: 'move',
+    label: `Move To The ${to.label}`,
+    labelKo: `${to.labelKo}로 옮기기`,
+    hint: `${seatsOf(to)} seats · rent from ${to.dailyRent.toLocaleString()}`,
+    hintKo: `자리 ${seatsOf(to)}개 · 월세 ${to.dailyRent.toLocaleString()}원부터`,
+    price: next.price, level: SHOP_SIZE_IDS.indexOf(size.id) + 1, max: SHOP_SIZE_IDS.length,
+    daily: 0, move: true,
+  };
+}
+
 export function offers(progress, limit = 5) {
   const byPrice = (a, b) => a.price - b.price;
   const kit = equipmentOffers(progress).sort(byPrice);
@@ -450,13 +535,16 @@ export function offers(progress, limit = 5) {
     kit.filter((o) => !UPGRADES[o.id] || !UPGRADES[o.id].menu),
   ];
 
+  const move = moveOffer(progress);
   const out = [];
-  while (out.length < limit && queues.some((q) => q.length)) {
+  while (out.length < limit - (move ? 1 : 0) && queues.some((q) => q.length)) {
     for (const q of queues) {
-      if (!q.length || out.length >= limit) continue;
+      if (!q.length || out.length >= limit - (move ? 1 : 0)) continue;
       out.push(q.shift());
     }
   }
+  // At the top, where the eye goes first.
+  if (move) out.unshift(move);
   return out;
 }
 

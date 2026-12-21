@@ -183,6 +183,7 @@ export function serialize(game) {
       id: r.id, type: r.type, dish: r.dish, seed: r.seed, visits: r.visits,
     })),
     shop: { ...p.shop },
+    moved: p.moved || null,
     // What to point at in the shop tomorrow. Bought at the books and shown the
     // morning after, so closing the tab in between is exactly when it is
     // needed: the one thing a returning player does not know is the thing
@@ -341,7 +342,17 @@ export function deserialize(text) {
     size: SHOP_SIZES[rs.size] ? rs.size : DEFAULT_SHOP_SIZE,
     owner: OWNER_CHOICES.includes(rs.owner) ? rs.owner : OWNER_CHOICES[0],
     look: SHOP_LOOKS[rs.look] ? rs.look : DEFAULT_LOOK,
+    // The day this lease was signed. A save from before shops could move
+    // reads day one, which is the lease it has been paying all along.
+    leaseFrom: intIn(rs.leaseFrom, 1, 100000) || 1,
   };
+  // A move bought last night and not yet walked into. Kept so that closing
+  // the tab on the settlement screen does not cost somebody the morning the
+  // key money was for.
+  const rm = raw.moved && typeof raw.moved === 'object' ? raw.moved : null;
+  const moved = rm && SHOP_SIZES[rm.from] && SHOP_SIZES[rm.to]
+    ? { from: rm.from, to: rm.to, day: intIn(rm.day, 1, 100000) || 1 }
+    : null;
   const lang = LANGS.includes(raw.lang) ? raw.lang : null;
 
   // The books the tab was closed on. Anything wrong with them and they are
@@ -457,6 +468,7 @@ export function deserialize(text) {
     goals,
     form: haveForm ? form : null,
     shop,
+    moved,
     focus,
     lang,
     event,
@@ -511,6 +523,7 @@ export function applySave(game, state) {
   game.day.goals = state.goals || rollGoals(game.progress.form);
   game.progress.closed = (state.arrears || 0) >= BROKE.grace;
   game.progress.shop = { ...game.progress.shop, ...state.shop };
+  game.progress.moved = state.moved || null;
   game.focus = state.focus || null;
   if (state.lang) setLang(state.lang);
   game.day.number = state.day;

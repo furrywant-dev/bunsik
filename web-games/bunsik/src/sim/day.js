@@ -273,8 +273,10 @@ function closeDay(day, world) {
     comped: day.comped || 0,
     event: day.event || null,
     // What the room costs from tomorrow, when tomorrow is the day it goes up.
+    // Counted on the lease rather than on the day: a shop that moved last
+    // week is a new tenant, and its first rise is a week from the move.
     rentRise: world.derived && world.derived.size
-      ? rentRiseOn(world.derived.size, day.number + 1) : 0,
+      ? rentRiseOn(world.derived.size, (world.derived.leaseDay || day.number) + 1) : 0,
   };
 
   // What this morning's three goals came to. Settled against the record

@@ -336,6 +336,16 @@ const CUES = {
     });
     blip(t + 0.3, SEMI(24), SEMI(24), 0.26, 0.4, 'triangle');
   },
+  // Moving day. A shutter rolling up — noise swept under a filter — and then
+  // the whole chord of the new place over the top of it. The longest sound in
+  // the game, because it happens at most twice in a shop's life.
+  move: (t) => {
+    hiss(t, 0.9, 0.2, 200, 1600, 0.7);
+    [0, 4, 7, 12].forEach((n, i) => {
+      blip(t + 0.75 + i * 0.1, SEMI(n), SEMI(n), 0.26, 0.5, 'triangle');
+    });
+    blip(t + 1.25, SEMI(19), SEMI(19), 0.3, 0.8, 'sine');
+  },
 };
 
 // Two of the same sound inside this many seconds is one sound. A busy shop
