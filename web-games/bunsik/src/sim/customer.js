@@ -14,7 +14,7 @@ import { ENTRANCE, EXIT, TAKEAWAY, claimSeats, seatPos, seatKind } from './layou
 import {
   roomPressureFor, settleBill, registerWalkout, registerUnpaid,
 } from './economy.js';
-import { noteServed, noteSoothed } from './day.js';
+import { noteServed, noteSoothed, noteDish } from './day.js';
 import { FULL_SHOP } from './kitchen.js';
 import { selfBarCalm } from './selfbar.js';
 import { cue } from './cues.js';
@@ -195,6 +195,10 @@ function drain(p, dt, world, mult = 1) {
   // to cook while the first person you ever served gets up and walks out
   // teaches one thing, and it is not how to cook.
   if (world.practice) return false;
+  // And nobody gets cross while the owner is tearing round the room. Ten
+  // seconds of nobody's temper moving is what makes a fever worth saving for
+  // the moment the shop is about to come apart.
+  if (world.fever) return false;
   // A stocked self-serve bar buys this off for everybody waiting, and a
   // complaint nobody has answered spends it faster than anything else can.
   p.patience -= dt * roomPressureFor(p, world.parties) * mult
@@ -339,6 +343,7 @@ export function tryServe(p, dishId, byRobot = false, rushed = false, world = nul
   // place, which is roughly how it works. They say so out loud now, rather
   // than taking it off the bill in silence.
   if (rushed) p.servedRushed = true;
+  if (world) noteDish(world.day, dishId);
   checkPlate(p, { rushed, age }, world || { practice: false });
   if (p.servedCount >= p.ordered.length) {
     p.state = 'eating';

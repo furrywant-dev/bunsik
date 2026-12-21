@@ -203,7 +203,9 @@ export function updateKitchen(kitchen, dt, d = FULL_SHOP) {
     kitchen.coast = Math.max(0, kitchen.coast - dt);
     lift = Math.max(lift, coastingAt(kitchen));
   }
-  const rate = (d.kitchenRate === undefined ? 1 : d.kitchenRate) * lift;
+  // `heat` is the fever, set on the derived numbers for as long as one runs.
+  // It is not part of what the shop is worth: it is gone again in ten seconds.
+  const rate = (d.kitchenRate === undefined ? 1 : d.kitchenRate) * lift * (d.heat || 1);
 
   // Start whatever there is a free hob for.
   while (kitchen.hobs.length < hobs && kitchen.orders.length) {

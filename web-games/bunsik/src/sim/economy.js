@@ -6,6 +6,7 @@ import { FULL_SHOP } from './kitchen.js';
 import { regard } from './complaint.js';
 import { ORDER_MODES, PAY_MODES, STAFF, ROBOT } from '../data/operations.js';
 import { kitchenWages } from '../data/kitchen-crew.js';
+import { FEVER } from '../data/heat.js';
 
 const DEFAULT_OPS = {
   orderMode: ORDER_MODES.inperson,
@@ -82,11 +83,18 @@ export function settleBill(wallet, party, parties, d = FULL_SHOP, rand = Math.ra
     amount = Math.round(amount * (patron.type.relations.payBonus || 1));
     wallet.covered += 1;
   }
-  // Hardly anyone tips a screen.
+  // Hardly anyone tips a screen. A plate carried over during a fever is worth
+  // twice the tip it would otherwise have left — twice what the tip is, not
+  // twice as often: a fever that made people tip more often would read as the
+  // shop getting lucky rather than as the owner getting quick.
   if (sat > 0.55 && rand() < party.type.tipChance * payMode.tipMult * (d.tipMult || 1)) {
-    amount = Math.round(amount * 1.25);
+    amount = Math.round(amount * (1 + 0.25 * (party.feverServed ? FEVER.tipMult : 1)));
   }
   amount = Math.round(amount * (0.55 + 0.45 * sat));
+  // And the run the owner was on when the plate went down. Held on the party
+  // rather than read here, because the bill falls due some seconds after the
+  // food did and the run has moved on by then.
+  if (party.comboBonus) amount = Math.round(amount * (1 + party.comboBonus));
 
   wallet.money += amount;
   wallet.served += 1;

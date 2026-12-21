@@ -42,7 +42,9 @@ import {
   drawSettlement, drawClosingBanner, hitNextButton, hitRewardButton, hitUpgrade,
   NEXT_BUTTON, REWARD_BUTTON, rewardOffered, upgradeRowRect,
 } from './render/settlement.js';
-import { createProgress, derive, offers, buy, restDay, moraleOf } from './sim/progress.js';
+import {
+  createProgress, derive, offers, buy, restDay, moraleOf, recordDay,
+} from './sim/progress.js';
 import { applyEvent, DAY_EVENTS } from './data/events.js';
 import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
 import { loadSheets, allSettled, loadProgress } from './render/atlas.js';
@@ -60,6 +62,10 @@ import {
   drawPause, drawPauseButton, hitPause, hitPauseButton,
   drawSoundButton, hitSoundButton, PAUSE_BTN, SOUND_BTN, rowRect, toggleRect,
 } from './render/pause.js';
+import {
+  drawFeverButton, drawFeverShout, hitFeverButton, FEVER_BTN,
+} from './render/fever.js';
+import { COMBO, FEVER, comboBonus, comboStep } from './data/heat.js';
 import {
   unlockAudio, suspendAudio, resumeAudio, cue, setSizzle, tickMusic,
   setSfx, setMusic, sfxOn, musicOn, audioState, audioSilenced,
@@ -190,6 +196,20 @@ const game = {
   breakFlash: 0,
   // How much is left of the note on the door saying somebody was turned away.
   doorFlash: 0,
+  // The run of plates the owner has carried over without losing anybody, the
+  // step of it last shouted about, and how long that shout has left.
+  combo: 0,
+  comboBest: 0,
+  comboShoutT: 0,
+  // Misses already counted against the run, so one walkout breaks it once.
+  missSeen: 0,
+  // The gauge, 0 to FEVER.full, and what is left of a running fever.
+  fever: 0,
+  feverLeft: 0,
+  feverShoutT: 0,
+  // What was served during a fever and what the best run of the day was, for
+  // the books.
+  feverUsed: 0,
   throughT: 0,
   hallState: { waiting: 0, walkouts: 0 },
   elapsed: 0,
@@ -332,7 +352,7 @@ function updatePlayer(dt) {
       dir.y = dy / len;
       pl.moving = true;
       // Do not overshoot on the last step, or the cook circles the target.
-      const step = game.derived.playerSpeed * dt;
+      const step = legSpeed() * dt;
       if (step > len) { dir.x *= len / step; dir.y *= len / step; }
     }
   }
@@ -341,14 +361,14 @@ function updatePlayer(dt) {
   // pairs of shoes that are bought with the day's takings changed how fast the
   // cook crossed the room and not how they looked crossing it: the feet slid.
   // 285 is the pace the walk cycle was drawn at.
-  pl.walkT += dt * (pl.moving ? game.derived.playerSpeed / 285 : 1);
+  pl.walkT += dt * (pl.moving ? legSpeed() / 285 : 1);
   pl.pop = Math.max(0, pl.pop - dt * 3.4);
   // The turn used to take a quarter of a second, which at a full run is most
   // of a table's width spent facing the way you are no longer going.
   pl.facingVis += (pl.facing - pl.facingVis) * Math.min(1, dt * 24);
   if (pl.moving) {
-    pl.x += dir.x * game.derived.playerSpeed * dt;
-    pl.y += dir.y * game.derived.playerSpeed * dt;
+    pl.x += dir.x * legSpeed() * dt;
+    pl.y += dir.y * legSpeed() * dt;
     if (dir.x < -0.1) pl.facing = -1;
     if (dir.x > 0.1) pl.facing = 1;
   }
@@ -420,7 +440,7 @@ function updatePlayer(dt) {
   const target = nearestParty(pl.x, pl.y, 72);
   if (target && tryServe(target, pl.carry.dishId, false, pl.carry.rushed,
     game.world, pl.carry.age)) {
-    cue('serve');
+    ownServed(target);
     pl.carry = null;
     pl.pop = 1;
     game.actionCooldown = 0.28;
@@ -436,6 +456,54 @@ function updatePlayer(dt) {
     pl.pop = 0.6;
     game.actionCooldown = 0.28;
   }
+}
+
+// How fast the owner crosses the room right now: what the shoes bought, and
+// then the fever on top for as long as one runs. The shoes are worth keeping
+// separate — they are a thing the shop owns and this is a thing the player
+// just did.
+function legSpeed() {
+  return game.derived.playerSpeed * (game.feverLeft > 0 ? FEVER.speed : 1);
+}
+
+// A plate the owner carried over themselves. The part-timer's plates and the
+// robot's do not come through here, which is the whole point: the run is a
+// measure of the person playing, so buying hands must not raise it.
+function ownServed(party) {
+  game.combo += 1;
+  if (game.combo > game.comboBest) game.comboBest = game.combo;
+  // What this plate is worth is settled now and carried on the party, because
+  // the bill falls due some seconds later and the run has moved on by then.
+  party.comboBonus = comboBonus(game.combo);
+  if (game.feverLeft > 0) {
+    party.feverServed = true;
+    game.feverUsed += 1;
+  } else if (game.day.phase === 'service') {
+    // A fever cannot be stocked up during the fever it is paying for.
+    game.fever = Math.min(FEVER.full, game.fever + FEVER.perServe);
+  }
+  const step = comboStep(game.combo);
+  if (step > 0) {
+    game.comboShoutT = COMBO.shout;
+    cue('combo', step);
+  } else {
+    cue('serve');
+  }
+}
+
+// Somebody was lost. Any of the three ways counts, and the run goes back to
+// nothing: this is the only thing that ends it, which is what makes a full
+// shop frightening rather than merely busy.
+function breakCombo() {
+  game.combo = 0;
+  game.comboShoutT = 0;
+}
+
+function startFever() {
+  game.fever = 0;
+  game.feverLeft = FEVER.seconds;
+  game.feverShoutT = 0;
+  cue('fever');
 }
 
 function updateSpawns(dt) {
@@ -563,6 +631,16 @@ function nextDay() {
   // stock. A shop opens with the stoves empty.
   clearKitchen(game.kitchen);
   fillSelfBar(game.selfbar);
+  // Nor does yesterday's run or yesterday's gauge. A gauge banked overnight
+  // would be a free first minute, and the first minute is the one the whole
+  // day is balanced on.
+  game.combo = 0;
+  game.comboBest = 0;
+  game.comboShoutT = 0;
+  game.missSeen = game.wallet.walkouts + game.wallet.unpaid + (game.wallet.turnedAway || 0);
+  if (!FEVER.keepOvernight) game.fever = 0;
+  game.feverLeft = 0;
+  game.feverUsed = 0;
   game.spawnTimer = 1.4;
   game.pending.length = 0;
   cue('dayStart');
@@ -749,6 +827,16 @@ function update(dt) {
     if (!off) cue('button');
     return;
   }
+  // The fever. Only on the floor — there is nothing to spend it on behind the
+  // hatch — and only while it is full, so for the rest of the day a tap down
+  // there is a tap on the floor like any other.
+  if (shopPress && !shopPress.confirm && !game.kitchenView
+      && game.day.phase === 'service' && game.feverLeft <= 0
+      && hitFeverButton(shopPress.x, shopPress.y, game.fever >= FEVER.full)) {
+    dropTap();
+    startFever();
+    return;
+  }
   if (shopPress && !shopPress.confirm && hitPauseButton(shopPress.x, shopPress.y)) {
     dropTap();
     cue('button');
@@ -831,6 +919,17 @@ function update(dt) {
   // without a timer on it. Serving that first plate ends it for good — the
   // save remembers that somebody has been served, so it never comes back.
   world.practice = coaching(game) && game.parties.some((p) => !p.gone);
+  // The fever, which has to be in place before anybody's temper is updated or
+  // anything comes off a hob: both read it.
+  if (game.feverLeft > 0) {
+    game.feverLeft = Math.max(0, game.feverLeft - dt);
+    game.feverShoutT += dt;
+  }
+  world.fever = game.feverLeft > 0;
+  world.bestCombo = game.comboBest;
+  world.feverUsed = game.feverUsed;
+  if (game.derived) game.derived.heat = world.fever ? FEVER.kitchen : 1;
+  game.comboShoutT = Math.max(0, game.comboShoutT - dt);
   updateSpawns(dt);
   useSelfBar(game.selfbar, dt, game.parties, game.derived);
   updateHelpers(game.helpers, dt, world, game.kitchen, game.derived);
@@ -848,6 +947,16 @@ function update(dt) {
   // one time it matters.
   // Waiting on you: sitting down with an order not yet taken or not yet
   // served, and sitting with the bill. Not the ones eating, who are fine.
+  // Anybody lost this tick, however they were lost, ends the run. Counted off
+  // the wallet's own totals rather than hooked into the three places that do
+  // the losing, so a fourth way of losing somebody cannot be added without
+  // this noticing.
+  const missed = game.wallet.walkouts + game.wallet.unpaid + (game.wallet.turnedAway || 0);
+  if (missed > game.missSeen) {
+    game.missSeen = missed;
+    breakCombo();
+  }
+
   game.hallState.waiting = game.parties.filter(
     (p) => !p.gone && (p.state === 'waiting' || p.state === 'billing' || p.state === 'entering'),
   ).length;
@@ -867,6 +976,9 @@ function update(dt) {
   // where progress is written.
   if (game.day.phase === 'settlement' && game.savedRecord !== game.day.record) {
     game.savedRecord = game.day.record;
+    // Which high scores today broke, worked out once and kept on the record
+    // so the books can say so without the figure changing underneath them.
+    game.day.record.broke = recordDay(game.progress, game.day.record);
     saveGame(game, game.store);
     gameplayStop();
   }
@@ -970,6 +1082,35 @@ function soldOutNames() {
   return out && out.length ? out.map((id) => nameOf(MENU[id])).join(', ') : '';
 }
 
+// The run, over the hatch where the plates come from, which is where the eyes
+// already are. Nothing at all below two: a run of one is just a plate.
+//
+// It swells for a moment each time a step is reached and then settles, so a
+// glance tells you the number and the corner of an eye tells you it moved.
+function drawCombo() {
+  if (game.combo < COMBO.tiers[0].at || game.day.phase === 'settlement') return;
+  const shout = game.comboShoutT / COMBO.shout;
+  const grow = 1 + 0.22 * shout * shout;
+  const bonus = comboBonus(game.combo);
+  const label = say('combo.run', { n: game.combo });
+  const size = 21 * grow;
+  const sub = bonus > 0 ? `+${Math.round(bonus * 100)}%` : '';
+  const w = textWidth(ctx, label, size, 900)
+    + (sub ? textWidth(ctx, sub, size * 0.8, 800) + 12 : 0) + 30;
+  const x = PASS.stand.x - w / 2;
+  const y = 104;
+  fillRound(ctx, x, y, w, size * 1.6, 13,
+    shout > 0 ? 'rgba(255,122,61,.92)' : 'rgba(32,26,22,.58)');
+  text(ctx, label, x + 15, y + size * 1.12, {
+    size, color: '#fff', weight: 900,
+  });
+  if (sub) {
+    text(ctx, sub, x + w - 15, y + size * 1.1, {
+      size: size * 0.8, color: '#ffd166', weight: 800, align: 'right',
+    });
+  }
+}
+
 function drawHud() {
   hudScrim();
 
@@ -1027,6 +1168,7 @@ function drawHud() {
   }
   drawPauseButton(ctx);
   drawSoundButton(ctx, sfxOn() || musicOn());
+  drawCombo();
 
   // Neither the hint nor the coaching belongs behind the hatch: both of them
   // are about the floor, and the strip along the bottom of the kitchen has
@@ -1282,6 +1424,14 @@ function render() {
   // the shop is full is a readout for the wrong half of the game.
   drawPassBoard(ctx, game.kitchen, game.derived);
 
+  // The gauge lives on the floor and only on the floor: there is nothing to
+  // spend it on behind the hatch, and the settlement has its own screen.
+  if (game.day.phase !== 'settlement') {
+    drawFeverButton(ctx, game.fever / FEVER.full,
+      game.feverLeft / FEVER.seconds, game.elapsed);
+    if (game.feverLeft > 0 && game.feverShoutT < 0.9) drawFeverShout(ctx, game.feverShoutT);
+  }
+
   drawHud();
   drawOverlays();
   ctx.restore();
@@ -1467,6 +1617,12 @@ function a11yControls() {
   add('pause', say('a11y.pause'), boxOf(PAUSE_BTN));
   add('sound', `${say('pause.sfx')}: ${say(audioSilenced() ? 'pause.off' : 'pause.on')}`,
     boxOf(SOUND_BTN), { pressed: !audioSilenced() });
+  // The gauge is listed only while it can be pressed, which is the same rule
+  // the drawing follows: a control that does nothing is not a control.
+  if (!game.kitchenView && game.day.phase === 'service'
+      && game.feverLeft <= 0 && game.fever >= FEVER.full) {
+    add('fever', say('fever.shout'), boxOf(FEVER_BTN));
+  }
   return out;
 }
 

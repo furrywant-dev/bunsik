@@ -11,6 +11,7 @@ import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import { say, nameOf, hintOf } from '../i18n.js';
 import { MORALE, BROKE } from '../data/operations.js';
 import { DAY_EVENTS } from '../data/events.js';
+import { topDishOf } from '../sim/day.js';
 
 const PANEL = { w: 940, h: 560 };
 const PX = WORLD_W / 2 - PANEL.w / 2;
@@ -110,6 +111,7 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
   else drawTomorrow(ctx, record);
   if (crew && crew.staff > 0) drawCrew(ctx, crew);
   drawFaces(ctx, record);
+  if (!shut) drawNextGoal(ctx, offers, wallet);
   if (!shut) drawUpgrades(ctx, offers, wallet, fixed);
   if (bought && !shut) drawBought(ctx, bought);
 
@@ -195,9 +197,28 @@ function drawBooks(ctx, record) {
   text(ctx, (net < 0 ? '-' : '') + Math.abs(net).toLocaleString(), PX + 82, PY + 182, {
     size: 38, color: netColor, weight: 800,
   });
-  text(ctx, say(net < 0 ? 'settle.lost' : 'settle.kept'), right, PY + 182, {
+  const kept = say(net < 0 ? 'settle.lost' : 'settle.kept');
+  text(ctx, kept, right, PY + 182, {
     size: 14, color: '#8a8070', align: 'right', weight: 600,
   });
+
+  // And whether tonight is the best there has ever been. Said on the same
+  // line as the figure it is about, in the gap between the figure and the
+  // word for it, and only on the night it happens: a badge that is up every
+  // night says nothing. It sits beside that word rather than above it — the
+  // row is forty pixels tall and a badge stacked in it touched both the rule
+  // above and the word below.
+  const broke = record.broke || {};
+  const said = broke.net ? say('settle.recordNet')
+    : broke.combo ? say('settle.recordRun') : '';
+  if (said) {
+    const w = textWidth(ctx, said, 12.5, 800) + 18;
+    const x = right - textWidth(ctx, kept, 14, 600) - 14 - w;
+    fillRound(ctx, x, PY + 170, w, 21, 10.5, '#ffd166');
+    text(ctx, said, x + w / 2, PY + 185, {
+      size: 12.5, color: '#6b4a07', align: 'center', weight: 800,
+    });
+  }
 }
 
 // How the crew is doing, in the one place the player is deciding what to
@@ -218,7 +239,41 @@ function drawCrew(ctx, crew) {
   });
 }
 
-// Four counts and, last, what the town now thinks of the place. The word of
+// The cheapest thing on tonight's list the shop cannot yet afford, and what
+// it is short by. This is the line the whole screen is for: a player who
+// knows they are twelve thousand off a second pair of hands has a reason to
+// open tomorrow that is not simply that tomorrow exists.
+//
+// It goes on the row that names the customers, right-aligned, which is the
+// last empty slot on this side and the one the eye reaches last.
+function drawNextGoal(ctx, offers, wallet) {
+  if (!offers || !offers.length) return;
+  let want = null;
+  for (const o of offers) {
+    if (o.price <= wallet.money) continue;
+    if (!want || o.price < want.price) want = o;
+  }
+  if (!want) return;
+  text(ctx, say('settle.toNext', {
+    won: (want.price - wallet.money).toLocaleString(),
+    shop: nameOf(want),
+  }), PX + 462, PY + 312, {
+    size: 13, color: '#b07d20', align: 'right', weight: 800,
+  });
+}
+
+// What the shop's name is worth in people, in words. Measured as well as
+// drawn, because the line to its left has to know how much room is left.
+function crowdLine(record) {
+  const rep = typeof record.reputation === 'number' ? record.reputation : null;
+  if (rep === null) return '';
+  const was = typeof record.repWas === 'number' ? record.repWas : rep;
+  const step = rep - was;
+  return say(step > 0.004 ? 'settle.crowdUp'
+    : step < -0.004 ? 'settle.crowdDown' : 'settle.crowdFlat');
+}
+
+// Five counts, the best run, and last what the town now thinks of the place. The word of
 // mouth box is the only one that carries yesterday with it, so it shows which
 // way it moved: a number alone would say nothing about whether the day helped.
 function drawCounts(ctx, record) {
@@ -235,6 +290,11 @@ function drawCounts(ctx, record) {
     // the shop is big enough, which is the decision the whole screen is for.
     // The bills moved down to the line underneath.
     { label: say('settle.door'),    value: String(record.turnedAway || 0), color: '#c0442f' },
+    // The longest run of plates carried over without losing anybody. The one
+    // box on this screen that is about the person playing rather than the
+    // business: it buys nothing and unlocks nothing, and it is the number
+    // somebody will try to beat tomorrow.
+    { label: say('settle.bestCombo'), value: String(record.bestCombo || 0), color: '#ff7a3d' },
     {
       label: say('settle.word'),
       value: rep === null ? '-' : `${Math.round(rep * 100)}%`,
@@ -243,19 +303,21 @@ function drawCounts(ctx, record) {
       mark: rep === null || Math.abs(step) <= 0.004 ? '' : step > 0 ? '\u25b2' : '\u25bc',
     },
   ];
+  const TILE = { w: 68, gap: 2.8 };
   stats.forEach((s, i) => {
-    const sx = PX + 40 + i * 94;
-    fillRound(ctx, sx, PY + 214, 86, 62, 10, '#f1e8d8');
-    text(ctx, s.value, sx + 43, PY + 250, {
-      size: 24, color: s.color, align: 'center', weight: 800,
+    const sx = PX + 40 + i * (TILE.w + TILE.gap);
+    const mid = sx + TILE.w / 2;
+    fillRound(ctx, sx, PY + 214, TILE.w, 62, 10, '#f1e8d8');
+    text(ctx, s.value, mid, PY + 249, {
+      size: 22, color: s.color, align: 'center', weight: 800,
     });
     if (s.mark) {
-      text(ctx, s.mark, sx + 78, PY + 232, {
-        size: 12, color: s.color, align: 'right', weight: 800,
+      text(ctx, s.mark, sx + TILE.w - 6, PY + 232, {
+        size: 11, color: s.color, align: 'right', weight: 800,
       });
     }
-    text(ctx, s.label, sx + 43, PY + 268, {
-      size: 12.5, color: '#8a8070', align: 'center', weight: 600,
+    text(ctx, s.label, mid, PY + 268, {
+      size: 11, color: '#8a8070', align: 'center', weight: 600,
     });
   });
 
@@ -264,18 +326,39 @@ function drawCounts(ctx, record) {
   // that served forty and heard out none of the six who complained reads very
   // differently from one that heard out all six, and the five boxes above
   // cannot tell the two apart.
+  //
+  // Three things want this line and there is room for one and a half of them,
+  // so they queue: the complaints first, because an unanswered hand is the
+  // thing that costs money; then the bills somebody else quietly paid; then
+  // the dish the street came for. The last is appended to the first only if
+  // it measurably fits before the word-of-mouth line on the right, rather
+  // than being allowed to run under it.
   const n = record.complaints || 0;
+  const dish = topDishOf(record);
+  const dishLine = dish && MENU[dish] ? say('settle.topDish', { dish: nameOf(MENU[dish]) }) : '';
+  const crowdW = textWidth(ctx, crowdLine(record), 13, 700);
+  const room = 422 - crowdW - 20;
   if (n > 0) {
     const fixed = record.complaintsFixed || 0;
     const said = [say('settle.heard', { n, fixed })];
     if (record.comped) said.push(say('settle.comped', { won: record.comped.toLocaleString() }));
+    if (dishLine && textWidth(ctx, `${said.join(' · ')} · ${dishLine}`, 13, 700) <= room) {
+      said.push(dishLine);
+    }
     text(ctx, said.join(' · '), PX + 40, PY + 290, {
       size: 13, color: fixed >= n ? '#1f6f52' : fixed ? '#8a8070' : '#c22a3f', weight: 700,
     });
-  } else if (record.covered) {
-    text(ctx, say('settle.coveredLine', { n: record.covered }), PX + 40, PY + 290, {
-      size: 13, color: '#8a8070', weight: 600,
-    });
+  } else {
+    const said = [];
+    if (record.covered) said.push(say('settle.coveredLine', { n: record.covered }));
+    if (dishLine && textWidth(ctx, [...said, dishLine].join(' · '), 13, 600) <= room) {
+      said.push(dishLine);
+    }
+    if (said.length) {
+      text(ctx, said.join(' · '), PX + 40, PY + 290, {
+        size: 13, color: '#8a8070', weight: 600,
+      });
+    }
   }
 
   // What the name is worth, in people. The link from reputation to how many
@@ -285,11 +368,10 @@ function drawCounts(ctx, record) {
   if (rep !== null) {
     const up = step > 0.004;
     const down = step < -0.004;
-    text(ctx, say(up ? 'settle.crowdUp' : down ? 'settle.crowdDown' : 'settle.crowdFlat'),
-      PX + 462, PY + 290, {
-        size: 13, align: 'right', weight: 700,
-        color: up ? '#1f6f52' : down ? '#c22a3f' : '#8a8070',
-      });
+    text(ctx, crowdLine(record), PX + 462, PY + 290, {
+      size: 13, align: 'right', weight: 700,
+      color: up ? '#1f6f52' : down ? '#c22a3f' : '#8a8070',
+    });
   }
 }
 

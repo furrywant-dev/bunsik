@@ -21,6 +21,7 @@ export function createDay() {
     satCount: 0,
     event: null,                       // what kind of day this is
     nextEvent: null,                   // and what tomorrow looks like
+    dishes: {},                        // what went out, by dish
     complaints: 0,                     // hands that went up today
     complaintsFixed: 0,                // and how many of them somebody answered
     comped: 0,                         // what the apologies cost in food
@@ -137,6 +138,13 @@ function closeDay(day, world) {
     satCount: day.satCount || 0,
     complaints: day.complaints || 0,
     complaintsFixed: day.complaintsFixed || 0,
+    // The longest run of plates the owner carried over without losing
+    // anybody, and how many went out during a fever. Both are kept on the
+    // game rather than the day — the day never sees a plate — and handed
+    // over here.
+    bestCombo: world.bestCombo || 0,
+    feverUsed: world.feverUsed || 0,
+    dishes: day.dishes || {},
     comped: day.comped || 0,
     event: day.event || null,
     // What the room costs from tomorrow, when tomorrow is the day it goes up.
@@ -190,6 +198,7 @@ export function startNextDay(day, world) {
   day.complaints = 0;
   day.complaintsFixed = 0;
   day.comped = 0;
+  day.dishes = {};
   day.record = null;
   snapshotWallet(day, world.wallet);
 }
@@ -213,4 +222,20 @@ export function noteSoothed(day, comped) {
   if (!day) return;
   day.complaintsFixed = (day.complaintsFixed || 0) + 1;
   day.comped = (day.comped || 0) + (comped || 0);
+}
+
+// What went out. Counted so the books can name the dish the street came for,
+// which is the one number in them a player can act on tomorrow.
+export function noteDish(day, dishId) {
+  if (!day || !dishId) return;
+  if (!day.dishes) day.dishes = {};
+  day.dishes[dishId] = (day.dishes[dishId] || 0) + 1;
+}
+
+export function topDishOf(record) {
+  const d = record && record.dishes;
+  if (!d) return null;
+  let best = null;
+  for (const id of Object.keys(d)) if (!best || d[id] > d[best]) best = id;
+  return best;
 }

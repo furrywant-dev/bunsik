@@ -38,6 +38,10 @@ export function createProgress() {
     // before. One day only, and never more than one, so it is help with a
     // hard day rather than a part-timer nobody pays for.
     extraHand: 0,
+    // The high scores. Nothing in the shop reads these — they buy nothing and
+    // unlock nothing — and that is the point: they are the only line on the
+    // settlement that is about the person playing rather than the business.
+    best: { net: 0, served: 0, combo: 0 },
   };
 }
 
@@ -367,4 +371,20 @@ export function offers(progress, limit = 5) {
     }
   }
   return out;
+}
+
+// Today against the best day there has ever been. Returns which records were
+// broken, so the books can say so once and then keep the new figure.
+export function recordDay(progress, record) {
+  if (!progress.best) progress.best = { net: 0, served: 0, combo: 0 };
+  const b = progress.best;
+  const broke = {
+    net: record.net > b.net && record.net > 0,
+    served: record.served > b.served,
+    combo: (record.bestCombo || 0) > b.combo,
+  };
+  b.net = Math.max(b.net, record.net);
+  b.served = Math.max(b.served, record.served);
+  b.combo = Math.max(b.combo, record.bestCombo || 0);
+  return broke;
 }

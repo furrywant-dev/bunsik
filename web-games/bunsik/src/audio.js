@@ -289,6 +289,23 @@ const CUES = {
   },
   // Any button on any screen.
   button: (t) => blip(t, 760, 760, 0.05, 0.17, 'square'),
+  // A run of serves reaching its next step. The same figure five times over,
+  // a fourth higher each time, so how well the last minute went is audible
+  // with your eyes on the floor. It climbs out of the pentatonic the music
+  // uses on purpose: this has to cut through the bed, not blend into it.
+  combo: (t, step) => {
+    const up = (Math.max(1, Math.min(5, step)) - 1) * 5;
+    blip(t, SEMI(3 + up), SEMI(3 + up), 0.1, 0.17, 'triangle');
+    blip(t + 0.07, SEMI(10 + up), SEMI(10 + up), 0.2, 0.15, 'triangle');
+  },
+  // The fever going off. Low to high and open, so it reads as the room
+  // opening up rather than as another thing going wrong.
+  fever: (t) => {
+    [-12, -5, 0, 7, 12, 19].forEach((n, i) => {
+      blip(t + i * 0.055, SEMI(n), SEMI(n), 0.34, 0.13, 'triangle');
+    });
+    hiss(t, 0.5, 0.1, 600, 5200, 1.1);
+  },
 };
 
 // Two of the same sound inside this many seconds is one sound. A busy shop
@@ -296,14 +313,17 @@ const CUES = {
 // other is three times as loud, not three times as clear.
 const THROTTLE = 0.045;
 
-export function cue(name) {
+// `arg` is passed on to the cue that wants one. Only the combo chime does: it
+// is the same sound five times over, a tone higher each step, which is what
+// lets a player hear a run getting longer without looking up from the floor.
+export function cue(name, arg = 0) {
   if (!A.ctx || !A.sfx || A.dead) return;
   const make = CUES[name];
   if (!make) return;
   const t = A.ctx.currentTime;
   if (t - (A.last.get(name) || -1) < THROTTLE) return;
   A.last.set(name, t);
-  try { make(t + 0.01); } catch { /* context died: play on in silence */ }
+  try { make(t + 0.01, arg); } catch { /* context died: play on in silence */ }
 }
 
 // --- the griddle ----------------------------------------------------------

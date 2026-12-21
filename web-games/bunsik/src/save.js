@@ -140,6 +140,15 @@ export function serialize(game) {
     arrears: p.arrears || 0,
     // The free pair of hands, earned last night and owed tomorrow morning.
     extraHand: p.extraHand || 0,
+    // The high scores. Written without moving SAVE_VERSION on purpose: a
+    // version bump throws the whole save away, and nobody should lose a shop
+    // they have run for a fortnight to gain a line that says how good their
+    // best night was. A save from before this existed simply reads zeroes.
+    best: {
+      net: (p.best && p.best.net) || 0,
+      served: (p.best && p.best.served) || 0,
+      combo: (p.best && p.best.combo) || 0,
+    },
     shop: { ...p.shop },
     // What to point at in the shop tomorrow. Bought at the books and shown the
     // morning after, so closing the tab in between is exactly when it is
@@ -285,6 +294,15 @@ export function deserialize(text) {
     && raw.reputation >= 0 && raw.reputation <= 1 ? raw.reputation : REPUTATION.start;
   const arrears = intIn(raw.arrears, 0, 99) || 0;
   const extraHand = intIn(raw.extraHand, 0, 100000) || 0;
+  // Absent in every save written before the books kept score, and absent
+  // again in one that has been edited by hand: either way it starts at zero
+  // rather than refusing the save.
+  const rb = raw.best && typeof raw.best === 'object' ? raw.best : {};
+  const best = {
+    net: intIn(rb.net, 0, 1e12) || 0,
+    served: intIn(rb.served, 0, 1e9) || 0,
+    combo: intIn(rb.combo, 0, 1e6) || 0,
+  };
   const staff = intIn(ro.staff, 0, STAFF.max);
   const robots = intIn(ro.robots, 0, ROBOT.max);
   if (staff === null || robots === null) return null;
@@ -306,6 +324,7 @@ export function deserialize(text) {
     reputation,
     arrears,
     extraHand,
+    best,
     shop,
     focus,
     lang,
@@ -350,6 +369,7 @@ export function applySave(game, state) {
   game.progress.reputation = state.reputation;
   game.progress.arrears = state.arrears || 0;
   game.progress.extraHand = state.extraHand || 0;
+  game.progress.best = state.best || { net: 0, served: 0, combo: 0 };
   game.progress.closed = (state.arrears || 0) >= BROKE.grace;
   game.progress.shop = { ...game.progress.shop, ...state.shop };
   game.focus = state.focus || null;

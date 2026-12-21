@@ -20,6 +20,7 @@ import { createProgress, derive, buy, offers } from '../src/sim/progress.js';
 import { applyEvent, DAY_EVENTS } from '../src/data/events.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
+import { comboBonus, FEVER } from '../src/data/heat.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
 import { KITCHEN_ROLES, KITCHEN_ROLE_IDS, pushLift } from '../src/data/kitchen-crew.js';
 import { inHandOf } from '../src/render/start.js';
@@ -72,6 +73,12 @@ function build(size, ops, seed) {
     cooldown: 0,
     rand: rng(seed),
     walked: 0,
+    combo: 0,
+    bestCombo: 0,
+    missSeen: 0,
+    fever: 0,
+    feverLeft: 0,
+    feverUsed: 0,
   };
   // Standing over the head cook all service, with the floor left to whoever
   // was hired for it. The extreme of the choice, which is what makes it
@@ -183,7 +190,8 @@ function step(g, dt) {
     const dy = gy - pl.y;
     const len = Math.hypot(dx, dy);
     if (len > ARRIVED) {
-      const stepLen = Math.min(len, g.d.playerSpeed * dt);
+      const stepLen = Math.min(len,
+        g.d.playerSpeed * (g.feverLeft > 0 ? FEVER.speed : 1) * dt);
       pl.x += (dx / len) * stepLen;
       pl.y += (dy / len) * stepLen;
       pl.moving = true;
@@ -204,6 +212,24 @@ function step(g, dt) {
 
   g.cooldown = Math.max(0, g.cooldown - dt);
   if (g.cooldown <= 0) act(g);
+
+  // Anybody lost ends the run, the same three ways the game ends it.
+  const missed = g.wallet.walkouts + g.wallet.unpaid + (g.wallet.turnedAway || 0);
+  if (missed > g.missSeen) { g.missSeen = missed; g.combo = 0; }
+
+  // The fever. The bot spends it the moment it is full, which is the floor of
+  // how well it can be played rather than the ceiling: a player who saves it
+  // for the worst minute of the day gets more out of it than this does.
+  // FEVER=0 never presses it, for measuring what it is worth.
+  if (!FEVER_OFF && g.feverLeft <= 0 && g.fever >= FEVER.full
+      && g.day.phase === 'service') {
+    g.fever = 0;
+    g.feverLeft = FEVER.seconds;
+    g.feverUsed += 1;
+  }
+  if (g.feverLeft > 0) g.feverLeft = Math.max(0, g.feverLeft - dt);
+  g.world.fever = g.feverLeft > 0;
+  g.d.heat = g.world.fever ? FEVER.kitchen : 1;
 
   const held = [];
   if (pl.carry) held.push(pl.carry.dishId);
@@ -248,6 +274,9 @@ function near(pl, p) {
 
 // SOOTHE=0 to measure the shop that never answers anybody.
 const SOOTHE = process.env.SOOTHE !== '0';
+// COMBO=0 pays no run bonus, for measuring what the run is worth.
+const COMBO_OFF = process.env.COMBO === '0';
+const FEVER_OFF = process.env.FEVER === '0';
 
 // EVENT=<id> gives every day the same kind of day, which is the only way to
 // read one of them on its own: mixed in at its real odds a rainy day is one
@@ -295,6 +324,14 @@ function act(g) {
     if (d < bd) { bd = d; t = p; }
   }
   if (t && tryServe(t, pl.carry.dishId, false, pl.carry.rushed, g.world, pl.carry.age)) {
+    // The bot keeps the owner's run the way the game does, so the table can
+    // show what the combo is worth. A miss of any kind ends it, counted off
+    // the wallet's totals exactly as main.js counts them.
+    g.combo += 1;
+    if (g.combo > g.bestCombo) g.bestCombo = g.combo;
+    t.comboBonus = COMBO_OFF ? 0 : comboBonus(g.combo);
+    if (g.feverLeft > 0) { t.feverServed = true; }
+    else g.fever = Math.min(FEVER.full, g.fever + FEVER.perServe);
     pl.carry = null; g.cooldown = 0.28; return;
   }
   if (!anyoneWants(g.parties, pl.carry.dishId) && atPass(pl.x, pl.y)
@@ -322,6 +359,8 @@ function runDay(g) {
     // fixed cost.
     takings: rec.revenue !== undefined ? rec.revenue : g.wallet.money - before.money,
     cost: dailyCostOf(g.d),
+    bestCombo: g.bestCombo,
+    feverUsed: g.feverUsed,
     walked: Math.round(g.walked),
     money: g.wallet.money,
     satSum: rec.satSum || 0,
@@ -419,7 +458,7 @@ const ONLY = process.env.ONLY || '';
 for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
-  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  문전/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
+  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  문전/일  최고연속 피버/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
     + (SURVIVE ? '  버틴날' : ''));
   for (const size of ['small', 'mid', 'large']) {
     let ops = ops0;
@@ -436,7 +475,7 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     if (hand < 0 && !process.env.CEILING) { console.log(`${s.pyeong}평  (시작 자금 부족)`); continue; }
     let served = 0; let walk = 0; let take = 0; let net = 0; let walked = 0; let end = 0;
     let satSum = 0; let satCount = 0; let rep = 0; let lasted = 0;
-    let gripes = 0; let fixed = 0; let comped = 0; let door = 0;
+    let gripes = 0; let fixed = 0; let comped = 0; let door = 0; let combo = 0; let fever = 0;
     for (let r = 0; r < RUNS; r++) {
       const g = build(size, ops, 1234 + r * 7919);
       for (let dyn = 0; dyn < DAYS; dyn++) {
@@ -447,6 +486,8 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
         net += o.takings - o.cost; walked += o.walked;
         satSum += o.satSum; satCount += o.satCount;
         gripes += o.complaints; fixed += o.fixed; comped += o.comped;
+        combo += o.bestCombo; fever += o.feverUsed;
+        g.bestCombo = 0; g.combo = 0; g.feverUsed = 0; g.fever = 0; g.feverLeft = 0;
       }
       end += g.wallet.money;
       rep += g.progress.reputation;
@@ -457,6 +498,8 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
       `${String(s.pyeong).padStart(2)}평 ${f(hand)} ${f(dailyCostOf(derive(Object.assign(createProgress(), { day: Number(process.env.FROM_DAY || 1), shop: { size, owner: 'owner', look: 'wood' }, ops: { ...createProgress().ops, ...ops } }))))}`
       + ` ${(served / n).toFixed(1).padStart(8)} ${(walk / n).toFixed(1).padStart(7)}`
       + ` ${(door / n).toFixed(1).padStart(7)}`
+      + ` ${(combo / n).toFixed(1).padStart(6)}`
+      + ` ${(fever / n).toFixed(1).padStart(5)}`
       + ` ${f(take / n)} ${f(net / n)} ${f(walked / n)} ${f(end / RUNS)}`
       + ` ${(satCount ? satSum / satCount : 0).toFixed(2).padStart(5)}`
       + ` ${(rep / RUNS).toFixed(2).padStart(5)}`

@@ -11,7 +11,8 @@ import {
   clearKitchen, onShelf, FULL_SHOP, handState, SET_DOWN, SET_RELEASE,
   holdPush, COAST,
 } from '../src/sim/kitchen.js';
-import { createWallet, satisfactionOf, dailyCostOf } from '../src/sim/economy.js';
+import { createWallet, satisfactionOf, dailyCostOf, settleBill } from '../src/sim/economy.js';
+import { COMBO, comboBonus, comboStep } from '../src/data/heat.js';
 import {
   spawnInto, updateParty, tryServe, tryTakeOrder, tryCollect,
   needsOrderTaken, needsCollecting,
@@ -27,7 +28,7 @@ import {
   hitUpgrade, upgradeRowRect,
 } from '../src/render/settlement.js';
 import {
-  createProgress, derive, offers, buy, priceOf, canHireKitchen,
+  createProgress, derive, offers, buy, priceOf, canHireKitchen, recordDay,
 } from '../src/sim/progress.js';
 import {
   KITCHEN_ROLES, pushLift, rushOf, breakRate, warmth, BREAKAGE,
@@ -2549,6 +2550,51 @@ function fullService(w, p) {
   const paid = shutUp(900000, 1);
   check('a day that pays for itself wipes the slate', paid.progress.arrears === 0);
   check('and leaves the books with nothing to warn about', !paid.day.record.arrears);
+}
+
+{
+  // --- the run and the gauge ---------------------------------------------
+  //
+  // Both of these end up on the same bill, which is the whole reason they are
+  // worth testing: a bonus that is fine alone can be absurd on top of another.
+  const steps = COMBO.tiers.map((t) => t.at);
+  check('a plate on its own is not a run', comboBonus(1) === 0);
+  check('the run bonus never goes backwards',
+    steps.every((at, i) => i === 0 || comboBonus(at) > comboBonus(steps[i - 1])));
+  check('and it stops at the last step',
+    comboBonus(999) === COMBO.tiers[COMBO.tiers.length - 1].bonus);
+  check('the shop shouts once per step, not once per plate',
+    steps.every((at) => comboStep(at) > 0)
+    && [1, 4, 6, 8, 9, 11].every((n) => comboStep(n) === 0));
+
+  // The bill, with and without a run behind it. Everything else about the two
+  // tables is identical, so the only thing that can move the figure is the run.
+  const billWith = (bonus) => {
+    const w = createWallet();
+    const p = {
+      type: CUSTOMER_TYPES.soldier, ordered: ['tteokbokki'], patience: 34,
+      servedCount: 1, comboBonus: bonus,
+    };
+    // rand() returning 1 never leaves a tip, so the tip cannot blur the test.
+    settleBill(w, p, [], FULL_SHOP, () => 1);
+    return w.money;
+  };
+  check('no run leaves the bill alone', billWith(0) === billWith(undefined));
+  check('a run of ten is worth half the bill again',
+    Math.abs(billWith(0.5) / billWith(0) - 1.5) < 0.02);
+
+  // The books' high scores. A record broken is said once; the same day's
+  // figures the next night are no longer a record.
+  const prog = createProgress();
+  const night = { net: 50000, served: 20, bestCombo: 7 };
+  const first = recordDay(prog, night);
+  check('the first night breaks every record', first.net && first.served && first.combo);
+  const second = recordDay(prog, night);
+  check('and the same night again breaks none',
+    !second.net && !second.served && !second.combo);
+  check('the best figures are kept', prog.best.net === 50000 && prog.best.combo === 7);
+  check('a worse night does not lower them',
+    !recordDay(prog, { net: 10, served: 1, bestCombo: 1 }).net && prog.best.net === 50000);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
