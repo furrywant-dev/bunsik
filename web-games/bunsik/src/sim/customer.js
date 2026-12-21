@@ -8,6 +8,8 @@
 //   pay by kiosk      eat -> pay on the way out
 
 import { CUSTOMER_TYPES, rollCustomerType, canServe } from '../data/customers.js';
+import { patienceLift } from '../data/regulars.js';
+import { dueBack, forget, snub, remember } from './regulars.js';
 import { MENU } from '../data/menu.js';
 import { makeLook } from '../render/character.js';
 import { ENTRANCE, EXIT, TAKEAWAY, claimSeats, seatPos, seatKind } from './layout.js';
@@ -23,11 +25,15 @@ import { COMPLAINTS } from '../data/complaints.js';
 
 let nextSeed = 1;
 
-export function createParty(type, rand = Math.random, d = FULL_SHOP) {
+export function createParty(type, rand = Math.random, d = FULL_SHOP, regular = null) {
   const size = type.groupSize || 1;
   const members = [];
   for (let i = 0; i < size; i++) {
-    const seed = nextSeed++;
+    // A regular comes back as the same person. The face is drawn from a seed,
+    // so keeping the seed is the whole of it: without this they would be a
+    // stranger wearing a badge, which is not somebody you would be sorry to
+    // lose.
+    const seed = i === 0 && regular ? regular.seed : nextSeed++;
     members.push({
       look: makeLook(seed, (type.looks && type.looks[i]) || type.look || {}),
       walkT: Math.random() * 6,
@@ -40,7 +46,12 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP) {
   const choices = available.length ? available : type.wants;
   const ordered = [];
   for (let i = 0; i < (type.orderCount || 1); i++) {
-    ordered.push(choices[Math.floor(rand() * choices.length)]);
+    // The usual, for somebody who has a usual. This is what a regular is
+    // worth on the floor beyond the money: their order is known before they
+    // sit down, so a shop that watches the door can have it on already.
+    ordered.push(i === 0 && regular && d.dishes.has(regular.dish)
+      ? regular.dish
+      : choices[Math.floor(rand() * choices.length)]);
   }
 
   return {
@@ -58,7 +69,8 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP) {
     pop: 0,            // a short reaction: food arriving, a bill paid, giving up
     moving: false,
     state: 'entering',
-    patience: type.patience * (d.patience || 1),
+    regular,
+    patience: type.patience * (d.patience || 1) * (regular ? patienceLift(regular) : 1),
     timer: 0,
     billTimer: 0,
     gone: false,
@@ -77,23 +89,28 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP) {
 // why a small shop was almost impossible to lose money in — it filled by the
 // first lunchtime and then quietly turned the rest of the day away for free.
 export function spawnInto(parties, occupancy, rand = Math.random, forcedType = null,
-                          d = FULL_SHOP, out = null) {
-  let type = forcedType || rollCustomerType(rand, (t) => canServe(t, d));
+                          d = FULL_SHOP, out = null, book = null) {
+  // Somebody the shop knows, before anybody is drawn from the street. A
+  // regular who is due back takes the place of a stranger rather than
+  // arriving on top of one, so the book cannot quietly add custom: what it
+  // changes is who walks in, not how many.
+  const back = forcedType ? null : dueBack(book, rand, d, parties);
+  let type = back ? CUSTOMER_TYPES[back.type] : (forcedType || rollCustomerType(rand, (t) => canServe(t, d)));
   // A day when the wrong sort keep coming in. Drawn again from the difficult
   // ones only, so the shop meets the same cast it always does — just more of
   // the end of it that makes the room hard work.
-  if (!forcedType && type && d.rowdy && rand() < d.rowdy) {
+  if (!back && !forcedType && type && d.rowdy && rand() < d.rowdy) {
     type = rollCustomerType(rand, (t) => t.temper === 'bad' && canServe(t, d)) || type;
   }
   // A day that keeps sending one kind of person: a coach party, or everybody
   // wanting it in a bag. Drawn the same way the difficult days are, so the
   // shop still meets its own cast — just a lot more of one of them.
-  if (!forcedType && type && d.favour && rand() < d.favour.chance) {
+  if (!back && !forcedType && type && d.favour && rand() < d.favour.chance) {
     const want = CUSTOMER_TYPES[d.favour.type];
     if (want && canServe(want, d)) type = want;
   }
   if (!type) return null;
-  const party = createParty(type, rand, d);
+  const party = createParty(type, rand, d, back);
 
   if (type.takeaway) {
     party.tx = TAKEAWAY.x;
@@ -102,6 +119,13 @@ export function spawnInto(parties, occupancy, rand = Math.random, forcedType = n
     const keys = claimSeats(occupancy, type.groupSize || 1, d.tableCount);
     if (!keys) {
       if (out) out.full = type;
+      // Turned away at your own door is the worst way to lose one of them,
+      // and it has to count: a shop that could leave its regulars standing
+      // outside for free would have no reason to keep a seat free.
+      if (back) {
+        const lost = snub(book, back);
+        if (out) out.lostRegular = lost;
+      }
       return null;
     }
     keys.forEach((k) => occupancy.add(k));
@@ -206,6 +230,8 @@ function drain(p, dt, world, mult = 1) {
   if (p.patience <= 0) {
     cue(world, 'walkout');
     registerWalkout(world.wallet);
+    // And if it was somebody the shop knew, the shop no longer knows them.
+    p.lostRegular = forget(world.regulars, p);
     leave(p, world.occupancy, true);
     return true;
   }
@@ -260,6 +286,8 @@ export function updateParty(p, dt, world) {
         } else {
           p.payout = settleBill(world.wallet, p, world.parties, d, world.rand || Math.random);
           noteServed(world.day, p.payout.satisfaction);
+          p.wonRegular = remember(world.regulars, p, p.payout.satisfaction,
+            world.rand || Math.random);
           cue(world, 'coin');
           p.flash = 1.4;
           leave(p, world.occupancy, false);
@@ -273,6 +301,7 @@ export function updateParty(p, dt, world) {
       if (p.billTimer <= 0) {
         cue(world, 'unpaid');
         registerUnpaid(world.wallet);
+        p.lostRegular = forget(world.regulars, p);
         leave(p, world.occupancy, true);
       }
       break;
@@ -322,6 +351,8 @@ export function tryCollect(p, world) {
   const d = world.derived || FULL_SHOP;
   p.payout = settleBill(world.wallet, p, world.parties, d, world.rand || Math.random);
   noteServed(world.day, p.payout.satisfaction);
+  p.wonRegular = remember(world.regulars, p, p.payout.satisfaction,
+    world.rand || Math.random);
   p.flash = 1.4;
   leave(p, world.occupancy, false);
   return true;

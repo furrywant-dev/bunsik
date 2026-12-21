@@ -24,6 +24,7 @@ import {
   createSelfBar, fillSelfBar, useSelfBar, restockSelfBar,
 } from './sim/selfbar.js';
 import { CUSTOMER_TYPES } from './data/customers.js';
+import { createRegulars, startDayRegulars } from './sim/regulars.js';
 import { MENU } from './data/menu.js';
 import { makeLook, drawCharacter, drawRobot } from './render/character.js';
 import {
@@ -166,6 +167,9 @@ const game = {
   occupancy: new Set(),
   day: createDay(),
   progress: createProgress(),
+  // The shop's memory of people. Replaced wholesale when a save is read, so
+  // it is already last week's book by the time anybody walks in.
+  regulars: createRegulars(),
   derived: null,
   offers: [],
   helpers: [],
@@ -194,8 +198,10 @@ const game = {
   aimedAtHatch: false,
   breakT: 0,
   breakFlash: 0,
-  // How much is left of the note on the door saying somebody was turned away.
+  // How much is left of the note on the door saying somebody was turned away,
+  // and who it was if the shop knew them.
   doorFlash: 0,
+  doorLost: null,
   // The run of plates the owner has carried over without losing anybody, the
   // step of it last shouted about, and how long that shout has left.
   combo: 0,
@@ -296,6 +302,8 @@ function giveUpShop() {
   game.progress.arrears = 0;
   game.progress.closed = false;
   game.progress.extraHand = 0;
+  // The shop is somebody else's now, and nobody is their regular.
+  game.regulars = createRegulars();
   Object.assign(game.day, createDay());
   for (const p of game.parties) {
     for (const k of p.seatKeys) game.occupancy.delete(k);
@@ -516,23 +524,25 @@ function updateSpawns(dt) {
   if (game.pending.length && game.spawnTimer < every - 1.1) {
     const type = game.pending.shift();
     const why = {};
-    const res = spawnInto(game.parties, game.occupancy, Math.random, type, game.derived, why);
+    const res = spawnInto(game.parties, game.occupancy, Math.random, type, game.derived, why,
+      game.regulars);
     if (res) noteArrival(game.day, res.party.type.id);
-    else if (why.full) turnedAwayAtDoor();
+    else if (why.full) turnedAwayAtDoor(why.lostRegular);
   }
   if (game.spawnTimer > 0) return;
   game.spawnTimer = every;
 
   const why = {};
-  const res = spawnInto(game.parties, game.occupancy, Math.random, null, game.derived, why);
+  const res = spawnInto(game.parties, game.occupancy, Math.random, null, game.derived, why,
+    game.regulars);
   if (!res) {
     // Full. Somebody looked in, saw no seat and went somewhere else: it costs
     // the shop its name now rather than nothing at all, and it is said on the
     // door so the owner knows it happened.
-    if (why.full) turnedAwayAtDoor();
+    if (why.full) turnedAwayAtDoor(why.lostRegular);
     return;
   }
-  cue('arrive');
+  cue(res.party.regular ? 'regular' : 'arrive');
   noteArrival(game.day, res.party.type.id);
   if (res.companion) game.pending.push(res.companion);
 }
@@ -540,9 +550,13 @@ function updateSpawns(dt) {
 // Nobody came in because there was nowhere to put them. Counted against the
 // shop's name at the end of the day, and said at the door at the time: a loss
 // the player never sees is a loss they cannot do anything about.
-function turnedAwayAtDoor() {
+function turnedAwayAtDoor(lostRegular = null) {
   registerTurnedAway(game.wallet);
   game.doorFlash = 1;
+  // Losing a regular on the doorstep is a different loss from losing a
+  // stranger, and it is said differently: the door flashes either way, but
+  // this one says who it was.
+  if (lostRegular) game.doorLost = lostRegular;
   cue('walkout');
 }
 
@@ -638,6 +652,10 @@ function nextDay() {
   game.comboBest = 0;
   game.comboShoutT = 0;
   game.missSeen = game.wallet.walkouts + game.wallet.unpaid + (game.wallet.turnedAway || 0);
+  // Who was won and who was lost is cleared as the shutters go up, not as
+  // they come down: the books report last night, and a tally wiped at
+  // closing time is a tally the player never reads.
+  startDayRegulars(game.regulars);
   if (!FEVER.keepOvernight) game.fever = 0;
   game.feverLeft = 0;
   game.feverUsed = 0;
@@ -898,6 +916,7 @@ function update(dt) {
   }
 
   game.doorFlash = Math.max(0, (game.doorFlash || 0) - dt * 0.8);
+  if (game.doorFlash <= 0) game.doorLost = null;
   if (!game.kitchenView) {
     updatePlayer(dt);
     // Stood at the hatch with nothing to carry and nothing waiting on it: the
@@ -926,6 +945,7 @@ function update(dt) {
     game.feverShoutT += dt;
   }
   world.fever = game.feverLeft > 0;
+  world.regulars = game.regulars;
   world.bestCombo = game.comboBest;
   world.feverUsed = game.feverUsed;
   if (game.derived) game.derived.heat = world.fever ? FEVER.kitchen : 1;
@@ -1392,9 +1412,20 @@ function render() {
   if (game.doorFlash > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, game.doorFlash);
-    text(ctx, say('floor.noSeat'), WORLD_W - 18, ENTRANCE.y - 96, {
-      size: 15, color: '#ff8f6b', stroke: 'rgba(0,0,0,.6)',
-      align: 'right', weight: 800,
+    const lost = game.doorLost;
+    const line = lost ? say('floor.noSeatRegular', { who: nameOf(CUSTOMER_TYPES[lost.type]) })
+      : say('floor.noSeat');
+    // On a dark strip rather than on the room. It is written beside the door,
+    // which is where the people are: in a full shop the bare words landed on
+    // top of a head and a bubble, and the one sentence saying the shop just
+    // lost somebody was the hardest thing on the screen to read.
+    const w = textWidth(ctx, line, 15, 800) + 22;
+    const x = WORLD_W - 12 - w;
+    const y = ENTRANCE.y - 172;
+    fillRound(ctx, x, y, w, 25, 12, 'rgba(32,18,22,.72)');
+    text(ctx, line, x + w / 2, y + 18, {
+      size: 15, color: lost ? '#ff8aa8' : '#ffb39b',
+      align: 'center', weight: 800,
     });
     ctx.restore();
   }
@@ -1750,6 +1781,8 @@ game.world = {
   // the shop has built, which is the only thing besides the money that
   // survives closing time.
   day: game.day, progress: game.progress,
+  // And the shop's memory of people, which outlives both.
+  regulars: null,
   // What happened this tick that nobody asked for: somebody walked out, a
   // table paid up. Drained once a frame and then forgotten.
   cues: [],

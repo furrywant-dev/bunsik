@@ -3,13 +3,14 @@
 // name of what somebody ordered.
 
 import { drawCharacter, drawDish } from './character.js';
-import { bubble, meter, text, textWidth, circle } from './draw.js';
+import { bubble, meter, text, textWidth, circle, fillRound } from './draw.js';
 import { ready, drawSprite } from './atlas.js';
 import { STATUS_ART, FEELING_ART } from '../data/sprites.js';
 import { TEMPERS } from '../data/customers.js';
 import { COMPLAINTS } from '../data/complaints.js';
 import { MENU } from '../data/menu.js';
 import { say, nameOf } from '../i18n.js';
+import { REGULARS } from '../data/regulars.js';
 
 // Once they have a seat and have stopped walking, they are sitting in it.
 // A restless child never is, which is the point of them.
@@ -311,6 +312,15 @@ export function drawPartyOverlay(ctx, p, keepOut = null) {
 
   // Walking out on the bill. Drawn over the cross face rather than beside it,
   // because it is the same person and the worse of the two facts.
+  // Somebody the shop knew, walking out. Said over the cross face, because
+  // what it costs is not today's bill.
+  if (p.state === 'leaving' && p.lostRegular) {
+    text(ctx, say('party.lostRegular'), hx, hy + 14, {
+      size: 13, color: '#ff8aa8', stroke: 'rgba(0,0,0,.6)',
+      align: 'center', weight: 800,
+    });
+  }
+
   if (p.state === 'leaving' && p.angry && walkedOut) {
     bubble(ctx, hx, hy, 70, 42, '#ffe3e6');
     if (!statusIcon(ctx, 'unpaid', hx, hy - 35)) {
@@ -318,6 +328,23 @@ export function drawPartyOverlay(ctx, p, keepOut = null) {
         size: 13, color: '#c22a3f', align: 'center', baseline: 'middle', weight: 800,
       });
     }
+  }
+
+  // Somebody the shop knows. A small tag on the shoulder rather than another
+  // bubble over the head: it has to be legible at a glance in a full room and
+  // never in the way of the order, which is the thing being read. It counts
+  // the visits, because 'this one has been in nine times' is what makes
+  // losing them feel like something.
+  if (p.regular && p.state !== 'leaving') {
+    const n = Math.min(p.regular.visits || 1, REGULARS.visitsShown);
+    const label = `\u2665${n}${(p.regular.visits || 1) > REGULARS.visitsShown ? '+' : ''}`;
+    const w = textWidth(ctx, label, 12, 800) + 12;
+    const x = hx + 20;
+    const y = topY - 48;
+    fillRound(ctx, x, y, w, 17, 8.5, 'rgba(214,51,95,.92)');
+    text(ctx, label, x + w / 2, y + 13, {
+      size: 12, color: '#fff', align: 'center', weight: 800,
+    });
   }
 
   // Last, and above everything else they might be showing: a hand up is the
@@ -334,7 +361,13 @@ export function drawPartyOverlay(ctx, p, keepOut = null) {
     text(ctx, `+${p.payout.amount.toLocaleString()}`, p.x, topY - 96 - t * 34, {
       size: 22, color: '#ffd166', stroke: '#4a3418', align: 'center', weight: 800,
     });
-    if (p.payout.patron) {
+    if (p.wonRegular) {
+      // Said where the money is said, on the way out, because that is the
+      // moment it happened and the one place the player is already looking.
+      text(ctx, say('party.newRegular'), p.x, topY - 72 - t * 34, {
+        size: 15, color: '#ffb3c8', stroke: '#5a1428', align: 'center', weight: 800,
+      });
+    } else if (p.payout.patron) {
       text(ctx, say('party.covered'), p.x, topY - 72 - t * 34, {
         size: 14, color: '#9be8c6', stroke: '#1e4536', align: 'center', weight: 700,
       });

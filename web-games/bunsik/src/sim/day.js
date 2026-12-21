@@ -255,6 +255,13 @@ function closeDay(day, world) {
     // game rather than the day — the day never sees a plate — and handed
     // over here.
     rushBonus: day.rushBonus || 0,
+    // The shop's memory of people, as it stands tonight and as it moved
+    // today. Three numbers rather than the book itself: the settlement is a
+    // picture of one evening and must not hold a live reference to a thing
+    // that keeps changing after it is drawn.
+    regulars: world.regulars ? world.regulars.list.length : 0,
+    regularsWon: world.regulars ? world.regulars.gained.length : 0,
+    regularsLost: world.regulars ? world.regulars.lost.length : 0,
     bestCombo: world.bestCombo || 0,
     feverUsed: world.feverUsed || 0,
     dishes: day.dishes || {},

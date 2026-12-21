@@ -13,6 +13,10 @@ import {
 } from '../src/sim/kitchen.js';
 import { createWallet, satisfactionOf, dailyCostOf, settleBill } from '../src/sim/economy.js';
 import { COMBO, comboBonus, comboStep } from '../src/data/heat.js';
+import { REGULARS, patienceLift, payLift } from '../src/data/regulars.js';
+import {
+  createRegulars, startDayRegulars, dueBack, remember, forget, snub,
+} from '../src/sim/regulars.js';
 import {
   spawnInto, updateParty, tryServe, tryTakeOrder, tryCollect,
   needsOrderTaken, needsCollecting,
@@ -2666,6 +2670,81 @@ function fullService(w, p) {
   };
   check('a rush got through clean pays', clean(true) === RUSH_BONUS * 2);
   check('but a shop that served nobody is paid nothing', clean(false) === 0);
+}
+
+// --- the shop's memory of people -------------------------------------------
+//
+// A regular is the only thread the shop keeps between days, so the two things
+// that have to hold are that it is hard to gain one and easy to lose one.
+{
+  const book = createRegulars();
+  const party = (dish = 'tteokbokki', type = CUSTOMER_TYPES.office_worker) => ({
+    type, ordered: [dish], servedCount: 1,
+    members: [{ look: { seed: 77 } }],
+  });
+
+  check('a bad table wins nobody',
+    remember(book, party(), REGULARS.winsAt - 0.01, () => 0) === null);
+  check('and a good one only sometimes',
+    remember(book, party(), 1, () => REGULARS.winChance + 0.001) === null);
+  const won = remember(book, party(), 1, () => 0);
+  check('but it does happen', !!won && book.list.length === 1 && book.gained.length === 1);
+  check('and the shop remembers the order and the face',
+    won.dish === 'tteokbokki' && won.seed === 77 && won.visits === 1);
+
+  // The book is small on purpose: past its size, a full house wins nobody.
+  while (book.list.length < REGULARS.max) remember(book, party(), 1, () => 0);
+  check('the book fills up',
+    book.list.length === REGULARS.max
+    && remember(book, party(), 1, () => 0) === null);
+
+  // Coming back counts the visit rather than adding a second entry for the
+  // same person, and what they are worth grows with it and then stops.
+  const again = { ...party(), regular: book.list[0] };
+  remember(book, again, 1, () => 0);
+  check('a return is a visit, not a second person',
+    book.list.length === REGULARS.max && book.list[0].visits === 2);
+  check('being known is worth more each time, up to a point',
+    patienceLift({ visits: 1 }) === 1
+    && patienceLift({ visits: 3 }) > patienceLift({ visits: 2 })
+    && patienceLift({ visits: 400 }) === REGULARS.patienceCap
+    && payLift({ visits: 400 }) === REGULARS.payCap);
+
+  // And losing one. Walking out, or being turned away at the door.
+  const had = book.list.length;
+  check('a walkout costs the shop a regular',
+    !!forget(book, again) && book.list.length === had - 1 && book.lost.length === 1);
+  check('and losing them twice is not possible', forget(book, again) === null);
+  // Turned away at a full door is a lesser loss, and has to be: a busy shop
+  // does it a dozen times a day, and at one strike the book emptied nightly
+  // however well the room was run.
+  const old_ = book.list[0];
+  old_.visits = 3;
+  check('a full house costs a long-standing regular a visit, not the shop',
+    snub(book, old_) === null && old_.visits === 2 && book.list.includes(old_));
+  const new_ = book.list[1];
+  new_.visits = 1;
+  check('but somebody who came once does not come again',
+    !!snub(book, new_) && !book.list.includes(new_));
+
+  // Who is due back. Nobody whose dish is off the menu, and nobody already
+  // sitting in the room: a shop cannot meet the same person twice at once.
+  const d = { ...FULL_SHOP, dishes: new Set(['tteokbokki']) };
+  const only = createRegulars([
+    { id: 1, type: 'office_worker', dish: 'tteokbokki', seed: 1, visits: 1 },
+    { id: 2, type: 'office_worker', dish: 'jjolmyeon', seed: 2, visits: 1 },
+  ]);
+  const back = dueBack(only, () => 0, d, []);
+  check('only somebody whose order is still on', back && back.id === 1);
+  check('and not one who is already in the room',
+    dueBack(only, () => 0, d, [{ regular: { id: 1 } }]) === null);
+  check('an empty book sends nobody', dueBack(createRegulars(), () => 0, d, []) === null);
+
+  // The day's tally is cleared as the shutters go up, not as they come down:
+  // the books report last night.
+  startDayRegulars(only);
+  check('the night\'s tally is cleared in the morning',
+    only.gained.length === 0 && only.lost.length === 0 && only.list.length === 2);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);

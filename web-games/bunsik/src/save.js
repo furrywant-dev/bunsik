@@ -20,6 +20,9 @@ import { SHOP_LOOKS, DEFAULT_LOOK } from './data/looks.js';
 import { OWNER_CHOICES } from './data/sprites.js';
 import { MENU } from './data/menu.js';
 import { DAY_EVENTS } from './data/events.js';
+import { CUSTOMER_TYPES } from './data/customers.js';
+import { REGULARS } from './data/regulars.js';
+import { createRegulars } from './sim/regulars.js';
 import { LANGS, getLang, setLang } from './i18n.js';
 
 export const SAVE_KEY = 'bunsik.save';
@@ -149,6 +152,12 @@ export function serialize(game) {
       served: (p.best && p.best.served) || 0,
       combo: (p.best && p.best.combo) || 0,
     },
+    // The shop's memory of people. Written the same way and for the same
+    // reason: a save from before regulars existed reads an empty book, and
+    // nobody loses a fortnight's shop to gain one.
+    regulars: (game.regulars && game.regulars.list ? game.regulars.list : []).map((r) => ({
+      id: r.id, type: r.type, dish: r.dish, seed: r.seed, visits: r.visits,
+    })),
     shop: { ...p.shop },
     // What to point at in the shop tomorrow. Bought at the books and shown the
     // morning after, so closing the tab in between is exactly when it is
@@ -303,6 +312,22 @@ export function deserialize(text) {
     served: intIn(rb.served, 0, 1e9) || 0,
     combo: intIn(rb.combo, 0, 1e6) || 0,
   };
+  // The book of regulars, read one entry at a time: anything misspelt, or
+  // naming a person or a dish this build has never heard of, is dropped and
+  // the rest of the book still stands. A regular is a nicety, and no part of
+  // it is worth refusing to open a shop over.
+  const regulars = (Array.isArray(raw.regulars) ? raw.regulars : [])
+    .slice(0, REGULARS.max)
+    .map((r) => (r && typeof r === 'object' ? {
+      id: intIn(r.id, 1, 1e9),
+      type: CUSTOMER_TYPES[r.type] ? r.type : null,
+      dish: MENU[r.dish] ? r.dish : null,
+      seed: intIn(r.seed, 0, 1e9) ?? 0,
+      visits: intIn(r.visits, 1, 1e6) || 1,
+      last: 1,
+    } : null))
+    .filter((r) => r && r.id && r.type && r.dish);
+
   const staff = intIn(ro.staff, 0, STAFF.max);
   const robots = intIn(ro.robots, 0, ROBOT.max);
   if (staff === null || robots === null) return null;
@@ -325,6 +350,7 @@ export function deserialize(text) {
     arrears,
     extraHand,
     best,
+    regulars,
     shop,
     focus,
     lang,
@@ -370,6 +396,7 @@ export function applySave(game, state) {
   game.progress.arrears = state.arrears || 0;
   game.progress.extraHand = state.extraHand || 0;
   game.progress.best = state.best || { net: 0, served: 0, combo: 0 };
+  game.regulars = createRegulars(state.regulars || []);
   game.progress.closed = (state.arrears || 0) >= BROKE.grace;
   game.progress.shop = { ...game.progress.shop, ...state.shop };
   game.focus = state.focus || null;

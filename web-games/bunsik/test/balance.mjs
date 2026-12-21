@@ -21,6 +21,7 @@ import { applyEvent, DAY_EVENTS } from '../src/data/events.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
 import { comboBonus, FEVER } from '../src/data/heat.js';
+import { createRegulars, startDayRegulars } from '../src/sim/regulars.js';
 import { SHOP_SIZES } from '../src/data/shops.js';
 import { KITCHEN_ROLES, KITCHEN_ROLE_IDS, pushLift } from '../src/data/kitchen-crew.js';
 import { inHandOf } from '../src/render/start.js';
@@ -79,6 +80,9 @@ function build(size, ops, seed) {
     fever: 0,
     feverLeft: 0,
     feverUsed: 0,
+    // The shop's memory of people. REGULARS=0 runs the same days with nobody
+    // ever coming back, which is how much they are worth.
+    regulars: process.env.REGULARS === '0' ? null : createRegulars(),
   };
   // Standing over the head cook all service, with the floor left to whoever
   // was hired for it. The extreme of the choice, which is what makes it
@@ -88,6 +92,7 @@ function build(size, ops, seed) {
   g.world = {
     parties: g.parties, wallet, occupancy: g.occupancy, derived: d, cues: [],
     day: g.day, progress,
+    regulars: null,
     // The tip is the one coin-toss in a bill, and left on Math.random it was
     // worth a few per cent of the day either way — enough to swamp the thing
     // being measured. Seeded, two tables differ only by what was changed.
@@ -95,6 +100,7 @@ function build(size, ops, seed) {
   };
   g.day.number = Number(process.env.FROM_DAY || 1);
   g.progress.day = g.day.number;
+  g.world.regulars = g.regulars;
   g.d = applyEvent(derive(progress), EVENT, rng(seed ^ 0x9e3779b9));
   g.world.derived = g.d;
   g.helpers = createHelpers(g.d, []);
@@ -159,14 +165,14 @@ function stepKitchen(g, dt) {
     if (g.pending.length && g.spawnTimer < every - 1.1) {
       const t = g.pending.shift();
       const why = {};
-      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d, why);
+      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d, why, g.regulars);
       if (r) noteArrival(g.day, r.party.type.id);
       else if (why.full) g.wallet.turnedAway = (g.wallet.turnedAway || 0) + 1;
     }
     if (g.spawnTimer <= 0) {
       g.spawnTimer = every;
       const why = {};
-      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d, why);
+      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d, why, g.regulars);
       if (r) {
         noteArrival(g.day, r.party.type.id);
         if (r.companion) g.pending.push(r.companion);
@@ -247,14 +253,14 @@ function step(g, dt) {
     if (g.pending.length && g.spawnTimer < every - 1.1) {
       const t = g.pending.shift();
       const why = {};
-      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d, why);
+      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d, why, g.regulars);
       if (r) noteArrival(g.day, r.party.type.id);
       else if (why.full) g.wallet.turnedAway = (g.wallet.turnedAway || 0) + 1;
     }
     if (g.spawnTimer <= 0) {
       g.spawnTimer = every;
       const why = {};
-      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d, why);
+      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d, why, g.regulars);
       if (r) {
         noteArrival(g.day, r.party.type.id);
         if (r.companion) g.pending.push(r.companion);
@@ -375,6 +381,7 @@ function runDay(g) {
     reputation: g.progress.reputation,
   };
   startNextDay(g.day, g.world);
+  startDayRegulars(g.regulars);
   if (EVENT) g.day.event = EVENT;
   // What a player does on the settlement screen with money in hand: take on
   // another pair of hands, while two days' wages are still covered.
@@ -462,7 +469,7 @@ const ONLY = process.env.ONLY || '';
 for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
-  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  문전/일  최고연속 피버/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
+  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  문전/일  최고연속 피버/일  단골  단골방문  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
     + (SURVIVE ? '  버틴날' : ''));
   for (const size of ['small', 'mid', 'large']) {
     let ops = ops0;
@@ -480,6 +487,11 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     let served = 0; let walk = 0; let take = 0; let net = 0; let walked = 0; let end = 0;
     let satSum = 0; let satCount = 0; let rep = 0; let lasted = 0;
     let gripes = 0; let fixed = 0; let comped = 0; let door = 0; let combo = 0; let fever = 0;
+    // The book of regulars at the end of each day, and the visits on it: a
+    // shop whose book is four people who have each been in once is not the
+    // shop a book of four nine-timers is, and the two read the same without
+    // the second figure.
+    let book = 0; let visits = 0;
     for (let r = 0; r < RUNS; r++) {
       const g = build(size, ops, 1234 + r * 7919);
       for (let dyn = 0; dyn < DAYS; dyn++) {
@@ -491,6 +503,8 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
         satSum += o.satSum; satCount += o.satCount;
         gripes += o.complaints; fixed += o.fixed; comped += o.comped;
         combo += o.bestCombo; fever += o.feverUsed;
+        book += g.regulars ? g.regulars.list.length : 0;
+        visits += g.regulars ? g.regulars.list.reduce((a, r) => a + r.visits, 0) : 0;
         g.bestCombo = 0; g.combo = 0; g.feverUsed = 0; g.fever = 0; g.feverLeft = 0;
       }
       end += g.wallet.money;
@@ -504,6 +518,8 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
       + ` ${(door / n).toFixed(1).padStart(7)}`
       + ` ${(combo / n).toFixed(1).padStart(6)}`
       + ` ${(fever / n).toFixed(1).padStart(5)}`
+      + ` ${(book / n).toFixed(1).padStart(5)}`
+      + ` ${(book ? visits / book : 0).toFixed(1).padStart(8)}`
       + ` ${f(take / n)} ${f(net / n)} ${f(walked / n)} ${f(end / RUNS)}`
       + ` ${(satCount ? satSum / satCount : 0).toFixed(2).padStart(5)}`
       + ` ${(rep / RUNS).toFixed(2).padStart(5)}`

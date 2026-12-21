@@ -312,6 +312,19 @@ function drawCounts(ctx, record) {
     // business: it buys nothing and unlocks nothing, and it is the number
     // somebody will try to beat tomorrow.
     { label: say('settle.bestCombo'), value: String(record.bestCombo || 0), color: '#ff7a3d' },
+    // How many people the shop can now call its own, and which way that
+    // moved today. The only figure on the screen that is about tomorrow's
+    // customers rather than today's: a shop losing one a night is a shop
+    // whose takings have not fallen yet.
+    {
+      label: say('settle.regulars'),
+      value: String(record.regulars || 0),
+      color: (record.regularsLost || 0) > (record.regularsWon || 0) ? '#c22a3f'
+        : (record.regularsWon || 0) > 0 ? '#1f6f52' : '#8a8070',
+      mark: (record.regularsWon || 0) || (record.regularsLost || 0)
+        ? `${record.regularsWon ? `+${record.regularsWon}` : ''}${record.regularsLost ? `-${record.regularsLost}` : ''}`
+        : '',
+    },
     {
       label: say('settle.word'),
       value: rep === null ? '-' : `${Math.round(rep * 100)}%`,
@@ -320,21 +333,32 @@ function drawCounts(ctx, record) {
       mark: rep === null || Math.abs(step) <= 0.004 ? '' : step > 0 ? '\u25b2' : '\u25bc',
     },
   ];
-  const TILE = { w: 68, gap: 2.8 };
+  // The boxes share the width of the books above them, however many there
+  // are. Written as a share rather than a number so that adding one is a
+  // one-line change and not a round of measuring: the row has grown from four
+  // to seven and each time the figure inside had to be shrunk by hand.
+  const gap = 2.8;
+  const TILE = { w: (422 - gap * (stats.length - 1)) / stats.length, gap };
+  const size = TILE.w >= 66 ? 22 : TILE.w >= 56 ? 19 : 17;
   stats.forEach((s, i) => {
     const sx = PX + 40 + i * (TILE.w + TILE.gap);
     const mid = sx + TILE.w / 2;
     fillRound(ctx, sx, PY + 214, TILE.w, 62, 10, '#f1e8d8');
     text(ctx, s.value, mid, PY + 249, {
-      size: 22, color: s.color, align: 'center', weight: 800,
+      size, color: s.color, align: 'center', weight: 800,
     });
     if (s.mark) {
-      text(ctx, s.mark, sx + TILE.w - 6, PY + 232, {
-        size: 11, color: s.color, align: 'right', weight: 800,
+      text(ctx, s.mark, sx + TILE.w - 5, PY + 232, {
+        size: 10.5, color: s.color, align: 'right', weight: 800,
       });
     }
+    // The label is shrunk to fit its own box rather than being allowed to run
+    // into the next one: 'regulars' and '최고 연속' are not the same width and
+    // neither is any pair of them in the other language.
+    const lw = textWidth(ctx, s.label, 11, 600);
     text(ctx, s.label, mid, PY + 268, {
-      size: 11, color: '#8a8070', align: 'center', weight: 600,
+      size: 11 * Math.min(1, (TILE.w - 6) / Math.max(1, lw)),
+      color: '#8a8070', align: 'center', weight: 600,
     });
   });
 

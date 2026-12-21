@@ -7,6 +7,7 @@ import { regard } from './complaint.js';
 import { ORDER_MODES, PAY_MODES, STAFF, ROBOT } from '../data/operations.js';
 import { kitchenWages } from '../data/kitchen-crew.js';
 import { FEVER } from '../data/heat.js';
+import { payLift } from '../data/regulars.js';
 
 const DEFAULT_OPS = {
   orderMode: ORDER_MODES.inperson,
@@ -95,6 +96,11 @@ export function settleBill(wallet, party, parties, d = FULL_SHOP, rand = Math.ra
   // rather than read here, because the bill falls due some seconds after the
   // food did and the run has moved on by then.
   if (party.comboBonus) amount = Math.round(amount * (1 + party.comboBonus));
+  // Somebody who eats here. They spend a touch more each time they come, and
+  // it stops well short of anything a shop could live on: what a regular is
+  // worth is that they wait, that their order is known before they sit down,
+  // and that they are there tomorrow — not the few hundred won on the bill.
+  if (party.regular) amount = Math.round(amount * payLift(party.regular));
 
   wallet.money += amount;
   wallet.served += 1;
