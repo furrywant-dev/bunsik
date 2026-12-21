@@ -12,6 +12,7 @@ import { say, nameOf, hintOf } from '../i18n.js';
 import { MORALE, BROKE } from '../data/operations.js';
 import { DAY_EVENTS } from '../data/events.js';
 import { topDishOf } from '../sim/day.js';
+import { skillOf } from '../data/crew-skill.js';
 
 const PANEL = { w: 940, h: 560 };
 const PX = WORLD_W / 2 - PANEL.w / 2;
@@ -273,7 +274,16 @@ function drawCrew(ctx, crew) {
   const color = keen ? '#1f6f52' : flagging ? '#c22a3f' : '#8a8070';
   // Under the day's profit, not across it: the profit is set in 38 and a line
   // eight pixels below its baseline sat inside it.
-  text(ctx, say('crew.count', { n: crew.staff }), PX + 40, PY + 205, {
+  // How much of the job they have between them, as one figure. On the night
+  // somebody is taken on it reads nought, which is the point: the line says
+  // what a fortnight of keeping them would be worth.
+  const hands = Array.isArray(crew.hands) ? crew.hands.slice(0, crew.staff) : [];
+  const learned = hands.length
+    ? hands.reduce((sum, h) => sum + skillOf(h.jobs || 0), 0) / hands.length
+    : 0;
+  text(ctx, say('crew.countSkill', {
+    n: crew.staff, s: Math.round(learned * 100),
+  }), PX + 40, PY + 205, {
     size: 13, color: '#8a8070', weight: 600,
   });
   text(ctx, word, PX + 462, PY + 205, {

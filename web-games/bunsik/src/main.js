@@ -47,8 +47,10 @@ import {
 } from './render/settlement.js';
 import {
   createProgress, derive, offers, buy, restDay, moraleOf, recordDay,
+  kitchenLearned, noteShift,
 } from './sim/progress.js';
 import { applyEvent, DAY_EVENTS } from './data/events.js';
+import { skillOf } from './data/crew-skill.js';
 import { pickStore, loadGame, saveGame, clearSave, applySave } from './save.js';
 import { loadSheets, allSettled, loadProgress } from './render/atlas.js';
 import { drawBoot } from './render/boot.js';
@@ -639,6 +641,7 @@ function nextDay() {
   // Last night's bonus is felt from this morning; the day itself then takes
   // its own bite out of them.
   restDay(game.progress);
+  noteShift(game.progress);
   // The day turns over first: the shop has to be built for the day it is
   // about to open, not for the one that just closed.
   startNextDay(game.day, game.world);
@@ -941,7 +944,11 @@ function update(dt) {
   if (game.player.carry) held.push(game.player.carry.dishId);
   for (const h of game.helpers) if (h.carry) held.push(h.carry.dishId);
   syncOrders(game.kitchen, game.parties, held, game.derived);
-  if (updateKitchen(game.kitchen, dt, game.derived)) cue('ready');
+  if (updateKitchen(game.kitchen, dt, game.derived)) {
+    cue('ready');
+    // Whoever is back there has one more plate behind them now.
+    kitchenLearned(game.progress, game.derived.kitchenHired);
+  }
   // The practice opening: one customer, one order, and nothing else running.
   // The clock is stopped, nobody else comes in, nobody runs out of patience
   // and no bill falls due, so the first thing anyone is asked to do is served
@@ -1240,6 +1247,22 @@ function drawGoalShout() {
 // Drawn under the clock on the right rather than across the middle: it has to
 // be readable while the room is busy, and the middle of the screen is where
 // the room is.
+// How far along a pair of hands is, as three pips. Small, dark-rimmed and
+// right over the head, so it reads at a glance in a room full of people and
+// disappears the moment nobody is looking for it.
+function drawPips(ctx, x, y, t) {
+  const n = 3;
+  const gap = 9;
+  const left = x - (gap * (n - 1)) / 2;
+  for (let i = 0; i < n; i++) {
+    // Each pip is a third of the way, and fills as that third is earned.
+    const got = Math.max(0, Math.min(1, t * n - i));
+    circle(ctx, left + i * gap, y, 3.6, 'rgba(0,0,0,.42)');
+    circle(ctx, left + i * gap, y, 2.6,
+      got >= 0.999 ? '#f2c14a' : got > 0 ? 'rgba(242,193,74,.5)' : 'rgba(255,255,255,.34)');
+  }
+}
+
 function drawRush(barX) {
   const d = game.day;
   if (d.phase !== 'service') return;
@@ -1598,6 +1621,14 @@ function render() {
           facing: d.helper.facing, turn: d.helper.facingVis,
           walkT: d.helper.walkT, moving: d.helper.moving, carry: d.helper.carry, apron: true,
         });
+        // Three pips over the head, filling up as they learn the job. The
+        // whole reason a part-timer is now a person rather than a number is
+        // that two of them can differ, and that only works if the floor says
+        // which is which without being asked. Stood down when they are
+        // flagging: the sagging dots sit at the same height and matter more.
+        if (d.helper.hand && !(d.helper.flagging && !d.helper.carry)) {
+          drawPips(ctx, d.helper.x, d.helper.y - 102, skillOf(d.helper.hand.jobs || 0));
+        }
         // Somebody standing about when there is a stove going needs an
         // explanation on the spot, or it reads as the game being broken.
         if (d.helper.flagging && !d.helper.carry) {
@@ -1662,7 +1693,10 @@ function drawOverlays() {
   }
   if (game.day.phase === 'settlement') {
     drawSettlement(ctx, game.day.record, game.offers, game.wallet, game.elapsed,
-      { staff: game.progress.ops.staff, morale: moraleOf(game.progress) }, game.ad,
+      {
+        staff: game.progress.ops.staff, morale: moraleOf(game.progress),
+        hands: game.progress.hands || [],
+      }, game.ad,
       game.bought, dailyCostOf(game.derived), game.derived, adsBlocked());
   }
   // Over everything, including the settlement: while this is up, nothing

@@ -16,7 +16,9 @@ import { createWallet, dailyCostOf } from '../src/sim/economy.js';
 import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, needsSoothing, trySoothe } from '../src/sim/customer.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
 import { createDay, updateDay, startNextDay, snapshotWallet, noteArrival, spawnIntervalFor } from '../src/sim/day.js';
-import { createProgress, derive, buy, offers } from '../src/sim/progress.js';
+import { createProgress, derive, buy, offers, kitchenLearned, noteShift } from '../src/sim/progress.js';
+import { SKILL } from '../src/data/crew-skill.js';
+if (process.env.SKILL === '0') SKILL.off = true;
 import { applyEvent, DAY_EVENTS } from '../src/data/events.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
@@ -170,7 +172,7 @@ function stepKitchen(g, dt) {
   const held = [];
   for (const h of g.helpers) if (h.carry) held.push(h.carry.dishId);
   syncOrders(g.kitchen, g.parties, held, g.d);
-  updateKitchen(g.kitchen, dt, g.d);
+  if (updateKitchen(g.kitchen, dt, g.d)) kitchenLearned(g.progress, g.d.kitchenHired);
   if (g.day.phase === 'service') {
     const every = spawnIntervalFor(g.day, g.d);
     g.spawnTimer -= dt;
@@ -257,7 +259,7 @@ function step(g, dt) {
   if (pl.carry) held.push(pl.carry.dishId);
   for (const h of g.helpers) if (h.carry) held.push(h.carry.dishId);
   syncOrders(g.kitchen, g.parties, held, g.d);
-  updateKitchen(g.kitchen, dt, g.d);
+  if (updateKitchen(g.kitchen, dt, g.d)) kitchenLearned(g.progress, g.d.kitchenHired);
   // No practice opening: this is a balance run, not a first-timer's day.
   if (g.day.phase === 'service') {
     const every = spawnIntervalFor(g.day, g.d);
@@ -394,6 +396,7 @@ function runDay(g) {
     goalPay: rec.goalPay || 0,
     reputation: g.progress.reputation,
   };
+  noteShift(g.progress);
   startNextDay(g.day, g.world);
   if (process.env.GOALS === '0') g.day.goals = [];
   startDayRegulars(g.regulars);

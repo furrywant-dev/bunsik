@@ -15,6 +15,7 @@ import {
 } from './customer.js';
 import { seatPos, keepOffCounter, idleSpot, PASS, SELF_BAR } from './layout.js';
 import { restockSelfBar, needsRestock } from './selfbar.js';
+import { speedLift, waitLift } from '../data/crew-skill.js';
 
 // Where they wait between jobs. Only the x is fixed: the y comes from the
 // room, because 330 is the floor in no room this game has and in a ten pyeong
@@ -52,6 +53,15 @@ export function createHelpers(d, previous = []) {
     speed: ROBOT.speed,
     carry: null, task: null, walkT: 0, facing: 1, facingVis: 1, moving: false, cooldown: 0,
   }));
+
+  // Each part-timer is given the record of the person they are. Done here
+  // rather than at hiring because the floor is rebuilt whenever the shop
+  // changes shape, and a hand that was handed out once would be lost the
+  // first time the owner bought a table. The free pair of hands earned at
+  // the books has no record: they are here for the day and nobody is paying
+  // to train them.
+  const hands = Array.isArray(d.hands) ? d.hands : [];
+  staff.forEach((h, i) => { h.hand = hands[i] || null; });
 
   return [...staff, ...robots];
 }
@@ -177,8 +187,17 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
   const keen = moraleRate(morale, MORALE.speed);
   const dawdle = moraleRate(morale, MORALE.delay);
   const willWork = morale >= MORALE.willTend;
-  const paceOf = (h) => (h.kind === 'staff' ? keen : 1);
-  const waitOf = (h) => (h.kind === 'staff' ? dawdle : 1);
+  // Morale is how they feel about the place; skill is how well they know the
+  // job. They multiply rather than replace each other, because a dispirited
+  // veteran is still a veteran and a keen beginner is still a beginner.
+  const jobsOf = (h) => (h.hand ? h.hand.jobs || 0 : 0);
+  const paceOf = (h) => (h.kind === 'staff' ? keen * speedLift(jobsOf(h)) : 1);
+  const waitOf = (h) => (h.kind === 'staff' ? dawdle * waitLift(jobsOf(h)) : 1);
+
+  // One more job done. Counted on finishing rather than on starting, so a
+  // task picked up and dropped because somebody else got there first teaches
+  // nobody anything.
+  const learned = (h) => { if (h.hand) h.hand.jobs = (h.hand.jobs || 0) + 1; };
 
   // Ground covered, not time passed, so a dispirited part-timer's slower walk
   // reads as a slower walk and not as the same walk at a lower speed.
@@ -221,16 +240,19 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
       if (!restockSelfBar(world.selfbar, dt / Math.max(0.01, waitOf(h)))) h.task = null;
     } else if (task.type === 'order') {
       tryTakeOrder(task.party);
+      learned(h);
       h.task = null;
       h.cooldown = 0.3 * waitOf(h);
     } else if (task.type === 'collect') {
       tryCollect(task.party, world);
+      learned(h);
       h.task = null;
       h.cooldown = 0.3 * waitOf(h);
     } else if (task.type === 'soothe') {
       // Standing at the table hearing them out. It takes the time it takes,
       // and a dispirited one takes longer over it.
       if (trySoothe(task.party, dt / Math.max(0.01, waitOf(h)), world)) {
+        learned(h);
         h.task = null;
         h.cooldown = 0.3 * waitOf(h);
       }
@@ -249,6 +271,7 @@ export function updateHelpers(helpers, dt, world, kitchen, d) {
       } else {
         tryServe(task.party, h.carry.dishId, h.kind === 'robot', h.carry.rushed,
           world, h.carry.age);
+        learned(h);
         h.carry = null;
         h.task = null;
         h.cooldown = 0.3 * waitOf(h);

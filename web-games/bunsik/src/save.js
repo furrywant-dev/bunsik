@@ -168,6 +168,17 @@ export function serialize(game) {
     // The shop's memory of people. Written the same way and for the same
     // reason: a save from before regulars existed reads an empty book, and
     // nobody loses a fortnight's shop to gain one.
+    // Who is actually on the floor, and how much of the job each of them has
+    // under their belt. Written for the plainest reason of all: a part-timer
+    // who forgot a fortnight's work every time the tab was reloaded would not
+    // be a part-timer the shop could get attached to. A save from before this
+    // existed comes back with green hands, which is the same thing it would
+    // have had anyway.
+    hands: (p.hands || []).map((h) => ({
+      id: h.id, jobs: Math.round(h.jobs || 0), shifts: Math.round(h.shifts || 0),
+    })),
+    nextHand: p.nextHand || 1,
+    kitchenJobs: { ...(p.kitchenJobs || {}) },
     regulars: (game.regulars && game.regulars.list ? game.regulars.list : []).map((r) => ({
       id: r.id, type: r.type, dish: r.dish, seed: r.seed, visits: r.visits,
     })),
@@ -384,6 +395,30 @@ export function deserialize(text) {
     } : null))
     .filter((r) => r && r.id && r.type && r.dish);
 
+  // The floor's hands. Capped at a number of hands no shop can hold, and
+  // anybody without a workable id is dropped rather than taking the save
+  // down with them.
+  const hands = (Array.isArray(raw.hands) ? raw.hands : [])
+    .slice(0, 24)
+    .map((h) => (h && typeof h === 'object' ? {
+      id: intIn(h.id, 1, 1e9),
+      jobs: intIn(h.jobs, 0, 1e7) ?? 0,
+      shifts: intIn(h.shifts, 0, 1e6) ?? 0,
+    } : null))
+    .filter((h) => h && h.id);
+  const nextHand = intIn(raw.nextHand, 1, 1e9)
+    ?? hands.reduce((m, h) => Math.max(m, h.id), 1);
+  // And the kitchen's, kept by role, so a hand let go takes their time back
+  // there with them and a role this build has never heard of is simply
+  // skipped.
+  const kitchenJobs = {};
+  if (raw.kitchenJobs && typeof raw.kitchenJobs === 'object') {
+    for (const id of KITCHEN_ROLE_IDS) {
+      const n = intIn(raw.kitchenJobs[id], 0, 1e7);
+      if (n !== null && n !== undefined) kitchenJobs[id] = n;
+    }
+  }
+
   const goals = readGoals(raw.goals);
   const rform = raw.form && typeof raw.form === 'object' ? raw.form : {};
   const form = {
@@ -415,6 +450,9 @@ export function deserialize(text) {
     arrears,
     extraHand,
     best,
+    hands,
+    nextHand,
+    kitchenJobs,
     regulars,
     goals,
     form: haveForm ? form : null,
@@ -463,6 +501,9 @@ export function applySave(game, state) {
   game.progress.arrears = state.arrears || 0;
   game.progress.extraHand = state.extraHand || 0;
   game.progress.best = state.best || { net: 0, served: 0, combo: 0 };
+  game.progress.hands = state.hands || [];
+  game.progress.nextHand = state.nextHand || 1;
+  game.progress.kitchenJobs = state.kitchenJobs || {};
   game.regulars = createRegulars(state.regulars || []);
   game.progress.form = state.form || createForm();
   // A save from before there were goals opens with three fresh ones rather

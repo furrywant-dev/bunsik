@@ -15,6 +15,7 @@ import {
 } from '../data/kitchen-crew.js';
 import { DEFAULT_LOOK } from '../data/looks.js';
 import { OWNER_CHOICES } from '../data/sprites.js';
+import { makeHand, kitchenLift } from '../data/crew-skill.js';
 import { createForm } from './goals.js';
 
 export function createProgress() {
@@ -47,10 +48,72 @@ export function createProgress() {
     // are set against. Kept here rather than on the day because it is an
     // average of the week, and a day is one night of it.
     form: createForm(),
+    // Who is on the floor, one entry a part-timer, in the order they were
+    // taken on. Kept beside `ops.staff` rather than replacing it: the count
+    // is what the shop is paying for and every screen reads it, and this is
+    // who those wages are going to.
+    hands: [],
+    nextHand: 1,
+    // And how long each hired hand in the kitchen has been back there, by
+    // role. The head cook is not in here: he is the shop, and he came with
+    // it knowing the job.
+    kitchenJobs: {},
   };
 }
 
 export function levelOf(progress, id) { return progress.levels[id] || 0; }
+
+// The hands on the floor, kept the same length as the count the shop is
+// paying for. A save from before anybody was remembered, or one that has
+// been got at, simply comes back with green hands rather than with none.
+export function handsFor(progress, count) {
+  if (!Array.isArray(progress.hands)) progress.hands = [];
+  const hands = progress.hands;
+  while (hands.length > count) hands.pop();
+  while (hands.length < count) {
+    hands.push(makeHand(progress.nextHand = (progress.nextHand || 1) + 1));
+  }
+  return hands;
+}
+
+// Who leaves when the shop lets somebody go: the one who has done the least.
+function greenestOut(progress) {
+  const hands = Array.isArray(progress.hands) ? progress.hands : [];
+  if (!hands.length) return null;
+  let at = 0;
+  for (let i = 1; i < hands.length; i++) {
+    if ((hands[i].jobs || 0) < (hands[at].jobs || 0)) at = i;
+  }
+  return hands.splice(at, 1)[0];
+}
+
+// A plate came off the heat, so everybody back there has made one more.
+// Counted per plate rather than per second: a kitchen standing idle teaches
+// nobody anything, which is what makes a quiet week a week nobody improves.
+export function kitchenLearned(progress, hired) {
+  if (!progress || !hired || !hired.length) return;
+  if (!progress.kitchenJobs) progress.kitchenJobs = {};
+  for (const id of hired) {
+    progress.kitchenJobs[id] = (progress.kitchenJobs[id] || 0) + 1;
+  }
+}
+
+// Another day on their feet, for everyone on the books. Only used to say how
+// long somebody has been here; the learning is in the jobs.
+export function noteShift(progress) {
+  if (!progress || !Array.isArray(progress.hands)) return;
+  for (const h of progress.hands) h.shifts = (h.shifts || 0) + 1;
+}
+
+// What the hired hands in the kitchen are worth tonight, as one figure. The
+// head cook is not counted: the shop came with him.
+export function kitchenSkillOf(progress, hired) {
+  const jobs = progress.kitchenJobs || {};
+  if (!hired.length) return 1;
+  let sum = 0;
+  for (const id of hired) sum += kitchenLift(jobs[id] || 0);
+  return sum / hired.length;
+}
 
 // Who was taken on for the kitchen. A save from before there was anybody to
 // take on, or one naming somebody this build has never heard of, simply has
@@ -141,18 +204,25 @@ export function derive(progress) {
     hobs: size.hobs,
     kitchenCrew: crew,
     kitchenHired: hired,
+    // How fast the kitchen works, and how much of that is people who have
+    // been back there a while. A hired hand who started this morning is
+    // worth less than the same hand next week.
     kitchenPace: pace,
+    kitchenSkill: kitchenSkillOf(progress, hired),
     // What one hob turns out. Spelt this way round because the kitchen works
     // its hobs in parallel: a kitchen that can turn out eight tenths of a
     // plate a second across three hobs moves each of them at a bit over a
     // quarter, and the plates arrive together rather than one at a time.
-    kitchenRate: pace / Math.max(1, size.hobs),
+    kitchenRate: pace * kitchenSkillOf(progress, hired) / Math.max(1, size.hobs),
     playerSpeed: valueAt('shoes', levelOf(progress, 'shoes')),
     takeaway: valueAt('takeaway', levelOf(progress, 'takeaway')),
     selfbar: valueAt('selfbar', levelOf(progress, 'selfbar')),
     orderMode,
     payMode,
     staff: ops.staff,
+    // Who those wages are going to. Handed out whole so the floor can bind
+    // each part-timer to the same person every morning.
+    hands: handsFor(progress, ops.staff),
     staffBonus: progress.extraHand && progress.extraHand === (progress.day || 1) ? 1 : 0,
     robots: ops.robots,
     dailyCost: rent + ops.staff * STAFF.dailyWage + ops.robots * ROBOT.dailyUpkeep
@@ -177,11 +247,18 @@ export function buy(progress, id, wallet) {
     if (ops.staff >= size.staffMax || wallet.money < STAFF.hireCost) return false;
     wallet.money -= STAFF.hireCost;
     ops.staff += 1;
+    handsFor(progress, ops.staff);
     return true;
   }
   if (id === 'staff_fire') {
     if (ops.staff <= 0) return false;
     ops.staff -= 1;                 // no cost, and no refund either
+    // The greenest one goes. Which of them leaves is a real decision and the
+    // shop makes it the kind way: what a fortnight taught somebody is not
+    // thrown away to save six thousand won, and a player who hires for a
+    // festival and lets the extra hand go on Monday keeps the one who knows
+    // the room.
+    greenestOut(progress);
     return true;
   }
   // Somebody for the kitchen. The id carries who: kcrew_prep takes one on,
@@ -196,11 +273,16 @@ export function buy(progress, id, wallet) {
       const at = ops.kitchen.indexOf(who);
       if (at < 0) return false;
       ops.kitchen.splice(at, 1);       // no cost, and no refund either
+      // Everything they learned back there goes with them. Taking the same
+      // role on again tomorrow is taking on somebody new.
+      if (progress.kitchenJobs) delete progress.kitchenJobs[who];
       return true;
     }
     if (!canHireKitchen(progress, who) || wallet.money < role.hireCost) return false;
     wallet.money -= role.hireCost;
     ops.kitchen.push(who);
+    if (!progress.kitchenJobs) progress.kitchenJobs = {};
+    progress.kitchenJobs[who] = 0;
     return true;
   }
   if (id === 'bonus') {
@@ -264,8 +346,8 @@ function crewOffers(progress) {
   if (ops.staff > 0) {
     list.push({
       id: 'staff_fire', label: 'Let A Part-Timer Go', labelKo: '알바 내보내기',
-      hint: 'Saves the daily wage from tomorrow.',
-      hintKo: '내일부터 일당이 안 나간다.',
+      hint: 'Saves the daily wage. The greenest hand goes, and takes their training.',
+      hintKo: '내일부터 일당이 안 나간다. 가장 덜 익은 사람이 나가고, 쌓인 숙련도 같이 사라진다.',
       price: 0, level: ops.staff, max: size.staffMax, daily: -STAFF.dailyWage, refund: true,
     });
   }

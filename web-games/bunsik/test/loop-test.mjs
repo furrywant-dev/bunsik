@@ -21,6 +21,9 @@ import {
   createForm, noteForm, rollGoals, goalMet, goalLost, settleGoals,
 } from '../src/sim/goals.js';
 import {
+  SKILL, skillOf, speedLift, waitLift, kitchenLift,
+} from '../src/data/crew-skill.js';
+import {
   createRegulars, startDayRegulars, dueBack, remember, forget, snub,
 } from '../src/sim/regulars.js';
 import {
@@ -40,6 +43,7 @@ import {
 } from '../src/render/settlement.js';
 import {
   createProgress, derive, offers, buy, priceOf, canHireKitchen, recordDay,
+  kitchenLearned,
 } from '../src/sim/progress.js';
 import {
   KITCHEN_ROLES, pushLift, rushOf, breakRate, warmth, BREAKAGE,
@@ -2805,6 +2809,80 @@ function fullService(w, p) {
     f.served >= 6 && f.revenue >= 15000);
   check('the target asks for more than the shop already does',
     GOALS.serve.target({ served: 20, revenue: 60000 }) > 20);
+}
+
+// ---------------------------------------------------------------------------
+// What a pair of hands learns.
+//
+// The point of the whole thing is that hiring and firing stop being the same
+// decision twice. These checks are about the two halves of that: time spent
+// has to be worth something, and letting somebody go has to cost the shop the
+// least of what it has built rather than the most.
+{
+  check('a green hand is slower than a trained one',
+    speedLift(0) < speedLift(SKILL.toLearn));
+  check('and stands over a job longer', waitLift(0) > waitLift(SKILL.toLearn));
+  check('learning tails off rather than running on',
+    skillOf(SKILL.toLearn / 3) > skillOf(SKILL.toLearn) / 2);
+  check('and nobody gets better than trained',
+    skillOf(SKILL.toLearn * 9) === 1 && speedLift(1e9) === speedLift(SKILL.toLearn));
+  // Green below the figure the shop was balanced at, trained above it: a shop
+  // that hired three on day one must not simply be richer than the one the
+  // numbers were measured on.
+  check('green is a cost and trained is a gain',
+    speedLift(0) < 1 && speedLift(SKILL.toLearn) > 1
+    && waitLift(0) > 1 && waitLift(SKILL.toLearn) < 1);
+
+  const pr = createProgress();
+  const wallet = createWallet();
+  wallet.money = 300000;
+  buy(pr, 'staff', wallet);
+  buy(pr, 'staff', wallet);
+  check('every hand hired is a person of their own',
+    pr.hands.length === 2 && pr.hands[0].id !== pr.hands[1].id);
+  // A fortnight on one of them and a first morning on the other.
+  pr.hands[0].jobs = 400;
+  const kept = pr.hands[0].id;
+  buy(pr, 'staff_fire', wallet);
+  check('the greenest hand is the one who goes',
+    pr.hands.length === 1 && pr.hands[0].id === kept);
+  check('and the one who stays keeps what they learned', pr.hands[0].jobs === 400);
+  // Hiring again is a new person, not the one who left coming back trained.
+  buy(pr, 'staff', wallet);
+  const back = pr.hands.find((h) => h.id !== kept);
+  check('somebody taken on afterwards starts green', back && back.jobs === 0);
+  check('the floor is given exactly the hands it pays for',
+    derive(pr).hands.length === pr.ops.staff);
+
+  // The kitchen keeps its time by role, so letting a role go loses it.
+  const kp = createProgress();
+  const kw = createWallet();
+  kw.money = 300000;
+  buy(kp, 'shop_20', kw);
+  const role = offers(kp).find((o) => o.id.startsWith('kcrew_') && !o.id.endsWith('_fire'));
+  if (role) {
+    buy(kp, role.id, kw);
+    const who = role.id.slice('kcrew_'.length);
+    check('a new kitchen hand starts at nothing', kp.kitchenJobs[who] === 0);
+    check('the kitchen is slower for it', derive(kp).kitchenSkill < 1);
+    kitchenLearned(kp, derive(kp).kitchenHired);
+    check('and a plate off the heat is one more behind them',
+      kp.kitchenJobs[who] === 1);
+    kp.kitchenJobs[who] = SKILL.toLearn;
+    check('a trained kitchen is faster than the shop was measured at',
+      derive(kp).kitchenSkill > 1);
+    buy(kp, `kcrew_${who}_fire`, kw);
+    check('and letting them go takes their time with them',
+      kp.kitchenJobs[who] === undefined);
+  }
+
+  // Turned off, everybody works at the figure the shop was balanced at. The
+  // balance runs lean on this to measure a fortnight that differs in skill
+  // and in nothing else.
+  SKILL.off = true;
+  check('skill switched off leaves the old shop exactly as it was',
+    speedLift(0) === 1 && waitLift(999) === 1 && kitchenLift(0) === 1);
+  SKILL.off = false;
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
