@@ -147,15 +147,20 @@ function stepKitchen(g, dt) {
     g.spawnTimer -= dt;
     if (g.pending.length && g.spawnTimer < every - 1.1) {
       const t = g.pending.shift();
-      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d);
+      const why = {};
+      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d, why);
       if (r) noteArrival(g.day, r.party.type.id);
+      else if (why.full) g.wallet.turnedAway = (g.wallet.turnedAway || 0) + 1;
     }
     if (g.spawnTimer <= 0) {
       g.spawnTimer = every;
-      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d);
+      const why = {};
+      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d, why);
       if (r) {
         noteArrival(g.day, r.party.type.id);
         if (r.companion) g.pending.push(r.companion);
+      } else if (why.full) {
+        g.wallet.turnedAway = (g.wallet.turnedAway || 0) + 1;
       }
     }
   }
@@ -211,15 +216,20 @@ function step(g, dt) {
     g.spawnTimer -= dt;
     if (g.pending.length && g.spawnTimer < every - 1.1) {
       const t = g.pending.shift();
-      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d);
+      const why = {};
+      const r = spawnInto(g.parties, g.occupancy, g.rand, t, g.d, why);
       if (r) noteArrival(g.day, r.party.type.id);
+      else if (why.full) g.wallet.turnedAway = (g.wallet.turnedAway || 0) + 1;
     }
     if (g.spawnTimer <= 0) {
       g.spawnTimer = every;
-      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d);
+      const why = {};
+      const r = spawnInto(g.parties, g.occupancy, g.rand, null, g.d, why);
       if (r) {
         noteArrival(g.day, r.party.type.id);
         if (r.companion) g.pending.push(r.companion);
+      } else if (why.full) {
+        g.wallet.turnedAway = (g.wallet.turnedAway || 0) + 1;
       }
     }
   }
@@ -304,7 +314,13 @@ function runDay(g) {
   const out = {
     served: g.wallet.served - before.served,
     walkouts: g.wallet.walkouts - before.walkouts,
-    takings: rec.takings !== undefined ? rec.takings : g.wallet.money - before.money,
+    turnedAway: (g.wallet.turnedAway || 0) - (before.turnedAway || 0),
+    // The day's takings before the wages go out. `record.takings` was never a
+    // field, so this fell through to the change in the balance — which has
+    // the wages already taken off it, and the net column then took them off
+    // again. Every reading of margin off this table was wrong by one day's
+    // fixed cost.
+    takings: rec.revenue !== undefined ? rec.revenue : g.wallet.money - before.money,
     cost: dailyCostOf(g.d),
     walked: Math.round(g.walked),
     money: g.wallet.money,
@@ -403,7 +419,7 @@ const ONLY = process.env.ONLY || '';
 for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   const ops0 = baseOps;
   console.log(`\n=== ${opsName} ===`);
-  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
+  console.log('평    시작금   고정비/일  처리팀/일  이탈/일  문전/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
     + (SURVIVE ? '  버틴날' : ''));
   for (const size of ['small', 'mid', 'large']) {
     let ops = ops0;
@@ -420,14 +436,14 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     if (hand < 0 && !process.env.CEILING) { console.log(`${s.pyeong}평  (시작 자금 부족)`); continue; }
     let served = 0; let walk = 0; let take = 0; let net = 0; let walked = 0; let end = 0;
     let satSum = 0; let satCount = 0; let rep = 0; let lasted = 0;
-    let gripes = 0; let fixed = 0; let comped = 0;
+    let gripes = 0; let fixed = 0; let comped = 0; let door = 0;
     for (let r = 0; r < RUNS; r++) {
       const g = build(size, ops, 1234 + r * 7919);
       for (let dyn = 0; dyn < DAYS; dyn++) {
         if (g.progress.closed) { lasted += dyn; break; }
         if (dyn === DAYS - 1) lasted += DAYS;
         const o = runDay(g);
-        served += o.served; walk += o.walkouts; take += o.takings;
+        served += o.served; walk += o.walkouts; take += o.takings; door += o.turnedAway;
         net += o.takings - o.cost; walked += o.walked;
         satSum += o.satSum; satCount += o.satCount;
         gripes += o.complaints; fixed += o.fixed; comped += o.comped;
@@ -440,6 +456,7 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
     console.log(
       `${String(s.pyeong).padStart(2)}평 ${f(hand)} ${f(dailyCostOf(derive(Object.assign(createProgress(), { day: Number(process.env.FROM_DAY || 1), shop: { size, owner: 'owner', look: 'wood' }, ops: { ...createProgress().ops, ...ops } }))))}`
       + ` ${(served / n).toFixed(1).padStart(8)} ${(walk / n).toFixed(1).padStart(7)}`
+      + ` ${(door / n).toFixed(1).padStart(7)}`
       + ` ${f(take / n)} ${f(net / n)} ${f(walked / n)} ${f(end / RUNS)}`
       + ` ${(satCount ? satSum / satCount : 0).toFixed(2).padStart(5)}`
       + ` ${(rep / RUNS).toFixed(2).padStart(5)}`

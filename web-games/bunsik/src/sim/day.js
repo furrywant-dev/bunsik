@@ -34,6 +34,7 @@ export function snapshotWallet(day, wallet) {
   day.snapshot = {
     money: wallet.money, served: wallet.served,
     walkouts: wallet.walkouts, covered: wallet.covered, unpaid: wallet.unpaid,
+    turnedAway: wallet.turnedAway || 0,
   };
 }
 
@@ -130,6 +131,7 @@ function closeDay(day, world) {
     walkouts: world.wallet.walkouts - s.walkouts,
     covered: world.wallet.covered - s.covered,
     unpaid: world.wallet.unpaid - (s.unpaid || 0),
+    turnedAway: (world.wallet.turnedAway || 0) - (s.turnedAway || 0),
     met: day.met,
     satSum: day.satSum || 0,
     satCount: day.satCount || 0,

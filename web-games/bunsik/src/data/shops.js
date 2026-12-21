@@ -18,7 +18,7 @@ export const SHOP_SIZES = {
     blurb: 'Mostly counter seats. Cheap to keep open.',
     blurbKo: '거의 바 자리. 유지비가 싸다.',
     startingMoney: 42000,
-    dailyRent: 13000,
+    dailyRent: 38000,
     tables: 1,
     maxTables: 2,
     barSeats: 3,
@@ -41,8 +41,8 @@ export const SHOP_SIZES = {
     labelKo: '중간 가게',
     blurb: 'Room for groups, rent you have to earn.',
     blurbKo: '단체도 받지만, 월세를 벌어야 한다.',
-    startingMoney: 24000,
-    dailyRent: 31000,
+    startingMoney: 30000,
+    dailyRent: 80000,
     tables: 3,
     maxTables: 4,
     barSeats: 3,
@@ -71,12 +71,12 @@ export const SHOP_SIZES = {
     // lost to the twenty pyeong shop in every one of eleven measured ways and
     // never won one. The floor holds six tables; it was only ever laid out
     // for four.
-    startingMoney: 15000,
+    startingMoney: 24000,
     // Twenty-one seats against the mid shop's fifteen, for three thousand a
     // day more rather than seven. At seven it ran a sixteen per cent bigger
     // service on a twenty-five per cent bigger wage bill, which is a shop
     // nobody would sign for.
-    dailyRent: 36000,
+    dailyRent: 88000,
     tables: 5,
     maxTables: 6,
     barSeats: 3,
@@ -116,7 +116,7 @@ export function seatsOf(size) {
 // reading, and it is announced the night before like any other kind of day.
 // It stops climbing eventually: past about double, the shop is not a harder
 // problem, it is an impossible one, and an impossible one is not a problem.
-export const RENT = { every: 7, step: 0.28, cap: 4.6 };
+export const RENT = { every: 4, step: 0.22, cap: 2.6 };
 
 export function rentWeek(day = 1) {
   return Math.floor((Math.max(1, day) - 1) / RENT.every);

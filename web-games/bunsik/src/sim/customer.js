@@ -71,7 +71,13 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP) {
   };
 }
 
-export function spawnInto(parties, occupancy, rand = Math.random, forcedType = null, d = FULL_SHOP) {
+// `out`, when one is handed in, is told why nobody came in. A party that
+// finds every seat taken used to vanish without trace: it was not served, not
+// counted as lost, and cost the shop nothing at all. That one line is most of
+// why a small shop was almost impossible to lose money in — it filled by the
+// first lunchtime and then quietly turned the rest of the day away for free.
+export function spawnInto(parties, occupancy, rand = Math.random, forcedType = null,
+                          d = FULL_SHOP, out = null) {
   let type = forcedType || rollCustomerType(rand, (t) => canServe(t, d));
   // A day when the wrong sort keep coming in. Drawn again from the difficult
   // ones only, so the shop meets the same cast it always does — just more of
@@ -94,7 +100,10 @@ export function spawnInto(parties, occupancy, rand = Math.random, forcedType = n
     party.ty = TAKEAWAY.y + 46;
   } else {
     const keys = claimSeats(occupancy, type.groupSize || 1, d.tableCount);
-    if (!keys) return null;
+    if (!keys) {
+      if (out) out.full = type;
+      return null;
+    }
     keys.forEach((k) => occupancy.add(k));
     party.seatKeys = keys;
 

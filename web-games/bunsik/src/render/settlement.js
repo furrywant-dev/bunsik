@@ -229,7 +229,12 @@ function drawCounts(ctx, record) {
     { label: say('settle.served'),  value: String(record.served),   color: '#2dbd8a' },
     { label: say('settle.left'),    value: String(record.walkouts), color: '#ef476f' },
     { label: say('settle.unpaid'),  value: String(record.unpaid),   color: '#e08b00' },
-    { label: say('settle.covered'), value: String(record.covered),  color: '#3d8bfd' },
+    // Who looked in and found nowhere to sit. This had the box that used to
+    // count bills somebody else quietly paid: that is a nice thing to notice
+    // and happens twice a week, and this is the number that decides whether
+    // the shop is big enough, which is the decision the whole screen is for.
+    // The bills moved down to the line underneath.
+    { label: say('settle.door'),    value: String(record.turnedAway || 0), color: '#c0442f' },
     {
       label: say('settle.word'),
       value: rep === null ? '-' : `${Math.round(rep * 100)}%`,
@@ -262,13 +267,29 @@ function drawCounts(ctx, record) {
   const n = record.complaints || 0;
   if (n > 0) {
     const fixed = record.complaintsFixed || 0;
-    text(ctx, say('settle.heard', { n, fixed }), PX + 40, PY + 290, {
+    const said = [say('settle.heard', { n, fixed })];
+    if (record.comped) said.push(say('settle.comped', { won: record.comped.toLocaleString() }));
+    text(ctx, said.join(' · '), PX + 40, PY + 290, {
       size: 13, color: fixed >= n ? '#1f6f52' : fixed ? '#8a8070' : '#c22a3f', weight: 700,
     });
-    if (record.comped) {
-      text(ctx, say('settle.comped', { won: record.comped.toLocaleString() }),
-        PX + 462, PY + 290, { size: 13, color: '#8a8070', align: 'right', weight: 600 });
-    }
+  } else if (record.covered) {
+    text(ctx, say('settle.coveredLine', { n: record.covered }), PX + 40, PY + 290, {
+      size: 13, color: '#8a8070', weight: 600,
+    });
+  }
+
+  // What the name is worth, in people. The link from reputation to how many
+  // come through the door has been in the shop from the start and has never
+  // once been said on screen: a number that moves and never explains what it
+  // moves is a number the player learns to ignore.
+  if (rep !== null) {
+    const up = step > 0.004;
+    const down = step < -0.004;
+    text(ctx, say(up ? 'settle.crowdUp' : down ? 'settle.crowdDown' : 'settle.crowdFlat'),
+      PX + 462, PY + 290, {
+        size: 13, align: 'right', weight: 700,
+        color: up ? '#1f6f52' : down ? '#c22a3f' : '#8a8070',
+      });
   }
 }
 

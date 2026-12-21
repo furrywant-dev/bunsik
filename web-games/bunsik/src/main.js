@@ -6,7 +6,7 @@
 
 import {
   WORLD_W, WORLD_H, openTables, useLook, currentRoom, PAY_POINT, TAKEAWAY,
-  keepOffCounter, PASS, atPass, atHatch, SELF_BAR, atSelfBar,
+  keepOffCounter, PASS, atPass, atHatch, SELF_BAR, atSelfBar, ENTRANCE,
 } from './sim/layout.js';
 import { goalFor as goalForTap, nearestParty as nearestPartyIn } from './sim/tap.js';
 import {
@@ -14,7 +14,7 @@ import {
   kitchenHeat, holdPush,
 } from './sim/kitchen.js';
 import { coaching, nextStep, soothingLesson, soothingStep, kitchenLesson } from './sim/coach.js';
-import { createWallet, dailyCostOf } from './sim/economy.js';
+import { createWallet, dailyCostOf, registerTurnedAway } from './sim/economy.js';
 import {
   spawnInto, updateParty, tryServe, anyoneWants,
   needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, needsSoothing, trySoothe,
@@ -188,6 +188,8 @@ const game = {
   aimedAtHatch: false,
   breakT: 0,
   breakFlash: 0,
+  // How much is left of the note on the door saying somebody was turned away.
+  doorFlash: 0,
   throughT: 0,
   hallState: { waiting: 0, walkouts: 0 },
   elapsed: 0,
@@ -445,17 +447,35 @@ function updateSpawns(dt) {
 
   if (game.pending.length && game.spawnTimer < every - 1.1) {
     const type = game.pending.shift();
-    const res = spawnInto(game.parties, game.occupancy, Math.random, type, game.derived);
+    const why = {};
+    const res = spawnInto(game.parties, game.occupancy, Math.random, type, game.derived, why);
     if (res) noteArrival(game.day, res.party.type.id);
+    else if (why.full) turnedAwayAtDoor();
   }
   if (game.spawnTimer > 0) return;
   game.spawnTimer = every;
 
-  const res = spawnInto(game.parties, game.occupancy, Math.random, null, game.derived);
-  if (!res) return;                       // shop is full: nobody comes in
+  const why = {};
+  const res = spawnInto(game.parties, game.occupancy, Math.random, null, game.derived, why);
+  if (!res) {
+    // Full. Somebody looked in, saw no seat and went somewhere else: it costs
+    // the shop its name now rather than nothing at all, and it is said on the
+    // door so the owner knows it happened.
+    if (why.full) turnedAwayAtDoor();
+    return;
+  }
   cue('arrive');
   noteArrival(game.day, res.party.type.id);
   if (res.companion) game.pending.push(res.companion);
+}
+
+// Nobody came in because there was nowhere to put them. Counted against the
+// shop's name at the end of the day, and said at the door at the time: a loss
+// the player never sees is a loss they cannot do anything about.
+function turnedAwayAtDoor() {
+  registerTurnedAway(game.wallet);
+  game.doorFlash = 1;
+  cue('walkout');
 }
 
 // The pause menu. Resuming and closing up are ordinary; giving the shop up
@@ -789,6 +809,7 @@ function update(dt) {
     game.player.goal = { x, y: clamp(g.y, floorTop(room, x), WORLD_H - 30) };
   }
 
+  game.doorFlash = Math.max(0, (game.doorFlash || 0) - dt * 0.8);
   if (!game.kitchenView) {
     updatePlayer(dt);
     // Stood at the hatch with nothing to carry and nothing waiting on it: the
@@ -1164,6 +1185,18 @@ function render() {
         align: 'center', weight: 800,
       });
     }
+  }
+
+  // Somebody looked in and found nowhere to sit. Said at the door, where it
+  // happened, and for long enough to be read from the other end of the room.
+  if (game.doorFlash > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, game.doorFlash);
+    text(ctx, say('floor.noSeat'), WORLD_W - 18, ENTRANCE.y - 96, {
+      size: 15, color: '#ff8f6b', stroke: 'rgba(0,0,0,.6)',
+      align: 'right', weight: 800,
+    });
+    ctx.restore();
   }
 
   // Show who is quietly covering whose bill.

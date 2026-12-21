@@ -111,7 +111,12 @@ export function moraleRate(morale, [low, high]) {
 // The warning on the first night is the whole point of the grace. A game that
 // ends without having told you it was about to end has not set you a problem,
 // it has played a trick on you.
-export const BROKE = { grace: 2 };
+// How many nights the shop may end in the red before the lease is taken off
+// it. Two was set when a day's rent was a quarter of a day's takings and
+// going into the red at all took real doing; the rent is most of the takings
+// now, so a bad day is a thing that happens to people who are still learning
+// the place, and two bad days in a row is not a career.
+export const BROKE = { grace: 3 };
 
 export const REPUTATION = {
   start: 0.5,
@@ -123,12 +128,20 @@ export const REPUTATION = {
   careShare: 0.5,
   // A day nobody came to is not a verdict on anything.
   quietDay: 4,
+  // What somebody turned away at the door is worth against somebody who sat,
+  // waited and left hungry. Less, because they were not kept waiting and
+  // nothing was promised them — but not nothing, which is what it was: a shop
+  // that fills by the first lunchtime and turns the rest of the day away is a
+  // shop people stop walking to, and until this line existed it was the one
+  // way of losing a customer that cost the owner absolutely nothing.
+  doorShare: 0.3,
 };
 
 // The verdict on one day's service, 0 to 1, or null if too few people came
 // through for it to mean anything.
 export function dayVerdict(record) {
-  const lost = (record.walkouts || 0) + (record.unpaid || 0);
+  const lost = (record.walkouts || 0) + (record.unpaid || 0)
+    + (record.turnedAway || 0) * REPUTATION.doorShare;
   const seen = (record.served || 0) + lost;
   if (seen < REPUTATION.quietDay) return null;
   const kept = record.served / seen;

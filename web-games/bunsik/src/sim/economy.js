@@ -35,7 +35,7 @@ export function createWallet() {
   // has ever been round the back, and so which lessons still need showing.
   return {
     money: 0, served: 0, soothed: 0, wentIn: 0,
-    walkouts: 0, covered: 0, unpaid: 0, wages: 0,
+    walkouts: 0, covered: 0, unpaid: 0, wages: 0, turnedAway: 0,
   };
 }
 
@@ -94,6 +94,11 @@ export function settleBill(wallet, party, parties, d = FULL_SHOP, rand = Math.ra
 }
 
 export function registerWalkout(wallet) { wallet.walkouts += 1; }
+
+// Came to the door, found every seat taken, went somewhere else.
+export function registerTurnedAway(wallet) {
+  wallet.turnedAway = (wallet.turnedAway || 0) + 1;
+}
 
 // Ate, waited for someone to take the money, gave up and left.
 export function registerUnpaid(wallet) { wallet.unpaid += 1; }
