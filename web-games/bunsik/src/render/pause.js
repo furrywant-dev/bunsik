@@ -8,6 +8,8 @@
 import { fillRound, text } from './draw.js';
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import { say } from '../i18n.js';
+import { FEVER } from '../data/heat.js';
+import { BROKE } from '../data/operations.js';
 
 const INK = '#3b2f28';
 const MUTED = '#8a7968';
@@ -151,6 +153,54 @@ export function drawPause(ctx, armed, audio = { sfx: true, music: true },
     });
     text(ctx, say(t.on ? 'pause.on' : 'pause.off'), r.x + r.w - 16, r.y + 29, {
       size: 14, color: t.on ? ACCENT : '#9c8d7e', align: 'right', weight: 800,
+    });
+  });
+
+  drawHow(ctx);
+}
+
+// The five rules the shop never gets another chance to say.
+//
+// Three of them are taught once, by a line at the foot of the screen that goes
+// when the lesson is done: how to serve somebody, what a raised hand wants,
+// and that the kitchen can be pushed. A player who looked away, or who comes
+// back on another day, has no way back to any of it. The other two were never
+// said at all - what the gauge in the corner buys, and that the fixed costs go
+// out whether anybody came in or not.
+//
+// Pause is where they belong. It is the one screen nobody is in a hurry on,
+// it is already open when somebody has stopped to work out what they are
+// doing wrong, and it costs the playing screen nothing.
+const HOW = [
+  ['pause.howGuest', 'pause.howGuestNote', null],
+  ['pause.howHand', 'pause.howHandNote', null],
+  ['pause.howKitchen', 'pause.howKitchenNote', null],
+  ['pause.howFever', 'pause.howFeverNote', () => ({ s: FEVER.seconds, x: FEVER.tipMult })],
+  ['pause.howRent', 'pause.howRentNote', () => ({ d: BROKE.grace })],
+];
+const HOW_W = 760;
+const HOW_LINE = 17;
+
+function drawHow(ctx) {
+  const x = WORLD_W / 2 - HOW_W / 2;
+  const top = toggleRect(0).y + TOGGLE.h + 18;
+  // Something to sit on. The dimming over the room is enough to read a button
+  // against and not enough to read five lines of small type against: the
+  // floorboards run diagonally behind them and the stools come through.
+  fillRound(ctx, x - 20, top - 20, HOW_W + 40,
+    28 + HOW.length * HOW_LINE + 18, 14, 'rgba(24,18,15,.5)');
+  text(ctx, say('pause.howTitle'), x + 2, top, {
+    size: 11, color: 'rgba(243,231,216,.5)', weight: 800, spacing: 0.8,
+  });
+  // The names in one column so the eye can run down them, the rules in
+  // another so a long one cannot push the next name out of line.
+  HOW.forEach(([name, note, vars], i) => {
+    const y = top + 20 + i * HOW_LINE;
+    text(ctx, say(name), x + 2, y, {
+      size: 12, color: 'rgba(243,231,216,.62)', weight: 800,
+    });
+    text(ctx, say(note, vars ? vars() : undefined), x + 102, y, {
+      size: 12, color: 'rgba(243,231,216,.9)', weight: 600,
     });
   });
 }

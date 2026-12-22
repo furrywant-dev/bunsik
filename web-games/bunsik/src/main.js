@@ -1621,6 +1621,11 @@ function drawHud() {
   // line, and it stays up until the cook has been walked somewhere. It used to
   // hang on "nothing has been touched yet", which is never true in the shop:
   // the door is three taps away from the title.
+  // Not over the pause screen. The lesson says what to do next, and paused is
+  // the one moment there is no next; the screen on top has its own five lines
+  // saying the same things more slowly, and the two of them landed on each
+  // other at the foot of the room.
+  if (game.paused) return;
   const teaching = coaching(game);
   if (teaching) {
     const step = nextStep(game);
