@@ -14,6 +14,7 @@
 
 import { circle, text, textWidth, fillRound } from './draw.js';
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
+import { FEVER } from '../data/heat.js';
 import { say } from '../i18n.js';
 
 // Lifted clear of the door. At the old height the gauge sat 48 world pixels
@@ -77,13 +78,18 @@ export function drawFeverButton(ctx, fill, left, t) {
         size: 30, color: '#2b1a10', align: 'center', weight: 900,
       });
   } else if (ready) {
-    // And when it is full, that it is waiting on a press rather than on
-    // more plates. The ring pulses, which says something is up; the word
-    // says what to do about it.
-    text(ctx, say('fever.tap'), b.x, b.y - r - 12, {
-      size: 13, color: '#ffd166', align: 'center', weight: 800,
-      stroke: 'rgba(0,0,0,.6)',
-    });
+    // And when it is full, what pressing it buys. The ring pulses and the
+    // word inside reads GO, which between them say a press is wanted; what
+    // neither said was what the press is worth. The gauge doubles tips for
+    // ten seconds, and a player who does not know that cannot choose the
+    // moment to spend it on - which is the whole decision the gauge exists
+    // to pose. Read off the numbers themselves, so the line cannot drift
+    // away from what the gauge actually does.
+    text(ctx, say('fever.effect', { s: FEVER.seconds, x: FEVER.tipMult }),
+      b.x, b.y - r - 12, {
+        size: 13, color: '#ffd166', align: 'center', weight: 800,
+        stroke: 'rgba(0,0,0,.6)',
+      });
     const label = say('fever.go');
     const size = Math.min(19, (r * 1.74) / Math.max(1, textWidth(ctx, label, 19, 900)) * 19);
     text(ctx, label, b.x, b.y + size * 0.36, {
