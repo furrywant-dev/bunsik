@@ -139,13 +139,39 @@ export function gameplayStop() {
 //
 // onFail is called exactly once even when there is no SDK in the page at all,
 // which is what happens every time this game is played anywhere but the portal.
+// How long the portal is given to answer at all, and how long an ad that has
+// started is given to end.
+//
+// Without these the shop had no way out of a portal that took the request and
+// said nothing. The screen upstairs is frozen from the request until somebody
+// says how it went, so an SDK that never called back left every button on the
+// books dead — the next day, the upgrades, all of it — and the only way on was
+// to reload and lose the evening. Seen on a build served outside the portal,
+// where the script loads and the request goes nowhere.
+//
+// The fill wait is short because the player is looking at a frozen screen for
+// all of it. The playing wait is long because by then an advert really is on,
+// and cutting a real one short to be safe would be the worse bug.
+const AD_FILL_MS = 8000;
+const AD_PLAY_MS = 120000;
+
 export function requestAd(type, { onStart, onFinish, onFail } = {}) {
   // An ad has one ending, whichever arrives first. The SDK is a third party:
   // it has been seen to call back more than once, and a finish followed by an
   // error would otherwise hand out a reward and then take the screen back.
   let settled = false;
-  const fail = (e) => { if (!settled) { settled = true; onFail?.(e); } };
-  const finish = () => { if (!settled) { settled = true; onFinish?.(); } };
+  let timer = null;
+  const stop = () => { if (timer !== null) { clearTimeout(timer); timer = null; } };
+  // A late answer finds it settled already and changes nothing, which is the
+  // same guard that covers an SDK calling back twice.
+  const fail = (e) => { if (!settled) { settled = true; stop(); onFail?.(e); } };
+  const finish = () => { if (!settled) { settled = true; stop(); onFinish?.(); } };
+  const waitFor = (ms) => {
+    stop();
+    timer = setTimeout(() => fail({ code: 'timeout', message: `no answer in ${ms}ms` }), ms);
+    // Node's timers hold the process open; the browser's do not have this.
+    timer?.unref?.();
+  };
   const s = sdk();
   if (!ready || !s || !s.ad || typeof s.ad.requestAd !== 'function') {
     fail({ code: 'noSdk', message: 'No portal SDK in this page' });
@@ -154,8 +180,11 @@ export function requestAd(type, { onStart, onFinish, onFail } = {}) {
   try {
     // adError must be passed. Without it the SDK calls adFinished instead, and
     // a rewarded ad nobody watched would pay out.
+    waitFor(AD_FILL_MS);
     s.ad.requestAd(type, {
-      adStarted: () => { try { onStart?.(); } catch { /* ignore */ } },
+      // An ad that has begun gets the long wait instead: it is on screen now,
+      // and how long it runs is the advertiser's business, not ours.
+      adStarted: () => { waitFor(AD_PLAY_MS); try { onStart?.(); } catch { /* ignore */ } },
       adFinished: () => finish(),
       adError: (error) => fail(error || { code: 'other', message: '' }),
     });

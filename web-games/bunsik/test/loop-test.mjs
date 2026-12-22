@@ -1542,6 +1542,21 @@ function fullService(w, p) {
   await run((type, cb) => { askedFor = type; cb.adFinished(); });
   check('the ad asked for is the one requested', askedFor === 'rewarded');
 
+  // A portal that takes the request and then says nothing at all. This one
+  // froze the books solid: every button on that screen waits on the answer,
+  // so with no answer the evening could only be left by reloading.
+  const mute = await run(() => { /* no callback, ever */ });
+  check('a portal that never answers has not answered yet', mute.fail === 0 && mute.finish === 0);
+  await new Promise((r) => { setTimeout(r, 8300); });
+  check('but it gives up on its own and never pays', mute.fail === 1 && mute.finish === 0);
+
+  // And one that starts an ad and then goes quiet is given far longer, because
+  // by then something really is on screen.
+  const slow = await run((type, cb) => { cb.adStarted(); });
+  await new Promise((r) => { setTimeout(r, 8300); });
+  check('an ad that is playing is not cut off at the short wait',
+    slow.start === 1 && slow.fail === 0 && slow.finish === 0);
+
   // No portal in the page at all, which is every play outside CrazyGames.
   globalThis.window = {};
   const bare = await import(`../src/sdk.js?v=${Math.random()}`);
