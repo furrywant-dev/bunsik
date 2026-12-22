@@ -194,7 +194,6 @@ const PLAN = `(PASS, mayGoIn) => {
     tally[step.why] = (tally[step.why] || 0) + 1;
     const travel = Math.hypot(step.x - at.x, step.y - at.y) / SPEED * 1000 + 220;
     if (step.why === 'kitchen') {
-      wentIn = true;
       // Going round the back is the one thing a held pointer cannot ask for.
       // A tap is only read when the button comes back up, having barely moved
       // and barely waited, and this driver holds the button down from the
@@ -209,6 +208,14 @@ const PLAN = `(PASS, mayGoIn) => {
       // The pointer stays up while he walks over and stands there: taking
       // hold again would steer him into the counter instead.
       await sleep(travel + step.hold);
+      // Spent only once he is actually through. The flag used to go up on
+      // deciding to go, so one attempt that did not open the kitchen spent
+      // the single trip and the driver never tried again - and the hatch is
+      // easy to miss, because the latch comes off the moment anything else is
+      // asked for on the way over, which in a filling room it always is. A
+      // whole recording came back with no kitchen anywhere in it.
+      wentIn = await page.evaluate(
+        () => !!(window.bunsikDev && window.bunsikDev().kitchenView));
       await page.mouse.move(step.x, step.y);
       await page.mouse.down();
       at = step;

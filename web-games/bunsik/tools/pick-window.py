@@ -43,16 +43,20 @@ def frames(src, w=SHOT_W, h=SHOT_H, ss=None, dur=None):
 def screen_of(a):
     """Which of the game's screens this frame is."""
     h = a.shape[0]
-    foot = a[int(h * 0.93):]
-    # The kitchen has a dark band along the bottom: the way back out, and the
-    # count of who is waiting while you are not out there.
-    if foot.mean() < 70:
-        return 'kitchen'
-    # The books are a pale panel over the middle of the screen, far more white
-    # than any number of speech bubbles.
+    # The books come first. They are a pale panel over the middle of the
+    # screen, far more white than any number of speech bubbles - and the room
+    # behind them is dimmed, including the strip along the bottom, so every
+    # settlement frame answered the kitchen's test when that test ran first.
+    # The picker then handed back the middle of the books as the best five
+    # seconds of kitchen the day had in it.
     mid = a[int(h * 0.15):int(h * 0.85)]
     if ((mid[:, :, 0] > 232) & (mid[:, :, 1] > 228) & (mid[:, :, 2] > 220)).mean() > 0.30:
         return 'books'
+    # The kitchen has a dark band along the bottom: the way back out, and the
+    # count of who is waiting while you are not out there.
+    foot = a[int(h * 0.93):]
+    if foot.mean() < 70:
+        return 'kitchen'
     # The last half minute, with the red CLOSING banner across the top and
     # nobody new let in. The room is still busy and still counts as the floor
     # by every other measure, so a window picked for busyness landed here and
