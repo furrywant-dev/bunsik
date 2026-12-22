@@ -13,7 +13,7 @@
 // of thing nobody notices until somebody taps the sixth plate and watches the
 // cook walk to the middle and stand there.
 
-import { PASS } from './layout.js';
+import { PASS, DOOR } from './layout.js';
 
 export const STAND_AT_SEAT = 54;
 
@@ -47,7 +47,19 @@ export function onPass(x, y) {
     && y > PASS.y && y < PASS.shelfY + 40;
 }
 
+// Is this tap on the staff door at the left end of the wall: the doorway
+// itself, or the floor in front of it?
+export function onKitchenDoor(x, y) {
+  return Math.abs(x - DOOR.stand.x) < DOOR.w / 2 + 14
+    && y > DOOR.y - 30 && y < DOOR.stand.y + 44;
+}
+
 export function goalFor(parties, x, y) {
+  // The way into the kitchen, and the only thing that arms it. A tap at the
+  // far end of the counter is a tap on a plate; this is a tap on a door.
+  if (onKitchenDoor(x, y) && !nearestParty(parties, x, y, ON_SOMEBODY)) {
+    return { x: DOOR.stand.x, y: DOOR.stand.y, hatch: true };
+  }
   if (onPass(x, y)) {
     // The sill runs well wider than the hole, so the tap follows the sill and
     // stops in front of whatever was tapped.
@@ -63,7 +75,7 @@ export function goalFor(parties, x, y) {
     // pass, or is left standing there by a pickup, is not taken through the
     // wall for standing still. Going round the back is a thing you ask for.
     if (!nearestParty(parties, x, y, ON_SOMEBODY)) {
-      return { x: at, y: PASS.stand.y, hatch: at === PASS.x };
+      return { x: at, y: PASS.stand.y };
     }
   }
   const p = nearestParty(parties, x, y, 64);

@@ -7,7 +7,7 @@
 import { fillRound, circle, groundShadow, text, textWidth, meter } from './draw.js';
 import {
   TABLES, BAR, TAKEAWAY, ENTRANCE, WORLD_W, WORLD_H, openTables, openBarSeats,
-  currentFurniture, PASS, SELF_BAR, shelfSpot,
+  currentFurniture, PASS, DOOR, SELF_BAR, shelfSpot,
 } from '../sim/layout.js';
 import { SELF_BAR_LOW } from '../sim/selfbar.js';
 import { MENU } from '../data/menu.js';
@@ -54,11 +54,41 @@ export function drawKiosk(ctx, kind, x, y) {
   fillRound(ctx, x - 17, y - 88, 34, 44, 5, '#8fd0ff');
 }
 
+// The staff door, in the gap of panelling between the wall bar and the near
+// end of the counter. The way into the kitchen used to be the serving hatch,
+// which is a hole with plates in it and reads as nothing of the sort; this is
+// a door, and it is drawn as one, because asking somebody to walk through a
+// painted wall is asking them to guess.
+function drawKitchenDoorway(ctx, room) {
+  const w = DOOR.w;
+  const x = DOOR.x - w / 2;
+  const bottom = room.workLine - 6;
+  const top = Math.max(room.boardBottom + 8, bottom - 150);
+  const h = bottom - top;
+  // The frame, then the dark of the passage behind it, then a strip of warm
+  // light on its floor so the opening does not read as a flat black panel.
+  fillRound(ctx, x - 5, top - 5, w + 10, h + 7, 6, '#6b4428');
+  fillRound(ctx, x, top, w, h, 4, '#2a1d16');
+  ctx.save();
+  const lit = ctx.createLinearGradient(0, top, 0, bottom);
+  lit.addColorStop(0, 'rgba(255,196,110,0)');
+  lit.addColorStop(1, 'rgba(255,196,110,.28)');
+  ctx.fillStyle = lit;
+  ctx.fillRect(x, top, w, h);
+  ctx.restore();
+  // A lintel, and the sill the floor runs into.
+  ctx.fillStyle = 'rgba(0,0,0,.22)';
+  ctx.fillRect(x, top, w, 7);
+  ctx.fillStyle = '#8a5a33';
+  ctx.fillRect(x - 5, bottom, w + 10, 4);
+}
+
 export function drawFloor(ctx, room, d) {
   if (drawBackground(ctx, WORLD_W, WORLD_H, room)) {
     // Straight after the room and its names, while the wall is still the only
     // thing on the canvas: the plates the shop cannot sell today go dark.
     drawMenuLocks(ctx, WORLD_W, WORLD_H, room, d && d.dishes);
+    drawKitchenDoorway(ctx, room);
     return;
   }
 

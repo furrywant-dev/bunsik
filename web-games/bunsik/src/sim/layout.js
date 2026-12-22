@@ -197,13 +197,35 @@ export function atPass(x, y) {
   return x >= PASS.sillFrom - 30 && x <= PASS.sillTo + 30;
 }
 
-// Within reach of the hatch itself, which is a different thing and the one
-// that takes you round the back. Going into the kitchen is not a thing that
+// The staff door: the gap in the panelling at the left end of the wall,
+// between the wall bar and the near end of the counter. It used to be the
+// hatch, and the hatch is a hole over a counter with plates on it. A person
+// waiting for a plate stands there, which is the same place and the same
+// posture as a person asking to go round the back, so the shop had to tell
+// the two apart by how long somebody stood still. A door of its own has
+// neither problem: nobody stands in a doorway to collect their order.
+export const DOOR = {
+  x: 0, y: 0, w: 56,
+  stand: { x: 0, y: 0 },
+};
+
+// Within reach of the staff door. Going into the kitchen is not a thing that
 // should happen because somebody was standing at the far end of the sill
-// waiting for a plate, so the way in is the hole and only the hole.
-export function atHatch(x, y) {
-  return Math.abs(x - PASS.x) <= PASS.w / 2
-    && Math.abs(y - PASS.stand.y) <= PASS_REACH * 0.75;
+// waiting for a plate, so the way in is the doorway and only the doorway.
+export function atKitchenDoor(x, y) {
+  return Math.abs(x - DOOR.stand.x) <= DOOR.w / 2
+    && Math.abs(y - DOOR.stand.y) <= PASS_REACH * 0.75;
+}
+
+function layOutDoor(room) {
+  // Measured off the painted counter rather than guessed: the panelling runs
+  // from the wall bar to room.counterFrom in all six shops, and the middle of
+  // that strip is the doorway. The floor it is worked from is the same line
+  // the cook works the counter from.
+  DOOR.x = Math.round(room.counterFrom - 22);
+  DOOR.y = room.counterTop;
+  DOOR.stand.x = DOOR.x;
+  DOOR.stand.y = room.workLine;
 }
 
 function layOutPass(room) {
@@ -336,6 +358,7 @@ export function useLook(lookId, sizeId) {
   TAKEAWAY.y = onFloor(436, room);
 
   layOutPass(room);
+  layOutDoor(room);
   layOutSelfBar(room);
   return room;
 }

@@ -8,8 +8,7 @@
 // What you get for it is the kitchen moving faster, and how much faster
 // depends on who you stand over, which is the whole of the decision.
 
-import { WORLD_W, WORLD_H, atHatch } from './layout.js';
-import { coaching } from './coach.js';
+import { WORLD_W, WORLD_H, atKitchenDoor } from './layout.js';
 
 // Where the crew stand, and the strip of floor the owner has to move in.
 // Measured off the kitchen drawings: their own tiled floor starts a little
@@ -82,17 +81,17 @@ export function nearestCrew(x, crew) {
   return best;
 }
 
-// Whether the shop is in a state where walking into the hatch should take
-// somebody through it. Hands full or a plate waiting means they are at the
-// hatch to work it, not to go round the back of it.
+// Whether the shop is in a state where walking into the staff door should
+// take somebody through it. Hands full or a plate waiting means there is
+// something to do out front first.
 export function canGoThrough(game) {
   if (game.day.phase !== 'service') return false;
-  // Not during the first lesson. The lesson says to go and wait at the hatch
-  // while the kitchen cooks, and waiting at the hatch is how you end up behind
-  // it: a beginner followed the ring, stood where it said, and was taken
-  // through the wall before his first plate came up. Nobody gets to go round
-  // the back until they have served somebody out front.
-  if (coaching(game)) return false;
+  // The first lesson used to shut this off entirely, because the way in was
+  // the hatch and the lesson sends a beginner to the hatch to wait for a
+  // plate: they followed the ring, stood where it said, and were taken
+  // through the wall before their first plate came up. The way in is its own
+  // door at the other end of the wall now, and nothing sends anybody to it,
+  // so a first day may go and look at the kitchen like any other day.
   if (game.player.carry) return false;
   if (game.kitchen.shelf.length) return false;
   // Somebody who has just come out of the kitchen is standing at the hatch
@@ -107,7 +106,7 @@ export function canGoThrough(game) {
   // him off the floor, and a day measured at that went from twenty-seven
   // tables served to two.
   if (!game.aimedAtHatch) return false;
-  return atHatch(game.player.x, game.player.y);
+  return atKitchenDoor(game.player.x, game.player.y);
 }
 
 // Standing at the hatch with nothing to do there for long enough. Returns the
@@ -125,8 +124,8 @@ export function wayIn(game, dt) {
   // through. Taking the hands to the keys clears the goal, so a walk somebody
   // has steered out of still does not end up in the kitchen.
   const goal = game.player.goal;
-  const headed = !!goal && atHatch(goal.x, goal.y);
-  if (!headed && !atHatch(game.player.x, game.player.y)) {
+  const headed = !!goal && atKitchenDoor(goal.x, goal.y);
+  if (!headed && !atKitchenDoor(game.player.x, game.player.y)) {
     game.throughHeld = false;
     game.aimedAtHatch = false;
   }

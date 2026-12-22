@@ -6,7 +6,7 @@
 
 import {
   WORLD_W, WORLD_H, openTables, useLook, currentRoom, PAY_POINT, TAKEAWAY,
-  keepOffCounter, PASS, atPass, atHatch, SELF_BAR, atSelfBar, ENTRANCE,
+  keepOffCounter, PASS, atPass, DOOR, atKitchenDoor, SELF_BAR, atSelfBar, ENTRANCE,
 } from './sim/layout.js';
 import { goalFor as goalForTap, nearestParty as nearestPartyIn } from './sim/tap.js';
 import {
@@ -954,7 +954,7 @@ function update(dt) {
     // Standing in the doorway long enough puts him back on the floor, at the
     // hatch, which is where he went in.
     if (wayOut(game.kitchenView, dt) >= 1) leaveKitchen();
-  } else if (shopPress && shopPress.confirm && atHatch(game.player.x, game.player.y)) {
+  } else if (shopPress && shopPress.confirm && atKitchenDoor(game.player.x, game.player.y)) {
     // The keyboard's way in. Walking into the hatch is deliberately not
     // enough - that took people off the floor by accident - but somebody on
     // arrow keys has no hatch to tap, so without this the kitchen, and the
@@ -1100,8 +1100,8 @@ function enterKitchen() {
   game.throughT = 0;
   game.aimedAtHatch = false;
   game.player.goal = null;
-  game.player.x = PASS.stand.x;
-  game.player.y = PASS.stand.y;
+  game.player.x = DOOR.stand.x;
+  game.player.y = DOOR.stand.y;
   cue('button');
 }
 
@@ -1112,13 +1112,13 @@ function leaveKitchen() {
   game.kitchen.push = 1;
   game.kitchen.rush = 0;
   game.throughT = 0;
-  // He comes out a step in front of the hatch rather than inside it, and the
+  // He comes out a step in front of the door rather than inside it, and the
   // way back in stays latched until he has walked off the spot.
   game.throughHeld = true;
   game.aimedAtHatch = false;
   game.player.goal = null;
-  game.player.x = PASS.stand.x;
-  game.player.y = Math.min(WORLD_H - 30, PASS.stand.y + 44);
+  game.player.x = DOOR.stand.x;
+  game.player.y = Math.min(WORLD_H - 30, DOOR.stand.y + 44);
   cue('button');
 }
 
@@ -1671,18 +1671,18 @@ function render() {
   // there is a kitchen at all was being held back from the one person who
   // does not know there is a kitchen. Now only the ring itself hides it.
   const ringOnPass = !!lesson
-    && Math.abs(lesson.x - PASS.stand.x) < PASS.w / 2 + 40
-    && Math.abs(lesson.y - PASS.stand.y) < 48;
+    && Math.abs(lesson.x - DOOR.stand.x) < DOOR.w / 2 + 40
+    && Math.abs(lesson.y - DOOR.stand.y) < 48;
   if (game.day.phase === 'service' && !ringOnPass
       && !game.player.carry && !game.kitchen.shelf.length) {
-    drawWayMark(ctx, PASS.stand.x, PASS.stand.y, PASS.w, game.elapsed);
+    drawWayMark(ctx, DOOR.stand.x, DOOR.stand.y, DOOR.w, game.elapsed);
     // And what the mark is for, in words, until this save has been through it
     // once. The mark says a thing is there and the arrow says it goes through
     // the wall, and neither of them says that the way to take it is to tap it:
     // the only line that said so appeared after the tap, which is no use to
     // the person who has not worked out that there is a tap to make.
     if (!game.wallet.wentIn && !game.aimedAtHatch) {
-      text(ctx, say('kitchen.tapIn'), PASS.stand.x, PASS.stand.y + 36, {
+      text(ctx, say('kitchen.tapIn'), DOOR.stand.x, DOOR.stand.y + 36, {
         size: 13, color: '#eaf8ff', stroke: 'rgba(0,0,0,.55)',
         align: 'center', weight: 800,
       });
@@ -1791,7 +1791,7 @@ function render() {
   // The ring that fills while he stands at the hatch on his way round the
   // back of it. Over the hatch, because that is what it is about.
   if (canGoThrough(game)) {
-    drawWayIn(ctx, PASS.stand.x, PASS.stand.y, Math.min(1, game.throughT / WAY_IN));
+    drawWayIn(ctx, DOOR.stand.x, DOOR.stand.y, Math.min(1, game.throughT / WAY_IN));
   }
   // Bubbles and floating money always sit above the furniture.
   const boardRect = passBoardRect();

@@ -74,7 +74,7 @@ import { PROPS, STATION_ART } from '../src/data/sprites.js';
 import { PAY_POINT, ENTRANCE, openTables } from '../src/sim/layout.js';
 import { MORALE, BONUS, moraleRate, STAFF as CREW } from '../src/data/operations.js';
 import { moraleOf, bonusCost, restDay } from '../src/sim/progress.js';
-import { useLook, PASS, atPass, atHatch, seatKind, TABLES, TAKEAWAY,
+import { useLook, PASS, atPass, DOOR, atKitchenDoor, seatKind, TABLES, TAKEAWAY,
   currentFurniture, shelfSpot } from '../src/sim/layout.js';
 import { goalFor, onPass } from '../src/sim/tap.js';
 import { coaching, nextStep, soothingLesson, soothingStep, kitchenLesson } from '../src/sim/coach.js';
@@ -1712,12 +1712,12 @@ function fullService(w, p) {
 // be something you do on purpose and never something you do by accident.
 {
   useLook('wood', 'mid');
-  const far = { x: PASS.stand.x, y: PASS.stand.y + 400 };
+  const far = { x: DOOR.stand.x, y: DOOR.stand.y + 400 };
   const game = () => ({
     day: { phase: 'service' },
     // Somebody who has served a customer: the first lesson is over.
     wallet: { served: 3 },
-    player: { x: PASS.stand.x, y: PASS.stand.y, carry: null },
+    player: { x: DOOR.stand.x, y: DOOR.stand.y, carry: null },
     kitchen: { shelf: [] },
     throughT: 0,
     // He tapped the hole. Going round the back is asked for, not drifted into.
@@ -1735,12 +1735,18 @@ function fullService(w, p) {
   check('but standing there without asking is not', canGoThrough(drifted) === false);
 
   // The lesson tells a beginner to wait at the hatch while the kitchen cooks,
-  // and waiting at the hatch used to take him through the wall before his
-  // first plate came up — he never served anybody.
+  // and while the way in was the hatch that took him through the wall before
+  // his first plate came up — he never served anybody. The way in is its own
+  // door now, at the other end of the wall, and nothing sends anybody to it,
+  // so a first day may walk through it like any other.
   const learner = game();
   learner.wallet.served = 0;
-  check('but not before the first customer has been served',
-    canGoThrough(learner) === false);
+  check('and a first day may go and look at the kitchen',
+    canGoThrough(learner) === true);
+  const atSill = game();
+  atSill.player.x = PASS.stand.x; atSill.player.y = PASS.stand.y;
+  check('while waiting at the hatch never takes anybody through it',
+    canGoThrough(atSill) === false);
 
   const away = game();
   away.player.x = far.x; away.player.y = far.y;
@@ -1909,11 +1915,17 @@ function fullService(w, p) {
         `${PASS.sillTo} vs ${PAY_POINT.x}`);
       check('somebody at the hatch is in reach of the sill',
         atPass(PASS.stand.x, PASS.stand.y));
-      check('and of the way in', atHatch(PASS.stand.x, PASS.stand.y));
-      // Reaching a plate is one thing, going round the back is another, and
-      // standing at the far end of the sill must not do the second.
-      check('but the far end of the sill is not the way in',
-        atPass(PASS.sillTo, PASS.stand.y) && !atHatch(PASS.sillTo, PASS.stand.y));
+      // The staff door is its own place, at the left end of the wall, and no
+      // part of the sill is it. Working the counter and going round the back
+      // are two different errands and must not share a square of floor.
+      check('the staff door takes you in', atKitchenDoor(DOOR.stand.x, DOOR.stand.y));
+      check('the hatch does not',
+        !atKitchenDoor(PASS.stand.x, PASS.stand.y));
+      check('nor does the far end of the sill',
+        atPass(PASS.sillTo, PASS.stand.y) && !atKitchenDoor(PASS.sillTo, PASS.stand.y));
+      check('and the door is clear of the counter',
+        DOOR.stand.x + DOOR.w / 2 < PASS.sillFrom,
+        `${DOOR.stand.x} vs ${PASS.sillFrom}`);
 
       // Six plates is what the pass holds fully upgraded.
       const ends = [shelfSpot(0, 6).x, shelfSpot(5, 6).x];
@@ -1975,10 +1987,10 @@ function fullService(w, p) {
       // One plate stands in the middle of the hole, which is also the way in.
       const one = shelfSpot(0, 1).x;
       check('one plate is reachable too', atPass(goalFor([], one, mid).x, PASS.stand.y));
-      // The ends of a full sill are plates, never the way into the kitchen.
-      check('and tapping an end plate is not a tap on the way in',
-        !atHatch(shelfSpot(0, 6).x, PASS.stand.y)
-        && !atHatch(shelfSpot(5, 6).x, PASS.stand.y));
+      // No plate on the sill is ever the way into the kitchen.
+      check('and tapping any plate is not a tap on the way in',
+        !atKitchenDoor(shelfSpot(0, 6).x, PASS.stand.y)
+        && !atKitchenDoor(shelfSpot(5, 6).x, PASS.stand.y));
     }
   }
   useLook('wood', 'mid');
@@ -2031,7 +2043,7 @@ function fullService(w, p) {
   const g = {
     day: { phase: 'service' },
     wallet: { served: 3 },
-    player: { x: PASS.stand.x, y: PASS.stand.y + 44, carry: null },
+    player: { x: DOOR.stand.x, y: DOOR.stand.y + 44, carry: null },
     kitchen: { shelf: [] },
     throughT: 0,
     throughHeld: true,
@@ -2041,10 +2053,10 @@ function fullService(w, p) {
   let p = 0;
   for (let i = 0; i < 400; i++) p = wayIn(g, STEP);
   check('and standing there does nothing at all', p === 0);
-  g.player.y = PASS.stand.y + 400;
+  g.player.y = DOOR.stand.y + 400;
   wayIn(g, STEP);
   check('walking off the spot unlatches it', g.throughHeld === false);
-  g.player.y = PASS.stand.y;
+  g.player.y = DOOR.stand.y;
   g.aimedAtHatch = true;
   for (let i = 0; i < 400; i++) p = wayIn(g, STEP);
   check('and asking again works as it did', p === 1);
