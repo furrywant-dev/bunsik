@@ -257,8 +257,33 @@ export function drawGate(ctx, choice, time) {
   drawWash(ctx, choice);
   drawTitle(ctx, choice.lang);
   drawLangs(ctx, choice.lang);
+  drawPitch(ctx);
   drawGateButton(ctx, GATE_QUICK, say('start.quick'), say('start.quickNote'), true, time);
   drawGateButton(ctx, GATE_CUSTOM, say('start.custom'), say('start.customNote'), false, time);
+}
+
+// Three lines saying what this is, between the name and the two ways in.
+//
+// The screen used to carry the name and two buttons and nothing else, on the
+// reasoning that a player made to read before pressing is a player who left.
+// That is right about forms and wrong about this: nothing in the shop is
+// worked by a button — everything happens by standing next to it — and that
+// is the one rule nobody has ever guessed. Somebody who presses Start without
+// it spends their first day walking past customers wondering what to click.
+// Three lines they can ignore cost a second; not knowing costs the day.
+//
+// In the band between the menu board and the top button, which was empty.
+function drawPitch(ctx) {
+  const lines = [say('start.what'), say('start.how'), say('start.why')];
+  const max = GATE.w + 180;
+  lines.forEach((line, i) => {
+    text(ctx, line, WORLD_W / 2, 232 + i * 28, {
+      size: fit(ctx, line, i === 1 ? 17 : 15, max, i === 1 ? 700 : 500),
+      color: i === 1 ? INK : '#6f655a',
+      weight: i === 1 ? 700 : 500,
+      align: 'center',
+    });
+  });
 }
 
 function drawGateButton(ctx, b, title, note, primary, time) {

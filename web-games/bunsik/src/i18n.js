@@ -229,6 +229,12 @@ const STRINGS = {
     'settle.allDone': 'The shop has everything it needs.',
     'settle.perDay': '/day',
     'settle.tomorrow': 'fixed tomorrow {n}',
+    // What the game is, how it is played, and what it is for: the three
+    // things this screen never said. The middle one matters most — nothing
+    // in the shop is worked by a button, and nobody guesses that.
+    'start.what': 'A tteokbokki shop, run single-handed. Take the orders, carry the plates, make the rent.',
+    'start.how': 'Tap or drag to walk. Stand in front of something and the work happens by itself.',
+    'start.why': 'Last the day, then spend what you made on a bigger shop.',
     'start.quick': 'Start a small shop',
     'start.quickNote': 'A small counter shop. The rest is picked for you',
     'start.custom': 'Set it up yourself',
@@ -474,6 +480,9 @@ const STRINGS = {
     'settle.whoCame': '오늘 온 사람들',
     'settle.runShop': '가게 꾸리기',
     'settle.openTomorrow': '다음 날 영업 시작',
+    'start.what': '혼자 꾸리는 분식집. 주문받고, 나르고, 월세를 냅니다.',
+    'start.how': '누르거나 끌면 그쪽으로 걸어갑니다. 앞에 잠시 서 있으면 알아서 합니다.',
+    'start.why': '하루를 버티고, 번 돈으로 가게를 넓혀 가세요.',
     'start.quick': '작은 가게로 시작',
     'start.quickNote': '10평 가게로 시작해요. 나머지 설정은 자동으로 정해져요',
     'start.custom': '직접 고르기',
