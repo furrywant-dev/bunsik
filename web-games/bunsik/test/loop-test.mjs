@@ -1385,7 +1385,9 @@ function fullService(w, p) {
   // The third lesson: the door behind the hatch. It is a losing move for most
   // shops, so what is worth guarding is every reason it stays quiet.
   game.wallet.wentIn = 0;
-  game.derived = { staff: 1, kitchenHired: [] };
+  // From twenty pyeong up: a kitchen with somebody in it besides the head
+  // cook, which is the shop where the trip pays.
+  game.derived = { staff: 1, kitchenHired: [], kitchenCrew: ['chef', 'prep', 'dish'] };
   p.state = 'waiting';
   kitchen.shelf.length = 0;
   kitchen.orders.length = 0;
@@ -1394,10 +1396,16 @@ function fullService(w, p) {
   kitchen.orders.push('tteokbokki', 'tteokbokki');
   check('a kitchen falling behind is explained once', kitchenLesson(game));
   game.derived = { staff: 0, kitchenHired: [] };
+  // The ten pyeong kitchen is the head cook on his own, and leaning on him
+  // sends the food out half done: measured at 2,608 a day behind never going
+  // in, so the shop is not told to.
+  game.derived = { staff: 1, kitchenHired: [], kitchenCrew: ['chef'] };
+  check('nor to a shop whose kitchen is the head cook alone', !kitchenLesson(game));
+  game.derived = { staff: 0, kitchenHired: [], kitchenCrew: ['chef', 'prep', 'dish'] };
   check('but never to a shop with nobody on the floor', !kitchenLesson(game));
-  game.derived = { staff: 1, kitchenHired: ['fry'] };
+  game.derived = { staff: 1, kitchenHired: ['fry'], kitchenCrew: ['chef', 'prep', 'dish', 'fry'] };
   check('nor to one that paid for cooks instead', !kitchenLesson(game));
-  game.derived = { staff: 1, kitchenHired: [] };
+  game.derived = { staff: 1, kitchenHired: [], kitchenCrew: ['chef', 'prep', 'dish'] };
   kitchen.shelf.push({ dish: 'tteokbokki', age: 0 });
   check('nor while a plate is standing on the sill', !kitchenLesson(game));
   kitchen.shelf.length = 0;

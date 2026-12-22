@@ -120,9 +120,20 @@ function practiceStep(game, p, carry) {
 // this waits for exactly that:
 //
 //   somebody is minding the floor      - a shop with no hire loses the room
+//   there is somebody worth pushing    - see below
 //   the kitchen has not been bought    - paying for cooks buys the same thing
 //   there is nothing else to do        - empty hands, empty sill, no hand up
 //   the kitchen is behind              - otherwise there is nothing to push
+//
+// The second of those is the ten pyeong shop. Its kitchen is the head cook on
+// his own, and he is the one with `rush` at 1: lean on him and what comes out
+// goes out half done, so the trip loses money there however short it is —
+// measured at 2,608 a day behind never going in, with the push already raised
+// to where it pays everywhere else. A lesson that teaches a losing move is
+// worse than no lesson, and this one was teaching one to the commonest shop
+// in the game, since the quick start opens a ten pyeong and the first thing
+// anybody buys is a part-timer. From twenty pyeong the shop comes with a prep
+// hand and a kitchen hand, and the trip pays.
 //
 // And once this save has been through, never again.
 const KITCHEN_BEHIND = 2;
@@ -133,6 +144,7 @@ export function kitchenLesson(game) {
   if ((game.wallet.wentIn || 0) >= 1) return false;
   const d = game.derived;
   if (!d || !d.staff) return false;
+  if (!d.kitchenCrew || d.kitchenCrew.length < 2) return false;
   if (d.kitchenHired && d.kitchenHired.length) return false;
   if (game.player.carry || game.kitchen.shelf.length) return false;
   if (game.parties.some((p) => !p.gone && (needsSoothing(p) || needsOrderTaken(p)

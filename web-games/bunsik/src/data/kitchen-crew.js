@@ -144,7 +144,26 @@ export function kitchenWages(hired = []) {
 // doing, which makes the head cook far and away the one worth pushing — and
 // that is the point. Leaning on the head cook is the fastest the kitchen will
 // ever go, and he is also the one who minds.
-export const PUSH = 0.5;
+// It was 0.5, and at 0.5 going through the hatch was a losing move in every
+// shop the measuring tool could build. test/kitchen-trip.mjs charges the trip
+// honestly — the walk each way and the floor left to itself in between — and
+// against a shop that never goes in, 0.5 came out behind by five to eighteen
+// thousand a day at every size and every crew but one. A door the game marks
+// on the floor, teaches with a lesson of its own, and then punishes you for
+// using is worse than no door.
+//
+// Raising the lingering push instead does almost nothing: forty seconds of
+// coast to eighty moved a thirteen-thousand loss to twelve, because repeat
+// trips overlap and holdPush only ever keeps the better of the two. The
+// multiplier is the lever, and this is where it crosses: at 2.0, a trip to
+// the prep hand in the twenty pyeong shop with two part-timers clears about
+// three and a half thousand a day over never going in.
+//
+// What it deliberately does NOT fix is the ten pyeong shop, where the kitchen
+// is one man with `rush` at 1: pushing him is still a loss, because the only
+// body back there trades the speed for food that goes out half done. That is
+// the small shop's whole character and the reason to want a bigger one.
+export const PUSH = 2.0;
 
 // What a broken bowl costs, which is the only way the kitchen hand's nerves
 // reach the books.
