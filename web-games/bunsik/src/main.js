@@ -1054,7 +1054,21 @@ function update(dt) {
       g.done = true;
       game.goalShout = g;
       game.goalShoutT = 0;
+      game.goalShoutLost = false;
       cue('goal');
+    }
+    // And the moment one is broken, once. A goal you hold goes red on the
+    // line when it goes, which is only seen by somebody already looking at
+    // the line — and the whole reason it went is that they were looking at
+    // the room instead. Said in the same place a goal met is said, so there
+    // is one spot on the screen that goals speak from.
+    for (const g of game.day.goals) {
+      if (g.toldLost || !goalLost(g, counts)) continue;
+      g.toldLost = true;
+      game.goalShout = g;
+      game.goalShoutT = 0;
+      game.goalShoutLost = true;
+      cue('bad');
     }
   }
   if (game.goalShout) {
@@ -1236,11 +1250,24 @@ function drawGoals() {
     const lost = goalLost(g, counts);
     const now = goalNow(g, counts);
     const label = say(`goal.${g.id}`, { n: g.target.toLocaleString() });
-    // Where it stands, in the goal's own terms: a count towards a number, or
-    // the one that is being held and how much room is left in it.
+    // English counts and Korean does not, so the unit is asked for by the
+    // number it is going to sit next to rather than once for the line.
+    const unitFor = (n) => say(`goal.${n === 1 ? 'unitOne' : 'unit'}.${g.id}`);
+    const unit = unitFor(now);
+    // Where it stands, in the goal's own terms.
+    //
+    // The two kinds used to be written the same way, and that was the single
+    // worst thing on the screen: `2/6` wanted pushing up and `0/2` wanted
+    // holding down, and nothing on the line said which. A goal you reach
+    // still counts towards its number. A goal you hold now reads as an
+    // allowance and how much of it has been spent, which cannot be read
+    // backwards even at a glance in the middle of a rush.
     const tally = def.kind === 'atMost'
-      ? `${now.toLocaleString()}/${g.target.toLocaleString()}`
-      : `${Math.min(now, g.target).toLocaleString()}/${g.target.toLocaleString()}`;
+      ? say(g.target === 0 ? 'goal.none' : 'goal.allow', {
+        now: now.toLocaleString(), max: g.target.toLocaleString(),
+        unit, unitMax: unitFor(g.target),
+      })
+      : `${Math.min(now, g.target).toLocaleString()}/${g.target.toLocaleString()}${unitFor(g.target)}`;
     // A goal you reach is banked the moment you reach it and gets the tick.
     // A goal you hold is not won until the shutters come down, however well
     // it is going, so it never gets one: a tick at noon on a line that can
@@ -1275,12 +1302,14 @@ function drawGoalShout() {
   const age = game.goalShoutT;
   const rise = Math.min(1, age / 0.2);
   const fade = age > 1.6 ? Math.max(0, 1 - (age - 1.6) / 0.6) : 1;
-  const line = `${say('goal.done')} · ${say(`goal.${g.id}`)}`;
+  const lost = game.goalShoutLost;
+  const line = `${say(lost ? 'goal.lost' : 'goal.done')} · ${say(`goal.${g.id}`)}`;
   ctx.save();
   ctx.globalAlpha = fade;
   const w = textWidth(ctx, line, 17, 800) + 26;
   const y = 142 + 10 * (1 - rise);
-  fillRound(ctx, 18, y, w, 28, 14, 'rgba(31,111,82,.92)');
+  fillRound(ctx, 18, y, w, 28, 14,
+    lost ? 'rgba(144,36,52,.92)' : 'rgba(31,111,82,.92)');
   text(ctx, line, 18 + w / 2, y + 20, {
     size: 17, color: '#fff', align: 'center', weight: 800,
   });

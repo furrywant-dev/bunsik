@@ -3060,5 +3060,41 @@ function fullService(w, p) {
   check('and a child out of it does', loud > calm, `${loud} vs ${calm}`);
 }
 
+// --- Saying a line ------------------------------------------------------
+// A placeholder used twice has to be filled twice.
+{
+  const { say, setLang } = await import('../src/i18n.js');
+  setLang('ko');
+  const line = say('goal.allow', {
+    now: '1', max: '2', unit: '팀', unitMax: '팀',
+  });
+  check('an allowance names its unit on both halves',
+    !line.includes('{') && line.includes('1팀') && line.includes('2팀'), line);
+  setLang('en');
+  // One of something and two of it are not the same word in English.
+  const one = say('goal.allow', {
+    now: '1', max: '1', unit: ' table', unitMax: ' table',
+  });
+  const many = say('goal.allow', {
+    now: '1', max: '2', unit: ' table', unitMax: ' tables',
+  });
+  check('and does so in English too', !one.includes('{') && !many.includes('{'));
+  check('with the right word for one of them', one.includes('1 table allowed'), one);
+  check('and for more than one', many.includes('2 tables allowed'), many);
+
+  // Every goal has to be able to say its unit in both languages, or a line
+  // comes out with a key printed on it where a word should be.
+  const { GOAL_IDS } = await import('../src/data/goals.js');
+  for (const lang of ['en', 'ko']) {
+    setLang(lang);
+    for (const id of GOAL_IDS) {
+      for (const k of ['unit', 'unitOne']) {
+        check(`${lang} has a ${k} for ${id}`,
+          !say(`goal.${k}.${id}`).includes(`goal.${k}.`));
+      }
+    }
+  }
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
 process.exit(failures ? 1 : 0);

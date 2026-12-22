@@ -159,13 +159,41 @@ const STRINGS = {
     'settle.regulars': 'regulars',
     'goal.serve': 'Served',
     'goal.takings': 'Takings',
-    'goal.run': 'Best run',
+    'goal.run': 'Longest run',
     'goal.regulars': 'New regulars',
     'goal.fever': 'Fevers used',
-    'goal.calm': 'Walkouts, max',
-    'goal.door': 'Turned away, max',
-    'goal.heard': 'Unanswered, max',
+    'goal.calm': 'Walked out',
+    'goal.door': 'Turned away',
+    'goal.heard': 'Left unanswered',
+    // The unit each one is counted in. Said on the line, because a bare
+    // number beside a word is the player guessing which of four things the
+    // shop is counting.
+    'goal.unit.serve': ' tables',
+    'goal.unit.takings': '',
+    'goal.unit.run': ' in a row',
+    'goal.unit.regulars': '',
+    'goal.unit.fever': '',
+    'goal.unit.calm': ' tables',
+    'goal.unit.door': ' tables',
+    'goal.unit.heard': '',
+    // The same unit when there is one of it. English counts; Korean does
+    // not, so over there these are the same word twice on purpose.
+    'goal.unitOne.serve': ' table',
+    'goal.unitOne.takings': '',
+    'goal.unitOne.run': ' in a row',
+    'goal.unitOne.regulars': '',
+    'goal.unitOne.fever': '',
+    'goal.unitOne.calm': ' table',
+    'goal.unitOne.door': ' table',
+    'goal.unitOne.heard': '',
+    // A goal you hold reads as what you have spent of an allowance, never as
+    // a count towards a number: 0/2 and 2/6 are the same shape pulling in
+    // opposite directions, and on a busy screen nobody stops to work out
+    // which is which.
+    'goal.allow': '{now} of {max}{unitMax} allowed',
+    'goal.none': '{now}{unit} · none allowed',
     'goal.done': 'Goal done',
+    'goal.lost': 'Goal lost',
     'settle.goals': 'Today\u2019s goals',
     'settle.goalsMet': '{met} of {of}',
     'settle.goalSweep': 'All three',
@@ -382,12 +410,31 @@ const STRINGS = {
     'goal.serve': '손님 대접',
     'goal.takings': '매출',
     'goal.run': '연속 서빙',
-    'goal.regulars': '단골 만들기',
-    'goal.fever': '피버 쓰기',
-    'goal.calm': '이탈 최대',
-    'goal.door': '문전박대 최대',
-    'goal.heard': '미응대 최대',
+    'goal.regulars': '새 단골',
+    'goal.fever': '피버 발동',
+    'goal.calm': '떠난 손님',
+    'goal.door': '돌아간 손님',
+    'goal.heard': '불만 방치',
+    'goal.unit.serve': '팀',
+    'goal.unit.takings': '원',
+    'goal.unit.run': '회',
+    'goal.unit.regulars': '명',
+    'goal.unit.fever': '회',
+    'goal.unit.calm': '팀',
+    'goal.unit.door': '팀',
+    'goal.unit.heard': '건',
+    'goal.unitOne.serve': '팀',
+    'goal.unitOne.takings': '원',
+    'goal.unitOne.run': '회',
+    'goal.unitOne.regulars': '명',
+    'goal.unitOne.fever': '회',
+    'goal.unitOne.calm': '팀',
+    'goal.unitOne.door': '팀',
+    'goal.unitOne.heard': '건',
+    'goal.allow': '{now}{unit} · {max}{unitMax}까지',
+    'goal.none': '{now}{unit} · 한 건도 없이',
     'goal.done': '목표 달성',
+    'goal.lost': '목표 실패',
     'settle.goals': '오늘 목표',
     'settle.goalsMet': '{of}개 중 {met}개',
     'settle.goalSweep': '세 개 전부',
@@ -486,7 +533,10 @@ export function say(key, vars) {
   const table = STRINGS[current] || STRINGS.en;
   let s = table[key] ?? STRINGS.en[key] ?? key;
   if (vars) {
-    for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+    // Every occurrence, not the first. A line that names the same thing
+    // twice — a unit said after both halves of an allowance, say — used to
+    // come out with one of them still written as its placeholder.
+    for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(v);
   }
   return s;
 }
