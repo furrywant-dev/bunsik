@@ -1030,6 +1030,20 @@ function fullService(w, p) {
   check('a shelf nobody has cleared puts the cook at the hatch',
     seen.chef.mood === 'cross' && seen.chef.hold > 0, seen.chef.mood);
 
+  // Nor does he stand there pleased with a plate he was hurried over. The
+  // shelf has something on it and nothing is waiting, which is the state he
+  // is glad about; the mark on the plate is what overrules it.
+  const rough = createKitchen();
+  const roomy = { ...FULL_SHOP, hobs: 1, outputCap: 4 };
+  putBack(rough, dish, roomy, false);
+  updateKitchen(rough, STEP, roomy);
+  check('a clean plate waiting leaves him glad', rough.chef.mood === 'glad', rough.chef.mood);
+  putBack(rough, soup, roomy, true);
+  updateKitchen(rough, STEP, roomy);
+  check('one plate he was hurried over takes that away',
+    rough.chef.mood === 'cross', rough.chef.mood);
+  check('and brings him to the hatch to say so', rough.chef.hold > 0);
+
   // And when there is nothing to say he still looks out now and then, so the
   // kitchen reads as a room with somebody in it rather than a picture.
   const quiet = createKitchen();

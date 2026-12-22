@@ -73,6 +73,17 @@ export function createKitchen() {
 // The head cook's reading of his own kitchen, in the order that matters most.
 function moodOf(kitchen, d) {
   if (kitchen.shelf.length >= d.outputCap) return 'cross';
+  // A plate he was hurried over, standing out there with his name on it.
+  // Ranked under a full shelf and over everything else, `glad` above all: a
+  // cook beaming at a plate the table is about to mind would be the shop
+  // saying the hurrying was free, which is the one thing it is not. It costs
+  // what the plate costs, and he is the one who has to send it out.
+  //
+  // It shares the cross face with a full shelf rather than asking for a
+  // drawing of its own. Both mean the same thing to somebody on the floor —
+  // come to the hatch — and what is wrong when they get there is written on
+  // the pass itself, by the plate's own mark or by the board saying FULL.
+  if (kitchen.shelf.some((plate) => plate.rushed)) return 'cross';
   const hobs = d.hobs || 1;
   if (kitchen.hobs.length >= hobs && kitchen.orders.length) return 'busy';
   if (kitchen.shelf.length && !kitchen.orders.length) return 'glad';
