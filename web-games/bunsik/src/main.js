@@ -1281,14 +1281,22 @@ function drawGoalShout() {
 // disappears the moment nobody is looking for it.
 function drawPips(ctx, x, y, t) {
   const n = 3;
-  const gap = 9;
+  const gap = 11;
+  const r = 3.4;
+  const w = gap * (n - 1) + r * 2 + 10;
+  const h = r * 2 + 8;
   const left = x - (gap * (n - 1)) / 2;
+  // On a dark pill, the way the regulars' hearts are. Bare dots on a wooden
+  // floor were there and could not be read: at a glance they were three
+  // specks of dust, and under a speech bubble they were nothing at all. The
+  // pill is what makes the difference between two part-timers visible from
+  // across the room, which is the only reason the pips exist.
+  fillRound(ctx, x - w / 2, y - h / 2, w, h, h / 2, 'rgba(26,20,17,.62)');
   for (let i = 0; i < n; i++) {
     // Each pip is a third of the way, and fills as that third is earned.
     const got = Math.max(0, Math.min(1, t * n - i));
-    circle(ctx, left + i * gap, y, 3.6, 'rgba(0,0,0,.42)');
-    circle(ctx, left + i * gap, y, 2.6,
-      got >= 0.999 ? '#f2c14a' : got > 0 ? 'rgba(242,193,74,.5)' : 'rgba(255,255,255,.34)');
+    circle(ctx, left + i * gap, y, r,
+      got >= 0.999 ? '#f2c14a' : got > 0 ? 'rgba(242,193,74,.55)' : 'rgba(255,255,255,.26)');
   }
 }
 
