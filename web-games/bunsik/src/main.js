@@ -92,6 +92,7 @@ import { drawKitchenRoom, drawWayIn, drawWayMark } from './render/kitchenroom.js
 import {
   pushLift, rushOf, breakRate, BREAKAGE,
 } from './data/kitchen-crew.js';
+import { BROKE } from './data/operations.js';
 import { setLang, detectLang, getLang } from './i18n.js';
 import { say, nameOf, LANGS, LANG_LABELS } from './i18n.js';
 
@@ -2043,7 +2044,10 @@ function sceneWords() {
     // see to know about.
     const r = game.day.record;
     if (r && r.closed) return say('a11y.settleShut');
-    if (r && r.arrears) return say('a11y.settleOwing');
+    if (r && r.arrears) {
+      const left = Math.max(1, BROKE.grace - r.arrears);
+      return say(left === 1 ? 'a11y.settleOwingLast' : 'a11y.settleOwing', { days: left });
+    }
     return say('a11y.settle');
   }
   if (game.kitchenView) {

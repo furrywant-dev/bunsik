@@ -556,8 +556,17 @@ function drawArrears(ctx, record, wallet) {
   // where knowing it matters most, and the warning took the band the weather
   // would have used: a player told they have one day left, and not told the
   // room costs more from tomorrow, has been warned about the wrong thing.
-  const parts = [say(shut ? 'settle.shutNote' : 'settle.oweNote',
-    { money: Math.abs(Math.round(wallet.money)).toLocaleString() })];
+  // How many more nights in the red the lease survives, counted from the rule
+  // rather than written into the sentence. The warning used to say 'one more
+  // day' on the first night in the red, when the shop in fact had two: a
+  // deadline a night early is as much a lie as one a night late, and it is
+  // the sentence the whole screen is built around. The closing note had the
+  // same fault from the other end, calling three nights two.
+  const money = Math.abs(Math.round(wallet.money)).toLocaleString();
+  const left = Math.max(1, BROKE.grace - n);
+  const parts = [shut
+    ? say('settle.shutNote', { days: BROKE.grace, money })
+    : say(left === 1 ? 'settle.oweNoteLast' : 'settle.oweNote', { days: left, money })];
   if (!shut && record.rentRise) {
     parts.push(say('settle.rentUp', { money: record.rentRise.toLocaleString() }));
   }
