@@ -132,8 +132,13 @@ export function drawKitchenRoom(ctx, game) {
 
     const lift = Math.round((game.kitchen.push - 1) * 100);
     const grown = warmth(id, game.pushHeat);
-    text(ctx, lift === 0 ? '0%' : `${lift > 0 ? '+' : ''}${lift}%`, at.x, at.y - 122, {
-      size: 19, color: lift > 0 ? '#9be8a0' : '#ff8f6b',
+    // Said with what it is a measure of. A bare percentage over somebody's
+    // head was read as that person getting faster at their own job; it is
+    // the whole kitchen's output, and standing by the one whose hands most
+    // of it passes through is the reason to pick them.
+    const pct = lift === 0 ? '0%' : `${lift > 0 ? '+' : ''}${lift}%`;
+    text(ctx, `${say('push.rate')} ${pct}`, at.x, at.y - 122, {
+      size: 15, color: lift > 0 ? '#9be8a0' : '#ff8f6b',
       stroke: 'rgba(0,0,0,.55)', align: 'center', weight: 800,
     });
     // Somebody who takes a while to come round gets a bar for it, so standing

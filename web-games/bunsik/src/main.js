@@ -1475,7 +1475,7 @@ function drawCombo() {
   const bonus = comboBonus(game.combo);
   const label = say('combo.run', { n: game.combo });
   const size = 21 * grow;
-  const sub = bonus > 0 ? `+${Math.round(bonus * 100)}%` : '';
+  const sub = bonus > 0 ? say('combo.pay', { n: Math.round(bonus * 100) }) : '';
   const w = textWidth(ctx, label, size, 900)
     + (sub ? textWidth(ctx, sub, size * 0.8, 800) + 12 : 0) + 30;
   const x = PASS.stand.x - w / 2;
