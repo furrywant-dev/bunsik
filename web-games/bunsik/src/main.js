@@ -44,7 +44,8 @@ import {
 } from './sim/day.js';
 import {
   drawSettlement, drawClosingBanner, hitNextButton, hitRewardButton, hitUpgrade,
-  hitGiveUp,
+  hitGiveUp, hitGiveUpKeep, GIVE_UP_BUTTON,
+  giveUpSplit as settleGiveUpSplit,
   NEXT_BUTTON, REWARD_BUTTON, rewardOffered, upgradeRowRect,
 } from './render/settlement.js';
 import {
@@ -68,6 +69,7 @@ import {
 import {
   drawPause, drawPauseButton, hitPause, hitPauseButton,
   drawSoundButton, hitSoundButton, PAUSE_BTN, SOUND_BTN, rowRect, toggleRect,
+  giveUpSplit,
 } from './render/pause.js';
 import {
   drawFeverButton, drawFeverShout, hitFeverButton, FEVER_BTN,
@@ -585,10 +587,11 @@ function turnedAwayAtDoor(lostRegular = null) {
 // The pause menu. Resuming and closing up are ordinary; giving the shop up
 // is not, so the first press only arms it and the second one does it.
 function takePausePress(press) {
-  const row = press.confirm ? 'resume' : hitPause(press.x, press.y);
+  const row = press.confirm ? 'resume' : hitPause(press.x, press.y, game.giveUpArmed);
   if (row === 'sfx') { setSfx(!sfxOn()); cue('button'); return; }
   if (row === 'music') { setMusic(!musicOn()); return; }
   if (row) cue('button');
+  if (row === 'homeCancel') { game.giveUpArmed = false; return; }
   if (row !== 'home') game.giveUpArmed = false;
   if (row === 'resume' || press.confirm) {
     game.paused = false;
@@ -843,7 +846,14 @@ function update(dt) {
     // Throwing the shop away, which takes two presses with a warning between
     // them. Anything else pressed on this screen disarms it, so a stray
     // first press cannot be finished off by a press on something else.
-    if (!press.confirm && hitGiveUp(press.x, press.y, game.day.record)) {
+    if (!press.confirm
+      && hitGiveUpKeep(press.x, press.y, game.day.record, game.giveUpArmed)) {
+      game.giveUpArmed = false;
+      cue('button');
+      return;
+    }
+    if (!press.confirm
+      && hitGiveUp(press.x, press.y, game.day.record, game.giveUpArmed)) {
       if (!game.giveUpArmed) {
         game.giveUpArmed = true;
         game.armedAt = performance.now();
@@ -2161,7 +2171,13 @@ function a11yControls() {
     const closable = game.day.phase === 'service';
     add('pause-resume', say('pause.resume'), rowRect(0));
     add('pause-close', say('pause.close'), rowRect(1), { disabled: !closable });
-    add('pause-home', say(game.giveUpArmed ? 'pause.homeSure' : 'pause.home'), rowRect(2));
+    if (game.giveUpArmed) {
+      const split = giveUpSplit();
+      add('pause-home-cancel', say('pause.homeCancel'), split.keep);
+      add('pause-home-go', `${say('pause.homeSure')} ${say('pause.homeGo')}`, split.go);
+    } else {
+      add('pause-home', say('pause.home'), rowRect(2));
+    }
     add('pause-sfx', `${say('pause.sfx')}: ${say(sfxOn() ? 'pause.on' : 'pause.off')}`,
       toggleRect(0), { pressed: sfxOn() });
     add('pause-music', `${say('pause.music')}: ${say(musicOn() ? 'pause.on' : 'pause.off')}`,
@@ -2185,6 +2201,18 @@ function a11yControls() {
       }
     }
     add('next-day', say(shut ? 'settle.startAgain' : 'settle.openTomorrow'), NEXT_BUTTON);
+    // Giving the shop up. It is drawn on this screen and was reachable by a
+    // finger but by nothing else: a screen reader could buy an upgrade and
+    // open tomorrow and never be told the shop could be given up at all.
+    if (!shut) {
+      if (game.giveUpArmed) {
+        const split = settleGiveUpSplit();
+        add('settle-home-cancel', say('pause.homeCancel'), split.keep);
+        add('settle-home-go', `${say('pause.homeSure')} ${say('pause.homeGo')}`, split.go);
+      } else {
+        add('settle-home', say('pause.home'), GIVE_UP_BUTTON);
+      }
+    }
     return out;
   }
 

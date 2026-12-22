@@ -34,6 +34,25 @@ export const rowRect = (i) => ({
   x: WORLD_W / 2 - ROW.w / 2, y: rowY(i), w: ROW.w, h: ROW.h,
 });
 
+// Once the warning is up, the row stops being one button and becomes two.
+//
+// It used to be the same button twice: press to arm it, press again to lose
+// the shop. Two presses in the same place is how a finger behaves when it
+// thinks the first one did not register, not how somebody decides to throw a
+// week away, and there was no way to say no except to press something else
+// and hope that counted. Now the press that armed it lands on 'keep it' if it
+// is repeated - that half sits where the row's label was - and giving the
+// shop up means moving the thumb somewhere it has never pressed before.
+const ARM_GAP = 10;
+export const giveUpSplit = () => {
+  const r = rowRect(2);
+  const keepW = Math.round((r.w - ARM_GAP) * 0.62);
+  return {
+    keep: { x: r.x, y: r.y, w: keepW, h: r.h },
+    go: { x: r.x + keepW + ARM_GAP, y: r.y, w: r.w - keepW - ARM_GAP, h: r.h },
+  };
+};
+
 export function drawPauseButton(ctx) {
   const b = PAUSE_BTN;
   fillRound(ctx, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2, 10, 'rgba(32,26,22,.46)');
@@ -107,8 +126,12 @@ export function drawPause(ctx, armed, audio = { sfx: true, music: true },
   ctx.fillStyle = 'rgba(24,18,15,.62)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-  text(ctx, say('pause.title'), WORLD_W / 2, rowY(0) - 34, {
-    size: 20, color: '#f3e7d8', align: 'center', weight: 800,
+  // The question goes where the screen's name goes. There is no room for it
+  // between the rows - the gap is fourteen pixels and the line sat in the
+  // button above - and a menu asking something has no business still calling
+  // itself PAUSED at the top.
+  text(ctx, say(armed ? 'pause.homeSure' : 'pause.title'), WORLD_W / 2, rowY(0) - 34, {
+    size: 20, color: armed ? '#f0a79a' : '#f3e7d8', align: 'center', weight: 800,
   });
 
   const closable = day.phase === 'service';
@@ -119,15 +142,11 @@ export function drawPause(ctx, armed, audio = { sfx: true, music: true },
   const rows = [
     { label: say('pause.resume'), note: null, accent: true },
     { label: say('pause.close'), note: closeNote, accent: false, off: !closable },
-    {
-      label: armed ? say('pause.homeSure') : say('pause.home'),
-      note: say('pause.homeNote'),
-      accent: false,
-      warn: armed,
-    },
+    { label: say('pause.home'), note: say('pause.homeNote'), accent: false },
   ];
 
   rows.forEach((row, i) => {
+    if (i === 2 && armed) return;
     const r = rowRect(i);
     fillRound(ctx, r.x, r.y, r.w, r.h, 14,
       row.accent ? ACCENT : row.warn ? '#f7dcd6' : row.off ? '#e7ded2' : '#f6efe4');
@@ -141,6 +160,8 @@ export function drawPause(ctx, armed, audio = { sfx: true, music: true },
       });
     }
   });
+
+  if (armed) drawArmed(ctx);
 
   [
     { label: say('pause.sfx'), on: audio.sfx },
@@ -157,6 +178,18 @@ export function drawPause(ctx, armed, audio = { sfx: true, music: true },
   });
 
   drawHow(ctx);
+}
+
+function drawArmed(ctx) {
+  const { keep, go } = giveUpSplit();
+  fillRound(ctx, keep.x, keep.y, keep.w, keep.h, 14, '#f6efe4');
+  text(ctx, say('pause.homeCancel'), keep.x + keep.w / 2, keep.y + 38, {
+    size: 17, color: INK, align: 'center', weight: 800,
+  });
+  fillRound(ctx, go.x, go.y, go.w, go.h, 14, ACCENT);
+  text(ctx, say('pause.homeGo'), go.x + go.w / 2, go.y + 38, {
+    size: 17, color: '#fff', align: 'center', weight: 800,
+  });
 }
 
 // The five rules the shop never gets another chance to say.
@@ -206,9 +239,17 @@ function drawHow(ctx) {
 }
 
 // Which row was pressed: 'resume', 'close', 'home', 'sfx', 'music', or null.
-export function hitPause(x, y) {
-  const keys = ['resume', 'close', 'home'];
+export function hitPause(x, y, armed = false) {
+  if (armed) {
+    const { keep, go } = giveUpSplit();
+    if (x >= go.x && x <= go.x + go.w && y >= go.y && y <= go.y + go.h) return 'home';
+    if (x >= keep.x && x <= keep.x + keep.w && y >= keep.y && y <= keep.y + keep.h) {
+      return 'homeCancel';
+    }
+  }
+  const keys = ['resume', 'close', armed ? null : 'home'];
   for (let i = 0; i < keys.length; i++) {
+    if (!keys[i]) continue;
     const r = rowRect(i);
     if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return keys[i];
   }

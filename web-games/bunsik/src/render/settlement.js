@@ -58,6 +58,21 @@ export const GIVE_UP_BUTTON = {
   x: PX + 18, y: PY + PANEL.h - 62, w: 180, h: BTN.h,
 };
 
+// Armed, the one button becomes two, for the reason the pause menu's does:
+// pressing the same spot twice is what a finger does when it thinks the first
+// press missed, and there was nothing on the screen that said no. The half
+// that keeps the shop sits where the button was, so the repeat press is the
+// harmless one and giving the shop up means moving somewhere new.
+const ARM_GAP = 8;
+export const giveUpSplit = () => {
+  const r = GIVE_UP_BUTTON;
+  const keepW = Math.round((r.w - ARM_GAP) * 0.56);
+  return {
+    keep: { x: r.x, y: r.y, w: keepW, h: r.h },
+    go: { x: r.x + keepW + ARM_GAP, y: r.y, w: r.w - keepW - ARM_GAP, h: r.h },
+  };
+};
+
 // Whether there is anything to offer tonight.
 //
 // What the ad buys is a pair of hands for tomorrow, not money. That is the
@@ -93,9 +108,17 @@ export function hitNextButton(x, y) { return inside(NEXT_BUTTON, x, y); }
 // Not drawn once the shop has shut for good, so it takes no presses then
 // either: the same test both places, rather than two that can drift apart and
 // leave an invisible button that throws a shop away.
-export function hitGiveUp(x, y, record) {
+export function hitGiveUp(x, y, record, armed = false) {
   if ((record && record.arrears || 0) >= BROKE.grace) return false;
+  if (armed) return inside(giveUpSplit().go, x, y);
   return inside(GIVE_UP_BUTTON, x, y);
+}
+
+// The other half, which only exists once the warning is up.
+export function hitGiveUpKeep(x, y, record, armed) {
+  if (!armed) return false;
+  if ((record && record.arrears || 0) >= BROKE.grace) return false;
+  return inside(giveUpSplit().keep, x, y);
 }
 
 export function hitRewardButton(x, y, record, adState, d, blocked) {
@@ -177,18 +200,28 @@ const BTN_TEXT = { size: 17, color: '#fff', align: 'center', weight: 800 };
 
 function drawGiveUp(ctx, armed) {
   const r = GIVE_UP_BUTTON;
-  const line = say(armed ? 'pause.homeSure' : 'pause.home');
-  if (armed) fillRound(ctx, r.x, r.y, r.w, r.h, 13, '#c0442f');
-  else {
+  if (!armed) {
     ctx.save();
     ctx.strokeStyle = 'rgba(60,46,38,.3)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(r.x + 0.75, r.y + 0.75, r.w - 1.5, r.h - 1.5);
     ctx.restore();
+    text(ctx, say('pause.home'), r.x + r.w / 2, r.y + 30, {
+      size: 15, color: '#8b7a6c', align: 'center', weight: 700,
+    });
+    return;
   }
-  text(ctx, line, r.x + r.w / 2, r.y + 30, {
-    size: armed ? 14 : 15, color: armed ? '#fff' : '#8b7a6c',
-    align: 'center', weight: 700,
+  const { keep, go } = giveUpSplit();
+  text(ctx, say('pause.homeSure'), r.x, r.y - 10, {
+    size: 12, color: '#c0442f', weight: 800,
+  });
+  fillRound(ctx, keep.x, keep.y, keep.w, keep.h, 13, '#efe7da');
+  text(ctx, say('pause.homeCancel'), keep.x + keep.w / 2, keep.y + 30, {
+    size: 14, color: '#5b4f45', align: 'center', weight: 800,
+  });
+  fillRound(ctx, go.x, go.y, go.w, go.h, 13, '#c0442f');
+  text(ctx, say('pause.homeGo'), go.x + go.w / 2, go.y + 30, {
+    size: 14, color: '#fff', align: 'center', weight: 800,
   });
 }
 
