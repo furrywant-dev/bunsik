@@ -398,8 +398,8 @@ function crewOffers(progress) {
   if (ops.staff > 0) {
     list.push({
       id: 'staff_fire', label: 'Let A Part-Timer Go', labelKo: '알바 내보내기',
-      hint: 'Saves the daily wage. The greenest hand goes, and takes their training.',
-      hintKo: '내일부터 일당이 안 나간다. 가장 덜 익은 사람이 나가고, 쌓인 숙련도 같이 사라진다.',
+      hint: 'The least practised hand goes, practice and all.',
+      hintKo: '숙련도가 가장 낮은 알바가 떠난다. 숙련도는 사라진다.',
       price: 0, level: ops.staff, max: size.staffMax, daily: -STAFF.dailyWage, refund: true,
     });
   }

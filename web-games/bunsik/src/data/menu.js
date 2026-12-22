@@ -166,8 +166,8 @@ export const MENU = {
     id: 'cola', label: 'Cola', labelKo: '콜라', sprite: 'cola',
     ingredient: 'cola_bottle', station: 'fridge',
     cookTime: 0.8, price: 2000, unlockCost: 8000,
-    unlockHint: 'Costs you nothing to pour, and almost everyone wants one',
-    unlockHintKo: '따르는 데 드는 게 없고, 거의 다 찾는다',
+    unlockHint: 'Easy to pour, and plenty of people ask',
+    unlockHintKo: '준비가 간편하고 찾는 손님이 많다',
     sauce: '#3a2318', garnish: '#e8e2d8',
   },
   cider: {

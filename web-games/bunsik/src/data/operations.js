@@ -162,8 +162,8 @@ export const STAFF = {
   id: 'staff',
   label: 'Hire A Part-Timer',
   labelKo: '알바 쓰기',
-  hint: 'Serves and takes orders. Green at first, quicker every day.',
-  hintKo: '주문도 받고 서빙도 한다. 처음엔 서툴지만 일할수록 빨라진다.',
+  hint: 'Takes orders and serves. Quicker every day.',
+  hintKo: '주문과 서빙 담당. 일할수록 빨라진다.',
   // A day's wage used to be 11,000 against the 6,000 a part-timer actually
   // brought in, measured over two days in a mid-size shop. Nobody should ever
   // have hired one. The commitment moves to the front instead: taking somebody
@@ -182,8 +182,8 @@ export const ROBOT = {
   id: 'robot',
   label: 'Buy A Serving Robot',
   labelKo: '서빙 로봇 들이기',
-  hint: 'Big cost once, cheap after. It only carries food.',
-  hintKo: '한 번 크게 들고 그 뒤로는 싸다. 나르기만 한다.',
+  hint: 'Costly up front, cheap to keep. Serving only.',
+  hintKo: '초기 비용이 높지만 유지비가 싸다. 서빙 전용.',
   // Fifty-two thousand bought two hundred a day, so it paid for itself in two
   // hundred and sixty days of a game that runs for a fortnight. At this speed
   // and this price it is twelve days, which is a machine somebody might buy.
