@@ -1485,8 +1485,17 @@ function drawCombo() {
   const sub = bonus > 0 ? say('combo.pay', { n: Math.round(bonus * 100) }) : '';
   const w = textWidth(ctx, label, size, 900)
     + (sub ? textWidth(ctx, sub, size * 0.8, 800) + 12 : 0) + 30;
-  const x = PASS.stand.x - w / 2;
-  const y = 104;
+  // Over the owner, not over the pass.
+  //
+  // It used to sit above the menu board at a fixed spot near the counter,
+  // which is nowhere near where the eye is: a run is made by walking plates
+  // to tables, so for the whole of it the player is watching a table at the
+  // other end of the room and the one thing telling them the run is still
+  // alive is in the corner behind them. It follows the person who is making
+  // it, kept inside the screen so it never slides off at the edges.
+  const pl = game.player;
+  const x = Math.max(12, Math.min(WORLD_W - w - 12, pl.x - w / 2));
+  const y = Math.max(40, pl.y - 172);
   fillRound(ctx, x, y, w, size * 1.6, 13,
     shout > 0 ? 'rgba(255,122,61,.92)' : 'rgba(32,26,22,.58)');
   text(ctx, label, x + 15, y + size * 1.12, {
@@ -1495,6 +1504,17 @@ function drawCombo() {
   if (sub) {
     text(ctx, sub, x + w - 15, y + size * 1.1, {
       size: size * 0.8, color: '#ffd166', weight: 800, align: 'right',
+    });
+  }
+  // What ends it, said while it is being shouted about and not after. There
+  // is no clock on a run — waiting on a pan does not cost you one — so the
+  // only thing worth saying is the thing that does: losing anybody.
+  if (shout > 0) {
+    const note = say(game.derived.staff || game.derived.robots
+      ? 'combo.ownOnly' : 'combo.breaks');
+    text(ctx, note, x + w / 2, y + size * 1.6 + 15, {
+      size: 13, color: '#ffe0a6', weight: 700, align: 'center',
+      stroke: 'rgba(40,20,8,.75)',
     });
   }
 }
@@ -1631,6 +1651,70 @@ function drawHud() {
 // A ring on the floor where the line above says to go. Drawn under everybody,
 // in the depth pass, so a person standing on it covers it rather than the
 // other way round.
+// The tables that would take the plate in hand, and the one that needs it
+// most. Under everybody's feet, so a customer walking past never hides it.
+function drawPlateTargets(dishId) {
+  let best = null;
+  let worst = Infinity;
+  const takers = [];
+  for (const p of game.parties) {
+    if (p.gone || p.state !== 'waiting') continue;
+    if (p.ordered[p.servedCount] !== dishId) continue;
+    takers.push(p);
+    // Least patience left of its own, not of everyone's: a grandmother with
+    // a third of hers is in more trouble than a student with a third of his.
+    const share = p.patience / Math.max(1, p.type.patience);
+    if (share < worst) { worst = share; best = p; }
+  }
+  if (!takers.length) return;
+  const t = game.elapsed;
+  for (const p of takers) {
+    const urgent = p === best && takers.length > 1;
+    ctx.save();
+    ctx.lineWidth = urgent ? 4 : 3;
+    ctx.globalAlpha = urgent ? 0.95 : 0.4;
+    ctx.strokeStyle = '#8ef0b6';
+    const pulse = urgent ? 1 + Math.sin(t * 5) * 0.08 : 1;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 4, 44 * pulse, 16 * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // The arrow is held back for the overlay pass. Down here it is drawn on
+  // the floor, and a table at the back wears its arrow behind the counter.
+  game.plateArrow = takers.length > 1 ? best : null;
+}
+
+// One arrow, over the table closest to leaving, above everything else in the
+// room. Several arrows would be the row of order bubbles again in a louder
+// colour, which is the thing this is for getting away from.
+function drawPlateArrow() {
+  const best = game.plateArrow;
+  if (!best || best.gone || !game.player.carry) return;
+  const t = game.elapsed;
+  const bob = Math.sin(t * 4.4) * 4;
+  const y = p0y(best) - 118 + bob;
+  ctx.save();
+  ctx.fillStyle = '#8ef0b6';
+  ctx.strokeStyle = 'rgba(14,52,34,.7)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(best.x, y + 18);
+  ctx.lineTo(best.x - 11, y);
+  ctx.lineTo(best.x + 11, y);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}
+
+// The top of a party, for putting something over its head.
+function p0y(p) {
+  let top = Infinity;
+  for (const m of p.members) top = Math.min(top, p.y + m.oy);
+  return top;
+}
+
 function coachRing(ctx, x, y, t) {
   const pulse = 1 + Math.sin(t * 4.5) * 0.1;
   ctx.save();
@@ -1718,6 +1802,22 @@ function render() {
     lesson = soothingStep(game);
   }
   if (lesson) coachRing(ctx, lesson.x, lesson.y, game.elapsed);
+  // Who this plate is for, marked on the floor while it is being carried.
+  //
+  // The order bubbles say what each table is waiting on, but reading six of
+  // them with a plate in your hand and a queue at the door is not something
+  // anybody does: the plate is already chosen, and the only question left is
+  // which way to walk. So the question the floor answers changes the moment
+  // a plate is picked up — from what does everyone want to who takes this.
+  //
+  // Every table that would accept it is ringed, because a plate handed to
+  // the nearer of two is not a mistake. The one that has least patience left
+  // is ringed brighter and gets the arrow: with the same dish wanted in two
+  // places, the one about to walk out is the one worth the steps.
+  game.plateArrow = null;
+  if (game.player.carry && game.day.phase !== 'settlement') {
+    drawPlateTargets(game.player.carry.dishId);
+  }
   const focus = shopFocus();
   drawPass(ctx, game.kitchen, game.derived);
   drawSelfBar(ctx, game.derived, game.selfbar);
@@ -1857,6 +1957,7 @@ function render() {
   // Bubbles and floating money always sit above the furniture.
   const boardRect = passBoardRect();
   for (const p of game.parties) drawPartyOverlay(ctx, p, boardRect);
+  drawPlateArrow();
   // The two kitchen counts go over everybody, bubbles included. They were
   // painted on the counter with the rest of the room, which read well in an
   // empty shop and not at all in a busy one: a customer at the end table puts

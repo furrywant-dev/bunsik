@@ -159,6 +159,11 @@ const STRINGS = {
     // bill, not the tip: a bare `+5%` was read as a tip going up, which is a
     // different and much smaller thing.
     'combo.pay': 'bill +{n}%',
+    // There is no clock on a run, so neither of these mentions one.
+    'combo.breaks': 'Lose anybody and the run goes',
+    'combo.ownOnly': 'Your own plates only · lose anybody and it goes',
+    'fever.name': 'FEVER',
+    'fever.tap': 'tap to use',
     'fever.go': 'GO',
     'fever.shout': "I'LL CLEAR THE LOT!",
     'rush.lunch': 'Lunch rush',
@@ -412,6 +417,10 @@ const STRINGS = {
     'settle.crowdFlat': '평판 그대로, 내일도 비슷하다',
     'combo.run': '{n}연속 서빙!',
     'combo.pay': '매출 +{n}%',
+    'combo.breaks': '손님을 한 팀이라도 잃으면 끊겨요',
+    'combo.ownOnly': '사장이 직접 나른 접시만 · 손님을 잃으면 끊겨요',
+    'fever.name': '피버',
+    'fever.tap': '눌러서 발동',
     'fever.go': '발동',
     'fever.shout': '다 쳐내줄게!',
     'rush.lunch': '점심 대목',

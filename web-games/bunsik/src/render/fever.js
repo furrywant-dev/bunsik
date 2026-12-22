@@ -16,7 +16,11 @@ import { circle, text, textWidth, fillRound } from './draw.js';
 import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import { say } from '../i18n.js';
 
-export const FEVER_BTN = { x: WORLD_W - 92, y: WORLD_H - 92, r: 44 };
+// Lifted clear of the door. At the old height the gauge sat 48 world pixels
+// from the spot people walk in on, which is inside its own shadow: every
+// arrival crossed it, and a dial with somebody's head passing through it
+// four times a minute is a dial nobody reads.
+export const FEVER_BTN = { x: WORLD_W - 92, y: WORLD_H - 150, r: 44 };
 // Wider than it is drawn, the same bargain the pause button strikes: forty
 // world pixels is about twenty real ones on a phone held sideways.
 const HIT_R = 62;
@@ -73,14 +77,28 @@ export function drawFeverButton(ctx, fill, left, t) {
         size: 30, color: '#2b1a10', align: 'center', weight: 900,
       });
   } else if (ready) {
+    // And when it is full, that it is waiting on a press rather than on
+    // more plates. The ring pulses, which says something is up; the word
+    // says what to do about it.
+    text(ctx, say('fever.tap'), b.x, b.y - r - 12, {
+      size: 13, color: '#ffd166', align: 'center', weight: 800,
+      stroke: 'rgba(0,0,0,.6)',
+    });
     const label = say('fever.go');
     const size = Math.min(19, (r * 1.74) / Math.max(1, textWidth(ctx, label, 19, 900)) * 19);
     text(ctx, label, b.x, b.y + size * 0.36, {
       size, color: '#2b1a10', align: 'center', weight: 900,
     });
   } else {
-    text(ctx, `${Math.floor(fill * 100)}`, b.x, b.y + 8, {
-      size: 20, color: 'rgba(255,255,255,.72)', align: 'center', weight: 800,
+    // What it is and how full it is. A bare `14` in a corner is a number
+    // with nothing attached: it was read as a count of something, which it
+    // is not, and the one thing it had to say — that this fills up and then
+    // does something — it never said.
+    text(ctx, say('fever.name'), b.x, b.y - 6, {
+      size: 13, color: 'rgba(255,255,255,.66)', align: 'center', weight: 800,
+    });
+    text(ctx, `${Math.floor(fill * 100)}%`, b.x, b.y + 18, {
+      size: 19, color: 'rgba(255,255,255,.82)', align: 'center', weight: 800,
     });
   }
   ctx.restore();
