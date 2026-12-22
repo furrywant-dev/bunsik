@@ -228,7 +228,7 @@ const game = {
   // the books.
   feverUsed: 0,
   throughT: 0,
-  hallState: { waiting: 0, walkouts: 0 },
+  hallState: { waiting: 0, walkouts: 0, ready: 0, complaints: 0, loose: 0 },
   elapsed: 0,
   // 'start' until the shop is opened for the first time. A returning player
   // never sees it: their shop is already chosen and already running.
@@ -1093,6 +1093,17 @@ function update(dt) {
     (p) => !p.gone && (p.state === 'waiting' || p.state === 'billing' || p.state === 'entering'),
   ).length;
   game.hallState.walkouts = game.wallet.walkouts;
+  // What is waiting on somebody right now, which is the only thing that
+  // decides whether to go back out. A running total of the day's walkouts
+  // cannot: it is the same number whether the room is empty or on fire, and
+  // it never comes down.
+  game.hallState.ready = game.kitchen.shelf.length;
+  game.hallState.complaints = game.parties.filter(
+    (p) => !p.gone && needsSoothing(p),
+  ).length;
+  game.hallState.loose = game.parties.filter(
+    (p) => !p.gone && needsSettling(p),
+  ).length;
   // The shutters coming down puts him back on the floor: there is no kitchen
   // to stand in once the day is over, and the books are the next screen.
   if (game.kitchenView && game.day.phase !== 'service') leaveKitchen();

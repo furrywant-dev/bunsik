@@ -40,6 +40,7 @@ export function createHelpers(d, previous = []) {
     // part-timers with nothing to do stood inside each other and the shop
     // looked like it had hired one.
     homeX: STAFF_HOME_X + i * 62,
+    lane: i,
     ...idleSpot(STAFF_HOME_X + i * 62),
     speed: STAFF.speed,
     look: makeLook(seed++, { sprite: 'parttimer', shirt: '#f0a500', hairStyle: i % 2 ? 'bun' : 'short' }),
@@ -49,6 +50,7 @@ export function createHelpers(d, previous = []) {
   const robots = keep('robot', d.robots || 0, (i) => ({
     kind: 'robot',
     homeX: ROBOT_HOME_X + i * 48,
+    lane: i,
     ...idleSpot(ROBOT_HOME_X + i * 48),
     speed: ROBOT.speed,
     carry: null, task: null, walkT: 0, facing: 1, facingVis: 1, moving: false, cooldown: 0,
@@ -164,9 +166,29 @@ function moveTo(h, tx, ty, dt, keen = 1) {
 
 // Empty-handed, a delivery means going to the hatch first; with the plate in
 // hand it means going to the table.
+// A spot along the sill of its own, rather than the one spot in the middle.
+//
+// Two tables are never given to the same part-timer, so party errands spread
+// themselves; the pass does not. Everybody fetching a plate walked to the
+// same point and stood in each other, and a shop with two part-timers in it
+// looked like a shop with one and a rendering fault. Lanes alternate out
+// from the middle and are kept on the sill, so nobody is sent past the end
+// of the counter to make room.
+function passLane(h) {
+  const lane = h.lane || 0;
+  if (!lane) return PASS.stand.x;
+  const step = 54;
+  const side = lane % 2 ? 1 : -1;
+  const out = Math.ceil(lane / 2) * step * side;
+  return Math.max(PASS.sillFrom + 24,
+    Math.min(PASS.sillTo - 24, PASS.stand.x + out));
+}
+
 function targetFor(h) {
   if (h.task.type === 'restock') return { x: SELF_BAR.stand.x, y: SELF_BAR.stand.y };
-  if (h.task.type === 'deliver' && !h.carry) return { x: PASS.stand.x, y: PASS.stand.y };
+  if (h.task.type === 'deliver' && !h.carry) {
+    return { x: passLane(h), y: PASS.stand.y };
+  }
   return partyPos(h.task.party);
 }
 

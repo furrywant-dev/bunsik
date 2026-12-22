@@ -16,7 +16,7 @@ import { KITCHEN_CREW } from '../data/sprites.js';
 import { warmth, temperOf, BREAKAGE } from '../data/kitchen-crew.js';
 import { ready, drawSprite, drawThroughPass, drawKitchenFloor } from './atlas.js';
 import { drawCharacter } from './character.js';
-import { fillRound, text, groundShadow } from './draw.js';
+import { fillRound, text, textWidth, groundShadow } from './draw.js';
 import { say } from '../i18n.js';
 
 // The three kitchens were drawn at three distances and the closest of them —
@@ -72,12 +72,27 @@ function band(ctx, hallState, out) {
   text(ctx, say('kitchen.hall'), 36, y + 26, {
     size: 13, color: 'rgba(255,255,255,.55)', weight: 700,
   });
-  text(ctx, say('kitchen.waiting', { n: hallState.waiting }), 36, y + 56, {
-    size: 21, color: hallState.waiting ? '#ff8f6b' : 'rgba(255,255,255,.5)', weight: 800,
-  });
-  text(ctx, say('kitchen.walked', { n: hallState.walkouts }), 220, y + 56, {
-    size: 21, color: hallState.walkouts ? '#ff8f6b' : 'rgba(255,255,255,.4)', weight: 800,
-  });
+  // What is waiting on somebody, not what the day has cost so far.
+  //
+  // The strip used to read `대기 2팀 · 4팀 나감`, and the second of those
+  // cannot help: the day's walkouts are the same number whether the room is
+  // empty or on fire, and they never come down, so a glance at the strip
+  // could not say whether to go back out. That is the day's tally, and the
+  // day's tally belongs at the books. What is here now is three things that
+  // are true this second and that walking out would each deal with.
+  const now = [
+    { n: hallState.waiting, key: 'kitchen.waiting' },
+    { n: hallState.ready || 0, key: 'kitchen.ready' },
+    { n: (hallState.complaints || 0) + (hallState.loose || 0), key: 'kitchen.hands' },
+  ];
+  let at = 36;
+  for (const part of now) {
+    const label = say(part.key, { n: part.n });
+    text(ctx, label, at, y + 56, {
+      size: 20, color: part.n ? '#ff8f6b' : 'rgba(255,255,255,.42)', weight: 800,
+    });
+    at += textWidth(ctx, label, 20, 800) + 26;
+  }
   text(ctx, say('kitchen.out'), WORLD_W - 36, y + 46, {
     size: 16, color: '#fff6e2', stroke: 'rgba(0,0,0,.45)', align: 'right', weight: 800,
   });
@@ -116,18 +131,31 @@ export function drawKitchenRoom(ctx, game) {
     const near = Math.abs(at.x - view.x) < PUSH_REACH;
     // Over their heads, not at their feet: the owner walks in front of them
     // and a name under somebody's shoes is a name he is standing on.
-    text(ctx, say(`crew.${id}`), at.x, at.y - 98, {
-      size: 13, color: near ? '#ffd166' : 'rgba(255,255,255,.62)',
-      stroke: 'rgba(0,0,0,.55)', align: 'center', weight: 800,
+    //
+    // On a plate against a dark cupboard, because grey letters outlined in
+    // black against brown wood is nothing at all from a yard away, and this
+    // is the one screen whose whole content is five labels.
+    const name = say(`crew.${id}`);
+    // The one being stood over says what it does about that; the rest say
+    // only who they are. Five temperaments written out at once is a wall of
+    // small print, and four of them are about somebody the owner is not
+    // standing next to.
+    const line = near ? say(`push.${id}`) : '';
+    const nameW = textWidth(ctx, name, 13, 800);
+    const lineW = line ? textWidth(ctx, line, 11, 700) : 0;
+    const w = Math.max(nameW, lineW) + 22;
+    const h = line ? 40 : 24;
+    fillRound(ctx, at.x - w / 2, at.y - 110, w, h, 11,
+      near ? 'rgba(46,32,20,.92)' : 'rgba(26,20,16,.7)');
+    text(ctx, name, at.x, at.y - 93, {
+      size: 13, color: near ? '#ffd166' : 'rgba(255,255,255,.78)',
+      align: 'center', weight: 800,
     });
-    // What this one does about being stood over. It is written up whether or
-    // not he is stood there, because the whole decision is which of them to
-    // walk to, and a reason you can only read after you have already walked
-    // over is not a reason you decided anything with.
-    text(ctx, say(`push.${id}`), at.x, at.y - 82, {
-      size: 11, color: near ? 'rgba(255,246,226,.9)' : 'rgba(255,255,255,.38)',
-      stroke: 'rgba(0,0,0,.5)', align: 'center', weight: 700,
-    });
+    if (line) {
+      text(ctx, line, at.x, at.y - 77, {
+        size: 11, color: 'rgba(255,246,226,.92)', align: 'center', weight: 700,
+      });
+    }
     if (id !== pushing) return;
 
     const lift = Math.round((game.kitchen.push - 1) * 100);

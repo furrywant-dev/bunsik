@@ -3096,5 +3096,20 @@ function fullService(w, p) {
   }
 }
 
+// --- Part-timers at the pass --------------------------------------------
+// Two of them fetching plates must not be sent to the same spot.
+{
+  const { createHelpers } = await import('../src/sim/helper.js');
+  useLook('wood', 'mid');
+  const two = createHelpers({ ...FULL_SHOP, staff: 2, robots: 0 }, []);
+  check('two part-timers are two people', two.length === 2, String(two.length));
+  const lanes = new Set(two.map((h) => h.lane));
+  check('and each has a lane of its own at the pass', lanes.size === 2,
+    [...lanes].join(','));
+  // Three of them, to be sure the lanes keep spreading and stay on the sill.
+  const three = createHelpers({ ...FULL_SHOP, staff: 3, robots: 0 }, []);
+  check('a third gets a third lane', new Set(three.map((h) => h.lane)).size === 3);
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
 process.exit(failures ? 1 : 0);
