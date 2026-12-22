@@ -217,14 +217,16 @@ export function atKitchenDoor(x, y) {
     && Math.abs(y - DOOR.stand.y) <= PASS_REACH * 0.75;
 }
 
+// Where the counter opens to let somebody behind it. Left of the sill, so
+// no plate is ever near it, and clear of the wall bar at the far end, whose
+// stools stood in the first doorway this had. The counter runs 183 to 1113
+// in all six shops, so one number serves them all.
+const DOOR_AT = 500;
+
 function layOutDoor(room) {
-  // Measured off the painted counter rather than guessed: the panelling runs
-  // from the wall bar to room.counterFrom in all six shops, and the middle of
-  // that strip is the doorway. The floor it is worked from is the same line
-  // the cook works the counter from.
-  DOOR.x = Math.round(room.counterFrom - 22);
+  DOOR.x = DOOR_AT;
   DOOR.y = room.counterTop;
-  DOOR.stand.x = DOOR.x;
+  DOOR.stand.x = DOOR_AT;
   DOOR.stand.y = room.workLine;
 }
 

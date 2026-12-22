@@ -54,33 +54,40 @@ export function drawKiosk(ctx, kind, x, y) {
   fillRound(ctx, x - 17, y - 88, 34, 44, 5, '#8fd0ff');
 }
 
-// The staff door, in the gap of panelling between the wall bar and the near
-// end of the counter. The way into the kitchen used to be the serving hatch,
-// which is a hole with plates in it and reads as nothing of the sort; this is
-// a door, and it is drawn as one, because asking somebody to walk through a
-// painted wall is asking them to guess.
+// The way behind the counter: a break in it, cut through the cabinet fronts
+// and the counter top, with the passage to the kitchen behind. The way in
+// used to be the serving hatch, which is a hole with plates in it and reads
+// as nothing of the sort; a gap you can walk through is a gap you can walk
+// through, and it is drawn as one rather than left as a patch of painted
+// counter somebody is expected to guess at.
 function drawKitchenDoorway(ctx, room) {
   const w = DOOR.w;
   const x = DOOR.x - w / 2;
-  const bottom = room.workLine - 6;
-  const top = Math.max(room.boardBottom + 8, bottom - 150);
+  const bottom = room.workLine - 4;
+  // Up past the counter top, so the top edge is cut too: a gap that stops at
+  // the counter line reads as a cupboard, not as a way through.
+  const top = room.counterTop - 16;
   const h = bottom - top;
-  // The frame, then the dark of the passage behind it, then a strip of warm
-  // light on its floor so the opening does not read as a flat black panel.
-  fillRound(ctx, x - 5, top - 5, w + 10, h + 7, 6, '#6b4428');
-  fillRound(ctx, x, top, w, h, 4, '#2a1d16');
+  // The dark of the passage, lit from the floor so it does not read flat.
+  ctx.fillStyle = '#2a1d16';
+  ctx.fillRect(x, top, w, h);
   ctx.save();
   const lit = ctx.createLinearGradient(0, top, 0, bottom);
   lit.addColorStop(0, 'rgba(255,196,110,0)');
-  lit.addColorStop(1, 'rgba(255,196,110,.28)');
+  lit.addColorStop(0.72, 'rgba(255,196,110,.10)');
+  lit.addColorStop(1, 'rgba(255,196,110,.34)');
   ctx.fillStyle = lit;
   ctx.fillRect(x, top, w, h);
   ctx.restore();
-  // A lintel, and the sill the floor runs into.
-  ctx.fillStyle = 'rgba(0,0,0,.22)';
-  ctx.fillRect(x, top, w, 7);
+  // The cut ends of the counter, left and right, and the worn lip of the
+  // threshold: the three edges that say this is a gap and not a painting.
+  ctx.fillStyle = '#b98a5c';
+  ctx.fillRect(x - 4, top, 4, h);
+  ctx.fillRect(x + w, top, 4, h);
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.fillRect(x, top, w, 6);
   ctx.fillStyle = '#8a5a33';
-  ctx.fillRect(x - 5, bottom, w + 10, 4);
+  ctx.fillRect(x - 4, bottom, w + 8, 4);
 }
 
 export function drawFloor(ctx, room, d) {
