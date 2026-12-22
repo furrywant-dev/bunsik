@@ -45,6 +45,19 @@ export const NEXT_BUTTON = {
   x: WORLD_W / 2 + 12, y: PY + PANEL.h - 62, w: BTN.w, h: BTN.h,
 };
 
+// Giving the shop up and starting a new one. It lived in the pause menu
+// alone, which is only reachable while the shop is open, so anybody who
+// wanted to try a different shop had to open this one first and find a menu
+// to throw it away from. Here it is on the one screen a person sits and
+// thinks on.
+//
+// Drawn as plain outlined text, well to the left of the two green buttons: it
+// is the only thing on this screen that destroys anything, and it should not
+// look like the thing a thumb reaches for. Two presses, like the pause menu.
+export const GIVE_UP_BUTTON = {
+  x: PX + 18, y: PY + PANEL.h - 62, w: 180, h: BTN.h,
+};
+
 // Whether there is anything to offer tonight.
 //
 // What the ad buys is a pair of hands for tomorrow, not money. That is the
@@ -77,6 +90,14 @@ function inside(r, x, y) {
 
 export function hitNextButton(x, y) { return inside(NEXT_BUTTON, x, y); }
 
+// Not drawn once the shop has shut for good, so it takes no presses then
+// either: the same test both places, rather than two that can drift apart and
+// leave an invisible button that throws a shop away.
+export function hitGiveUp(x, y, record) {
+  if ((record && record.arrears || 0) >= BROKE.grace) return false;
+  return inside(GIVE_UP_BUTTON, x, y);
+}
+
 export function hitRewardButton(x, y, record, adState, d, blocked) {
   return rewardOffered(record, adState, d, blocked) && inside(REWARD_BUTTON, x, y);
 }
@@ -90,7 +111,7 @@ export function hitUpgrade(x, y, offers) {
 
 export function drawSettlement(ctx, record, offers, wallet, t, crew,
                                adState = null, bought = null, fixed = 0,
-                               d = null, blocked = false) {
+                               d = null, blocked = false, giveUpArmed = false) {
   ctx.save();
   ctx.fillStyle = 'rgba(14,11,10,.72)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -117,6 +138,10 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
   if (bought && !shut) drawBought(ctx, bought);
 
   drawButton(ctx, NEXT_BUTTON, say(shut ? 'settle.startAgain' : 'settle.openTomorrow'), 0);
+  // Not when the shop has already closed: the button on the right starts a
+  // new shop then, and two buttons for one thing is a screen that asks the
+  // same question twice.
+  if (!shut) drawGiveUp(ctx, giveUpArmed);
   if (rewardOffered(record, adState, d, blocked)) {
     drawRewardButton(ctx, record);
     // The way out of the offer, said in words: the same help is for sale on
@@ -149,6 +174,23 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
 // are written to stop. The label can be nudged sideways to leave room for the
 // play triangle; nothing else about the two is allowed to differ.
 const BTN_TEXT = { size: 17, color: '#fff', align: 'center', weight: 800 };
+
+function drawGiveUp(ctx, armed) {
+  const r = GIVE_UP_BUTTON;
+  const line = say(armed ? 'pause.homeSure' : 'pause.home');
+  if (armed) fillRound(ctx, r.x, r.y, r.w, r.h, 13, '#c0442f');
+  else {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(60,46,38,.3)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(r.x + 0.75, r.y + 0.75, r.w - 1.5, r.h - 1.5);
+    ctx.restore();
+  }
+  text(ctx, line, r.x + r.w / 2, r.y + 30, {
+    size: armed ? 14 : 15, color: armed ? '#fff' : '#8b7a6c',
+    align: 'center', weight: 700,
+  });
+}
 
 function drawButton(ctx, r, label, shift) {
   fillRound(ctx, r.x, r.y, r.w, r.h, 13, '#2dbd8a');

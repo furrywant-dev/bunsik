@@ -43,6 +43,7 @@ import {
 } from './sim/day.js';
 import {
   drawSettlement, drawClosingBanner, hitNextButton, hitRewardButton, hitUpgrade,
+  hitGiveUp,
   NEXT_BUTTON, REWARD_BUTTON, rewardOffered, upgradeRowRect,
 } from './render/settlement.js';
 import {
@@ -832,6 +833,21 @@ function update(dt) {
       }
       return;
     }
+    // Throwing the shop away, which takes two presses with a warning between
+    // them. Anything else pressed on this screen disarms it, so a stray
+    // first press cannot be finished off by a press on something else.
+    if (!press.confirm && hitGiveUp(press.x, press.y, game.day.record)) {
+      if (!game.giveUpArmed) {
+        game.giveUpArmed = true;
+        game.armedAt = performance.now();
+        cue('button');
+        return;
+      }
+      if (performance.now() - (game.armedAt || 0) < 550) return;
+      giveUpShop();
+      return;
+    }
+    game.giveUpArmed = false;
     if (!press.confirm
       && hitRewardButton(press.x, press.y, game.day.record, game.ad,
         game.derived, adsBlocked())) {
@@ -1821,7 +1837,8 @@ function drawOverlays() {
         staff: game.progress.ops.staff, morale: moraleOf(game.progress),
         hands: game.progress.hands || [],
       }, game.ad,
-      game.bought, dailyCostOf(game.derived), game.derived, adsBlocked());
+      game.bought, dailyCostOf(game.derived), game.derived, adsBlocked(),
+      game.giveUpArmed);
   }
   if (game.curtain) drawCurtain();
   // Over everything, including the settlement: while this is up, nothing
