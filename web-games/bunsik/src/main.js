@@ -2235,15 +2235,47 @@ function frame(now) {
     if (allSettled() || game.elapsed > BOOT_LIMIT) openTheDoor();
     acc = 0;
   }
-  while (!booting && acc >= STEP) {
-    update(STEP);
-    acc -= STEP;
+  // Nothing in here may stop the loop.
+  //
+  // The next frame used to be asked for on the last line, so anything that
+  // threw above it meant it was never asked for and that was the end of the
+  // session: the canvas sat there showing the last good picture, every button
+  // dead, and the only way on was to reload and lose the evening. From the
+  // other side of the screen that is indistinguishable from a button that does
+  // not work, which is exactly how it gets reported.
+  //
+  // So each part of a frame is run on its own and a part that fails costs that
+  // part of that frame and nothing else. A failing update still leaves the
+  // shop drawn and still leaves the buttons live, which is the difference
+  // between a bad frame and a lost evening.
+  try {
+    while (!booting && acc >= STEP) {
+      update(STEP);
+      acc -= STEP;
+    }
+  } catch (e) {
+    // Whatever time banked up while it was failing is thrown away rather than
+    // caught up on: a hundred steps in one frame once it recovers is its own
+    // kind of broken.
+    acc = 0;
+    noteCrash('update', e);
   }
-  render();
-  syncA11y(a11yHost, a11yControls(), view, pressAt);
-  describeScene();
-  tickMusic(moodNow(dt));
+  try { render(); } catch (e) { noteCrash('render', e); }
+  try { syncA11y(a11yHost, a11yControls(), view, pressAt); } catch (e) { noteCrash('a11y', e); }
+  try { describeScene(); } catch (e) { noteCrash('scene', e); }
+  try { tickMusic(moodNow(dt)); } catch (e) { noteCrash('music', e); }
   requestAnimationFrame(frame);
+}
+
+// What went wrong, said once per part rather than sixty times a second, and
+// kept on the game so a dev build can be asked about it after the fact.
+const crashed = new Set();
+function noteCrash(part, e) {
+  game.crashes = (game.crashes || 0) + 1;
+  game.lastCrash = { part, message: String(e && e.message || e), at: game.elapsed };
+  if (crashed.has(part)) return;
+  crashed.add(part);
+  try { console.error(`[bunsik] ${part} failed`, e); } catch { /* no console */ }
 }
 
 window.addEventListener('resize', resize);
