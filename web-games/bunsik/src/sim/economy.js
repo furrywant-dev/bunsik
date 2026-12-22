@@ -4,6 +4,7 @@ import { MENU } from '../data/menu.js';
 import { CUSTOMER_TYPES } from '../data/customers.js';
 import { FULL_SHOP } from './kitchen.js';
 import { regard } from './complaint.js';
+import { sulking } from './child.js';
 import { ORDER_MODES, PAY_MODES, STAFF, ROBOT } from '../data/operations.js';
 import { kitchenWages } from '../data/kitchen-crew.js';
 import { FEVER } from '../data/heat.js';
@@ -88,7 +89,13 @@ export function settleBill(wallet, party, parties, d = FULL_SHOP, rand = Math.ra
   // twice the tip it would otherwise have left — twice what the tip is, not
   // twice as often: a fever that made people tip more often would read as the
   // shop getting lucky rather than as the owner getting quick.
-  if (sat > 0.55 && rand() < party.type.tipChance * payMode.tipMult * (d.tipMult || 1)) {
+  // Nobody who was left to deal with their own child leaves anything extra.
+  // It is the whole price of having been slow, and it is small on purpose:
+  // the room gains more than this every time, so the question is never
+  // whether to go, only whether you had the seconds to spare.
+  const sulk = sulking(party);
+  if (!sulk && sat > 0.55
+    && rand() < party.type.tipChance * payMode.tipMult * (d.tipMult || 1)) {
     amount = Math.round(amount * (1 + 0.25 * (party.feverServed ? FEVER.tipMult : 1)));
   }
   amount = Math.round(amount * (0.55 + 0.45 * sat));
@@ -124,6 +131,12 @@ export function roomPressureFor(party, parties) {
     if (other === party || other.gone) continue;
     if (!WAITING_STATES.has(other.state)) continue;
     aura += other.type.relations?.auraPatience || 0;
+    // A child only sours the room while it is out of its chair. Sat back
+    // down it is just somebody small at a table, which is what makes going
+    // over worth the walk.
+    if (other.child && other.child.loose) {
+      aura += CUSTOMER_TYPES.running_child.relations.auraPatience;
+    }
   }
   return Math.max(0.4, Math.min(2.2, 1 + aura));
 }

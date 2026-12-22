@@ -8,6 +8,7 @@
 
 import { CUSTOMER_TYPES, canServe } from '../data/customers.js';
 import { REGULARS, makeRegular } from '../data/regulars.js';
+import { sulking } from './child.js';
 
 // `rand` is the book's own stream of chance, kept apart from the one the
 // floor draws on. Whether this arrival is somebody coming back is a question
@@ -57,6 +58,10 @@ export function dueBack(book, rand, d, parties = []) {
 // the book gained one, so whoever called can say so on the floor.
 export function remember(book, party, satisfaction, rand = Math.random) {
   if (!book) return null;
+  // Somebody who had to see to their own child does not become a regular.
+  // They are not angry enough to walk out — they simply do not think of this
+  // as their place, which is a slower and more deserved loss than a walkout.
+  if (sulking(party)) return null;
   if (party.regular) {
     // Already one of them. The visit counts, and what they thought of it is
     // kept so the floor can show a regular who is being taken for granted.

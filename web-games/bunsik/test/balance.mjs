@@ -13,12 +13,20 @@ import {
   createKitchen, updateKitchen, syncOrders, takeWanted, putBack,
 } from '../src/sim/kitchen.js';
 import { createWallet, dailyCostOf } from '../src/sim/economy.js';
-import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, needsSoothing, trySoothe } from '../src/sim/customer.js';
+import { spawnInto, updateParty, tryServe, anyoneWants, needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, needsSoothing, trySoothe, needsSettling, trySettleChild } from '../src/sim/customer.js';
 import { createHelpers, updateHelpers } from '../src/sim/helper.js';
 import { createDay, updateDay, startNextDay, snapshotWallet, noteArrival, spawnIntervalFor } from '../src/sim/day.js';
 import { createProgress, derive, buy, offers, kitchenLearned, noteShift } from '../src/sim/progress.js';
 import { SKILL } from '../src/data/crew-skill.js';
 if (process.env.SKILL === '0') SKILL.off = true;
+// CHILD=0 keeps every child at home, which is how much the whole business of
+// them costs or earns. CHILD=1 brings them but never goes over, which is the
+// shop that has the problem and no answer to it.
+import { CUSTOMER_TYPES } from '../src/data/customers.js';
+if (process.env.CHILD === '0') {
+  for (const t of Object.values(CUSTOMER_TYPES)) delete t.bringsChild;
+}
+const SETTLE = process.env.CHILD !== '1';
 import { applyEvent, DAY_EVENTS } from '../src/data/events.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
@@ -161,6 +169,15 @@ function decide(g) {
     if (cross) return { x: cross.x, y: cross.y + STAND_AT_SEAT };
   }
 
+  // A child out of its chair. Below the hand up, because a hand up becomes a
+  // walkout and a child does not, and above standing at the hatch doing
+  // nothing. The bot goes to every one of them, which is the ceiling of how
+  // much the answering can be worth; a player who weighs it up will do less.
+  if (SETTLE) {
+    const kid = live.find(needsSettling);
+    if (kid) return { x: kid.x, y: kid.y + STAND_AT_SEAT };
+  }
+
   // Nothing to do: wait at the hatch, which is where the next thing happens.
   return passSpot();
 }
@@ -232,6 +249,17 @@ function step(g, dt) {
       if (d < gap) { gap = d; heard = p; }
     }
     if (heard) trySoothe(heard, dt, g.world);
+  }
+
+  if (SETTLE) {
+    let kid = null;
+    let gap = 76;
+    for (const p of g.parties) {
+      if (p.gone || !needsSettling(p)) continue;
+      const d = near(pl, p);
+      if (d < gap) { gap = d; kid = p; }
+    }
+    if (kid) trySettleChild(kid, dt, g.world);
   }
 
   g.cooldown = Math.max(0, g.cooldown - dt);

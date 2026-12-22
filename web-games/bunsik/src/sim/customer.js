@@ -14,7 +14,7 @@ import { MENU } from '../data/menu.js';
 import { makeLook } from '../render/character.js';
 import { ENTRANCE, EXIT, TAKEAWAY, claimSeats, seatPos, seatKind } from './layout.js';
 import {
-  roomPressureFor, settleBill, registerWalkout, registerUnpaid,
+  roomPressureFor, settleBill, registerWalkout, registerUnpaid, WAITING_STATES,
 } from './economy.js';
 import { noteServed, noteSoothed, noteDish } from './day.js';
 import { FULL_SHOP } from './kitchen.js';
@@ -22,11 +22,16 @@ import { selfBarCalm } from './selfbar.js';
 import { cue } from './cues.js';
 import { checkComplaints, checkPlate, pending, speed, tend } from './complaint.js';
 import { COMPLAINTS } from '../data/complaints.js';
+import { makeChild, updateChild, tendChild, loose, CHILD } from './child.js';
 
 let nextSeed = 1;
 
 export function createParty(type, rand = Math.random, d = FULL_SHOP, regular = null) {
-  const size = type.groupSize || 1;
+  // Somebody who has a child with them today. A regular coming back comes
+  // back as they were, child and all, rather than rolling for one each visit.
+  const kid = type.bringsChild
+    && (regular ? !!regular.child : rand() < type.bringsChild);
+  const size = (type.groupSize || 1) + (kid ? 1 : 0);
   const members = [];
   for (let i = 0; i < size; i++) {
     // A regular comes back as the same person. The face is drawn from a seed,
@@ -34,8 +39,14 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP, regular = n
     // stranger wearing a badge, which is not somebody you would be sorry to
     // lose.
     const seed = i === 0 && regular ? regular.seed : nextSeed++;
+    // The child is the last of them, and it is drawn as a child rather than
+    // as a short version of whoever brought it.
+    const isKid = kid && i === size - 1;
     members.push({
-      look: makeLook(seed, (type.looks && type.looks[i]) || type.look || {}),
+      kid: isKid,
+      look: makeLook(seed, isKid
+        ? CUSTOMER_TYPES.running_child.look
+        : (type.looks && type.looks[i]) || type.look || {}),
       walkT: Math.random() * 6,
       baseOx: i * 30, baseOy: 0, moving: false, turn: undefined,
       ox: i * 30, oy: 0,
@@ -78,6 +89,7 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP, regular = n
     payout: null,
     servedByRobot: false,
     complaint: null,
+    child: kid ? makeChild() : null,
     noiseT: 0,
     flash: 0,
   };
@@ -169,13 +181,14 @@ function layoutMembers(p) {
 }
 
 // Where each member actually stands this frame. Most people stand where they
-// were put; a restless child never does, which is the whole point of them.
-const ROAMING = new Set(['awaiting_order', 'waiting', 'eating', 'billing']);
-
+// were put; a child who is out of its chair never does, which is the whole
+// point of it. It used to be the whole party that wandered, because the child
+// was a party of one; now it is the one member, and the grown-up who brought
+// it stays sitting down and watches.
 function placeMembers(p) {
-  const roams = p.type.restless && ROAMING.has(p.state);
+  const out = loose(p);
   for (const m of p.members) {
-    if (roams) {
+    if (out && m.kid) {
       m.ox = m.baseOx + Math.sin(m.walkT * 2.3) * 32;
       m.oy = m.baseOy + Math.cos(m.walkT * 1.8) * 14;
       m.moving = true;
@@ -245,6 +258,9 @@ export function updateParty(p, dt, world) {
   if (p.complaint && p.complaint.cheer > 0) {
     p.complaint.cheer = Math.max(0, p.complaint.cheer - dt);
   }
+  if (p.child && p.child.cheer > 0) {
+    p.child.cheer = Math.max(0, p.child.cheer - dt);
+  }
   if (p.complaint && !p.complaint.done) p.complaint.t += dt;
   p.pop = Math.max(0, p.pop - dt * 3.4);
   // The clock runs whether or not they are walking, so people standing still
@@ -313,6 +329,7 @@ export function updateParty(p, dt, world) {
     }
   }
 
+  updateChild(p, dt);
   placeMembers(p);
 }
 
@@ -335,6 +352,31 @@ export function trySoothe(p, dt, world) {
     cue(world, comp ? 'coin' : 'order');
     noteSoothed(world.day, comp);
     if (world.wallet) world.wallet.soothed = (world.wallet.soothed || 0) + 1;
+  }
+  return true;
+}
+
+// A child out of its chair, and somebody stood over it. Its own errand rather
+// than a complaint, because a table with a child at it is exactly the table
+// most likely to also have something to complain about, and one slot cannot
+// hold both.
+export function needsSettling(p) { return loose(p); }
+
+export function trySettleChild(p, dt, world) {
+  const how = tendChild(p, dt);
+  if (!how) return false;
+  if (world) {
+    cue(world, how === 'cross' ? 'bad' : 'order');
+    // What the rest of the room gets out of it: every other table that is
+    // waiting on you is handed a few seconds of its patience back. This is
+    // the whole reason to go: a busy shop wins more than one sulking
+    // grown-up costs, and a quiet shop need not bother.
+    for (const other of world.parties || []) {
+      if (other === p || other.gone) continue;
+      if (!WAITING_STATES.has(other.state)) continue;
+      other.patience = Math.min(other.type.patience,
+        other.patience + CHILD.reliefFor);
+    }
   }
   return true;
 }

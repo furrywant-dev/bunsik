@@ -65,6 +65,10 @@ export function makeRegular(id, party, satisfaction) {
     type: party.type.id,
     dish: party.ordered[0],
     seed: party.members[0]?.look?.seed ?? id,
+    // Somebody who came in with a child comes back with one. A regular whose
+    // family changed between visits is not the same person turning up again,
+    // which is the only thing a regular is for.
+    child: !!party.child,
     visits: 1,
     // What they thought of the place the last time. Kept so the badge can
     // show a regular who is being taken for granted before they are lost.

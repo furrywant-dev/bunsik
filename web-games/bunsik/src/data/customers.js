@@ -23,6 +23,11 @@
 //                Positive means they struggle with it, negative means they
 //                prefer it to talking to anyone.
 // prefersPeople: true if being served by a machine disappoints them
+// bringsChild  : chance this person walks in with a child in tow. The child
+//                joins their party rather than arriving as one of its own:
+//                one table, one bill, and the grown-up is sitting right there
+//                watching how long it takes you to go and say something.
+// restless     : will not stay in the chair
 
 export const TEMPERS = {
   good:   { id: 'good',   ring: '#2dbd8a' },
@@ -58,6 +63,7 @@ export const CUSTOMER_TYPES = {
     look: { sprite: 'grandma', hairStyle: 'bun', hair: '#ded9d2', shirt: '#c08497', build: 0.9, height: 0.84, accessory: 'cane' },
     prefersPeople: true,
     relations: { auraPatience: -0.3 },
+    bringsChild: 0.18,
     note: 'Slow, endlessly patient, generous.',
   },
   regular_uncle: {
@@ -87,6 +93,7 @@ export const CUSTOMER_TYPES = {
     look: { sprite: 'office', hairStyle: 'short', shirt: '#f2f1ec', build: 1.0 },
     prefersPeople: false,
     relations: {},
+    bringsChild: 0.09,
     note: 'Lunch break. Watching the clock.',
   },
   school_group: {
@@ -109,6 +116,7 @@ export const CUSTOMER_TYPES = {
     ],
     prefersPeople: false,
     relations: {},
+    bringsChild: 0.1,
     note: 'Takes a table for a long while.',
   },
   delivery_rider: {
@@ -161,8 +169,18 @@ export const CUSTOMER_TYPES = {
     note: 'Eats for free. Brings people in tomorrow.',
   },
 
-  // The child nobody can keep in a chair. Cheap order, no tip, and the whole
-  // room notices — but a kid running about is what a bunsik shop sounds like.
+  // The child nobody can keep in a chair.
+  //
+  // It used to walk in on its own and sit at its own table, which no child
+  // has ever done and which left the shop nothing to do about it: the room
+  // got slower, the bill was small, and there was no answer to any of it. A
+  // customer the player cannot act on is weather, not a decision.
+  //
+  // So it comes in with somebody now, as part of their party — see
+  // `bringsChild` below — and getting it back into its chair is something you
+  // do, by walking over, the way everything else in this shop is done. It is
+  // kept in the table because the child itself is still a person with a face,
+  // an order and a price.
   running_child: {
     id: 'running_child', label: 'Restless Child', labelKo: '뛰어다니는 아이',
     temper: 'normal',
@@ -185,6 +203,7 @@ export const CUSTOMER_TYPES = {
     look: { sprite: 'pregnant', hairStyle: 'bun', shirt: '#e6b7c8', build: 1.3 },
     prefersPeople: true,
     relations: { auraPatience: -0.18 },
+    bringsChild: 0.18,
     note: 'Everyone softens a little.',
   },
 
@@ -198,6 +217,7 @@ export const CUSTOMER_TYPES = {
     look: { sprite: 'grandfather', hairStyle: 'short', hair: '#ded9d2', shirt: '#8d9a86', height: 0.86, accessory: 'cane' },
     prefersPeople: true,
     relations: { auraPatience: -0.25 },
+    bringsChild: 0.16,
     note: 'All the time in the world, and none for the screen.',
   },
 
@@ -224,7 +244,7 @@ export const SPAWN_WEIGHTS = {
   exam_student: 11, office_worker: 12, school_group: 6, couple: 6,
   delivery_rider: 7, tourist: 7,
   pregnant: 5, grandfather: 6, monk: 3,
-  complainer: 7, loud_caller: 5, freeloader: 2, running_child: 6,
+  complainer: 7, loud_caller: 5, freeloader: 2,
 };
 
 const WEIGHT_TOTAL = Object.values(SPAWN_WEIGHTS).reduce((a, b) => a + b, 0);

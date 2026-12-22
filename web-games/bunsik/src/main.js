@@ -18,6 +18,7 @@ import { createWallet, dailyCostOf, registerTurnedAway } from './sim/economy.js'
 import {
   spawnInto, updateParty, tryServe, anyoneWants,
   needsOrderTaken, needsCollecting, tryTakeOrder, tryCollect, needsSoothing, trySoothe,
+  needsSettling, trySettleChild,
 } from './sim/customer.js';
 import { createHelpers, updateHelpers } from './sim/helper.js';
 import {
@@ -415,6 +416,11 @@ function updatePlayer(dt) {
   if (game.day.phase !== 'settlement') {
     const cross = nearestParty(pl.x, pl.y, 76);
     if (cross && needsSoothing(cross)) trySoothe(cross, dt, game.world);
+    // And a child out of its chair, which is the same gesture again: you go
+    // over and you are there. Only the owner does this. A part-timer sent
+    // after a child is a part-timer not carrying a plate, and then hiring
+    // one more would take the last thing off the owner's own hands.
+    if (cross && needsSettling(cross)) trySettleChild(cross, dt, game.world);
   }
 
   game.actionCooldown = Math.max(0, game.actionCooldown - dt);

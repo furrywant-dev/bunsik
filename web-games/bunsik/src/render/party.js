@@ -8,6 +8,7 @@ import { ready, drawSprite } from './atlas.js';
 import { STATUS_ART, FEELING_ART } from '../data/sprites.js';
 import { TEMPERS } from '../data/customers.js';
 import { COMPLAINTS } from '../data/complaints.js';
+import { CHILD } from '../sim/child.js';
 import { MENU } from '../data/menu.js';
 import { say, nameOf } from '../i18n.js';
 import { REGULARS } from '../data/regulars.js';
@@ -16,8 +17,9 @@ import { REGULARS } from '../data/regulars.js';
 // A restless child never is, which is the point of them.
 const SEATED_STATES = new Set(['awaiting_order', 'waiting', 'eating', 'billing']);
 
-function isSeated(p) {
-  return p.seatKeys.length > 0 && SEATED_STATES.has(p.state) && !p.type.restless;
+function isSeated(p, m = null) {
+  if (m && m.kid && p.child && p.child.loose) return false;
+  return p.seatKeys.length > 0 && SEATED_STATES.has(p.state);
 }
 
 // How somebody is feeling, which picks the face they are drawn with. Read
@@ -54,7 +56,7 @@ export function drawMember(ctx, p, m) {
 
   // Temper ring on the floor: who is easy and who is trouble, at a glance.
   ctx.save();
-  if (isSeated(p)) ctx.globalAlpha = 0.45;
+  if (isSeated(p, m)) ctx.globalAlpha = 0.45;
   ctx.globalAlpha = 0.5;
   ctx.strokeStyle = ring;
   ctx.lineWidth = 3;
@@ -68,8 +70,9 @@ export function drawMember(ctx, p, m) {
     facing: p.facing,
     turn: m.turn === undefined ? p.facingVis : m.turn,
     walkT: m.walkT, moving: m.moving, pop: p.pop, mood: moodOf(p),
-    seated: isSeated(p),
-    seatKind: m.seatKind,
+    seated: isSeated(p, m),
+    // No chair under somebody who is not in one.
+    seatKind: isSeated(p, m) ? m.seatKind : undefined,
     carry: null, apron: false,
   });
 }
@@ -203,6 +206,73 @@ function complaintIcon(ctx, id, x, y, color) {
     }
   }
   ctx.restore();
+}
+
+// The child who is out of its chair, and the bar that fills while somebody
+// stands over it. Over the child itself, and it follows the child about.
+function drawChild(ctx, p, topY) {
+  const kid = p.members.find((m) => m.kid);
+  if (!kid) return;
+  const c = p.child;
+  const x = p.x + kid.ox;
+  // Over the child's head. topY is the line its feet are on, and a person is
+  // drawn upwards from there, so a mark put a little above topY lands on the
+  // child's chest.
+  const y = topY - 90;
+  if (!c.loose) {
+    // Just sat down. A tick in the place the warning was, and what the
+    // grown-up made of it said over the grown-up, in words: this is the one
+    // moment the player is told whether they were quick enough, and a colour
+    // alone would not say it.
+    const sulked = c.mood === 'cross';
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, c.cheer);
+    fillRound(ctx, x - 15, y - 13, 30, 26, 13,
+      sulked ? 'rgba(239,71,111,.92)' : 'rgba(45,189,138,.92)');
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (sulked) {
+      // A cross, not a tick: this one was not put right, whoever put it right.
+      ctx.moveTo(x - 5, y - 5); ctx.lineTo(x + 5, y + 5);
+      ctx.moveTo(x + 5, y - 5); ctx.lineTo(x - 5, y + 5);
+    } else {
+      ctx.moveTo(x - 6, y); ctx.lineTo(x - 1, y + 5); ctx.lineTo(x + 7, y - 6);
+    }
+    ctx.stroke();
+    if (c.mood) {
+      const sorry = c.mood === 'sorry';
+      text(ctx, say(sorry ? 'child.sorry' : 'child.cross'), p.x, topY - 56, {
+        size: 14, color: sorry ? '#9fe8c6' : '#ffb3c8',
+        stroke: sorry ? '#14402f' : '#5a1428',
+        align: 'center', weight: 800,
+      });
+    }
+    ctx.restore();
+    return;
+  }
+  const w = 42;
+  fillRound(ctx, x - w / 2, y - 14, w, 28, 13, 'rgba(26,20,17,.72)');
+  // A running figure, which says what is happening without a word in any
+  // language: head, body, and two legs mid-stride.
+  ctx.save();
+  ctx.strokeStyle = '#ffd166';
+  ctx.fillStyle = '#ffd166';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  circle(ctx, x - 1, y - 7, 3.4, '#ffd166');
+  ctx.beginPath();
+  ctx.moveTo(x - 1, y - 4); ctx.lineTo(x + 1, y + 2);
+  ctx.moveTo(x + 1, y + 2); ctx.lineTo(x + 6, y + 7);
+  ctx.moveTo(x + 1, y + 2); ctx.lineTo(x - 5, y + 7);
+  ctx.moveTo(x - 1, y - 2); ctx.lineTo(x + 6, y - 4);
+  ctx.stroke();
+  ctx.restore();
+  // How long it has been loose, which is what the grown-up is going on.
+  const t = Math.max(0, Math.min(1, c.t / CHILD.slow));
+  meter(ctx, x - w / 2 + 6, y + 10, w - 12, 4, 1 - t,
+    t > 0.75 ? '#ef476f' : t > 0.4 ? '#e08b00' : '#2dbd8a');
 }
 
 function drawComplaint(ctx, p, hx, hy) {
@@ -346,6 +416,12 @@ export function drawPartyOverlay(ctx, p, keepOut = null) {
       size: 12, color: '#fff', align: 'center', weight: 800,
     });
   }
+
+  // The child, over the child rather than over the table: it is away from the
+  // table, which is the problem, and a mark over the grown-up's head would
+  // point at the one person sitting still. Drawn before the raised hand,
+  // because a hand up still outranks it.
+  if (p.child && (p.child.loose || p.child.cheer > 0)) drawChild(ctx, p, topY);
 
   // Last, and above everything else they might be showing: a hand up is the
   // one thing on this table the player has to see from across the room.

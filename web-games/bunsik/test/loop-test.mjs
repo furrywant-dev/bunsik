@@ -12,7 +12,7 @@ import {
   clearKitchen, onShelf, FULL_SHOP, handState, SET_DOWN, SET_RELEASE,
   holdPush, COAST,
 } from '../src/sim/kitchen.js';
-import { createWallet, satisfactionOf, dailyCostOf, settleBill } from '../src/sim/economy.js';
+import { createWallet, satisfactionOf, dailyCostOf, settleBill, roomPressureFor } from '../src/sim/economy.js';
 import { COMBO, comboBonus, comboStep } from '../src/data/heat.js';
 import { REGULARS, patienceLift, payLift } from '../src/data/regulars.js';
 import {
@@ -2967,6 +2967,91 @@ function fullService(w, p) {
   old.day = 400;
   check('or once the rent has climbed as far as it goes',
     offers(old).some((o) => o.id === 'move'));
+}
+
+
+// --- The child who will not stay in the chair -----------------------------
+// It arrives with somebody, it gets out of its chair, and standing over it is
+// what puts it back. The grown-up reads how long that took.
+{
+  const { makeChild, tendChild, updateChild, loose, sulking, CHILD } =
+    await import('../src/sim/child.js');
+
+  const party = (state = 'waiting') => ({
+    type: { patience: 30 }, state, patience: 10, pop: 0, flash: 0,
+    child: makeChild(),
+  });
+
+  const p = party();
+  check('a child starts in its chair', loose(p) === false);
+  updateChild(p, CHILD.firstSit - 1);
+  check('and stays there a while', loose(p) === false);
+  updateChild(p, 2);
+  check('then it is up', loose(p) === true);
+
+  // Standing there is what settles it, and only standing there long enough.
+  const half = party();
+  half.child.loose = true;
+  check('half a moment over it does nothing', tendChild(half, CHILD.tend / 2) === false);
+  check('a moment does', tendChild(half, CHILD.tend) !== false);
+  check('and it is back in its chair', loose(half) === false);
+
+  // What the grown-up makes of it, which is the whole of the decision.
+  const quick = party();
+  quick.child.loose = true; quick.child.t = CHILD.quick - 1;
+  check('going over fast earns an apology', tendChild(quick, CHILD.tend) === 'sorry');
+  check('and no grudge', sulking(quick) === false);
+
+  const slow = party();
+  slow.child.loose = true; slow.child.t = CHILD.slow + 1;
+  check('leaving it earns a sulk', tendChild(slow, CHILD.tend) === 'cross');
+  check('and the grudge is remembered', sulking(slow) === true);
+
+  const mid = party();
+  mid.child.loose = true; mid.child.t = (CHILD.quick + CHILD.slow) / 2;
+  check('in between earns neither', tendChild(mid, CHILD.tend) === 'ok');
+  check('and still no grudge', sulking(mid) === false);
+
+  // The sulk has to cost something, or going over is free advice.
+  const book = createRegulars();
+  const payer = party('billing');
+  payer.child.mood = 'cross';
+  payer.ordered = ['tteokbokki'];
+  payer.members = [{ look: { seed: 1 } }];
+  payer.type = { ...CUSTOMER_TYPES.grandma };
+  check('a sulking grown-up never becomes a regular',
+    remember(book, payer, 1, () => 0) === null);
+  payer.child.mood = 'sorry';
+  check('and one who was seen to may', remember(book, payer, 1, () => 0) !== null);
+
+  // Left to itself the grown-up fetches it, so the room is never taxed
+  // without end — and they take it personally.
+  const left = party();
+  left.child.loose = true;
+  updateChild(left, CHILD.givesUp + 0.1);
+  check('a child left alone is fetched in the end', loose(left) === false);
+  check('and that grown-up has taken it personally', sulking(left) === true);
+
+  // A child walking in or out is nobody's to fix.
+  const going = party('leaving');
+  going.child.next = 0.01;
+  updateChild(going, 1);
+  check('a child on the way out is not an errand', loose(going) === false);
+
+  // The room only suffers for a child that is actually out of its chair.
+  const others = [
+    { type: CUSTOMER_TYPES.office_worker, state: 'waiting', gone: false, child: null },
+  ];
+  const withKid = { type: CUSTOMER_TYPES.grandma, state: 'waiting', gone: false,
+    child: makeChild() };
+  const calm = roomPressureFor(others[0], [others[0], withKid]);
+  const childless = { ...withKid, child: null };
+  const plain = roomPressureFor(others[0], [others[0], childless]);
+  withKid.child.loose = true;
+  const loud = roomPressureFor(others[0], [others[0], withKid]);
+  check('a child in its chair costs the room no more than no child at all',
+    calm === plain, `${calm} vs ${plain}`);
+  check('and a child out of it does', loud > calm, `${loud} vs ${calm}`);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
