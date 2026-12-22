@@ -1075,6 +1075,13 @@ function update(dt) {
     game.goalShoutT += dt;
     if (game.goalShoutT > 2.2) game.goalShout = null;
   }
+  if (game.loadNote) {
+    game.loadNoteT += dt;
+    // Longer than a goal is said for. This one is a sentence, and it is read
+    // by somebody who has just come back and is still working out where
+    // they are.
+    if (game.loadNoteT > 5.5) game.loadNote = null;
+  }
 
   const missed = game.wallet.walkouts + game.wallet.unpaid + (game.wallet.turnedAway || 0);
   if (missed > game.missSeen) {
@@ -1492,6 +1499,24 @@ function drawCombo() {
   }
 }
 
+// Said once when a day is started again, under the clock rather than over
+// the room: it explains a number the player is about to look at and
+// disbelieve, so it belongs next to the numbers.
+function drawLoadNote() {
+  if (!game.loadNote) return;
+  const t = game.loadNoteT;
+  const fade = t > 4.5 ? Math.max(0, 1 - (t - 4.5)) : 1;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  const w = textWidth(ctx, game.loadNote, 15, 700) + 28;
+  const x = WORLD_W / 2 - w / 2;
+  fillRound(ctx, x, 96, w, 30, 15, 'rgba(32,26,22,.86)');
+  text(ctx, game.loadNote, WORLD_W / 2, 117, {
+    size: 15, color: '#ffe0a6', align: 'center', weight: 700,
+  });
+  ctx.restore();
+}
+
 function drawHud() {
   hudScrim();
 
@@ -1548,6 +1573,7 @@ function drawHud() {
     });
   }
   drawGoals();
+  drawLoadNote();
   drawRush(barX);
   drawPauseButton(ctx);
   drawSoundButton(ctx, sfxOn() || musicOn());
@@ -2145,6 +2171,16 @@ if (applySave(game, loadGame(game.store))) {
   game.player.look.sprite = game.progress.shop.owner;
   refreshShop();
   snapshotWallet(game.day, game.wallet);
+  // A day is saved when it opens and not again until it closes, because the
+  // room itself is not saved: resuming halfway through would put the owner
+  // in an empty shop with four minutes on the clock, which is worse than
+  // starting the day again. So a day is started again — and said, because a
+  // player who had served seven tables and comes back to four has been told
+  // nothing and will reasonably think the shop lost them.
+  if (game.day.phase === 'service') {
+    game.loadNote = say('day.restarted');
+    game.loadNoteT = 0;
+  }
   // Back on last night's books is not back in the shop: the clock is not
   // running and there is nobody in the room.
   // Not until the door opens. The portal measures the initial download from

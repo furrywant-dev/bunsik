@@ -16,6 +16,7 @@ export const LANG_LABELS = { en: 'English', ko: '한국어' };
 const STRINGS = {
   en: {
     'hud.day': 'DAY {n}',
+    'day.restarted': 'Picking today up from the top — the shop is not saved mid-service',
     'hud.hint': 'Tap or hold anywhere to walk there',
     'coach.order': 'Walk up to them — that is how you take an order',
     'coach.ordered': 'The kitchen has it. {dish} is on',
@@ -275,6 +276,7 @@ const STRINGS = {
   },
   ko: {
     'hud.day': '{n}일차',
+    'day.restarted': '영업 중에는 저장되지 않아 오늘을 처음부터 다시 시작해요',
     'hud.hint': '누르거나 끌면 그쪽으로 걸어갑니다',
     'coach.order': '손님 앞까지 걸어가면 주문을 받습니다',
     'coach.ordered': '주방에 들어갔습니다. {dish} 조리 중',
