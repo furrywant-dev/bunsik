@@ -51,6 +51,21 @@ export const CHILD = {
 };
 
 // The child's own state, carried on the party as `p.child`.
+// How likely a child is to come in at all, by how much room there is to put
+// one in.
+//
+// Measured, not chosen. Going over costs the same walk whatever the shop,
+// but what it buys scales with the number of tables there are to hand the
+// patience back to: a one-table shop gets the bill and almost none of the
+// benefit, and children cost it a fifth of its profit even when every one of
+// them was seen to, against nothing at all in a full-size room. Rather than
+// thin them out everywhere and lose the rhythm where it works, the first
+// shop simply sees fewer of them — which is also how a cramped shop with one
+// table in it reads.
+export function childRateFor(tables) {
+  return tables <= 1 ? 0.5 : 1;
+}
+
 export function makeChild() {
   return { loose: false, t: 0, tend: 0, next: CHILD.firstSit, bouts: 0, mood: null };
 }

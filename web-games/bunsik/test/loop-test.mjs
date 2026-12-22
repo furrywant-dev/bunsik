@@ -3032,6 +3032,12 @@ function fullService(w, p) {
   check('a child left alone is fetched in the end', loose(left) === false);
   check('and that grown-up has taken it personally', sulking(left) === true);
 
+  // Fewer of them where there is nobody to hand the patience back to.
+  const { childRateFor } = await import('../src/sim/child.js');
+  check('a one-table shop sees fewer children', childRateFor(1) < childRateFor(3));
+  check('and a bigger floor sees all of them', childRateFor(3) === 1);
+  check('and the rate never turns them off altogether', childRateFor(1) > 0);
+
   // A child walking in or out is nobody's to fix.
   const going = party('leaving');
   going.child.next = 0.01;

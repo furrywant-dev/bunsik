@@ -27,6 +27,14 @@ if (process.env.CHILD === '0') {
   for (const t of Object.values(CUSTOMER_TYPES)) delete t.bringsChild;
 }
 const SETTLE = process.env.CHILD !== '1';
+// CHILDRATE=full cancels the thinning the smallest shop gets, by doubling
+// the chance each type brings one: that is exactly what childRateFor halves,
+// so the two runs differ in nothing else.
+if (process.env.CHILDRATE === 'full') {
+  for (const t of Object.values(CUSTOMER_TYPES)) {
+    if (t.bringsChild) t.bringsChild *= 2;
+  }
+}
 import { applyEvent, DAY_EVENTS } from '../src/data/events.js';
 import { STAFF } from '../src/data/operations.js';
 import { MENU } from '../src/data/menu.js';
@@ -531,7 +539,10 @@ for (const [opsName, baseOps] of OPS.filter(([n]) => n.includes(ONLY))) {
   console.log(`\n=== ${opsName} ===`);
   console.log('평    시작금   고정비/일  처리팀/일  이탈/일  문전/일  최고연속 피버/일  단골  단골방문  목표달성  목표금/일  매출/일   손익/일   이동px/일  마지막잔액  응대  평판  불만/일 응대율 서비스/일'
     + (SURVIVE ? '  버틴날' : ''));
-  for (const size of ['small', 'mid', 'large']) {
+  // SIZE=small runs one shop size on its own, so a question about one of
+  // them can be asked with enough runs to be worth answering.
+  const sizes = process.env.SIZE ? [process.env.SIZE] : ['small', 'mid', 'large'];
+  for (const size of sizes) {
     let ops = ops0;
     const s = SHOP_SIZES[size];
     const max = s.staffMax;

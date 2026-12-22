@@ -22,7 +22,7 @@ import { selfBarCalm } from './selfbar.js';
 import { cue } from './cues.js';
 import { checkComplaints, checkPlate, pending, speed, tend } from './complaint.js';
 import { COMPLAINTS } from '../data/complaints.js';
-import { makeChild, updateChild, tendChild, loose, CHILD } from './child.js';
+import { makeChild, updateChild, tendChild, loose, CHILD, childRateFor } from './child.js';
 
 let nextSeed = 1;
 
@@ -30,7 +30,8 @@ export function createParty(type, rand = Math.random, d = FULL_SHOP, regular = n
   // Somebody who has a child with them today. A regular coming back comes
   // back as they were, child and all, rather than rolling for one each visit.
   const kid = type.bringsChild
-    && (regular ? !!regular.child : rand() < type.bringsChild);
+    && (regular ? !!regular.child
+      : rand() < type.bringsChild * childRateFor(d.tableCount || 1));
   const size = (type.groupSize || 1) + (kid ? 1 : 0);
   const members = [];
   for (let i = 0; i < size; i++) {
