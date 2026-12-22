@@ -342,9 +342,18 @@ function drawCrew(ctx, crew) {
 // last empty slot on this side and the one the eye reaches last.
 function drawNextGoal(ctx, offers, wallet) {
   if (!offers || !offers.length) return;
+  // The move comes first when there is one, whatever it costs.
+  //
+  // This used to take the cheapest thing out of reach, which meant the one
+  // number nobody could work out for themselves was the one it never showed:
+  // the move is always the dearest offer on the list, so any cheaper thing
+  // also out of reach hid it. And the move is the only purchase that is a
+  // decision about the next fortnight rather than about tomorrow — the whole
+  // point of saying what is left to find.
   let want = null;
   for (const o of offers) {
     if (o.price <= wallet.money) continue;
+    if (o.move) { want = o; break; }
     if (!want || o.price < want.price) want = o;
   }
   if (!want) return;
