@@ -163,6 +163,16 @@ export function kitchenWages(hired = []) {
 // is one man with `rush` at 1: pushing him is still a loss, because the only
 // body back there trades the speed for food that goes out half done. That is
 // the small shop's whole character and the reason to want a bigger one.
+//
+// Nor does it open the obvious abuse. test/balance.mjs stands the owner
+// behind the wall for the whole of service, which is the extreme this number
+// could have made optimal; measured in the small shop with a part-timer, it
+// loses 23,578 a day at 2.0 against 25,811 at 0.5 — barely moved, and still
+// some eighty thousand a day behind the same shop minding its floor. With
+// nobody hired it serves nobody at all and loses the rent. Ordinary play is
+// untouched either way, because `push` is 1 whenever the owner is out front,
+// which is almost always: the floor runs came out at 58,313 against 59,573,
+// inside the noise of a twelve-run sample.
 export const PUSH = 2.0;
 
 // What a broken bowl costs, which is the only way the kitchen hand's nerves
