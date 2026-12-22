@@ -247,12 +247,14 @@ export function passBoardRect() {
   };
 }
 
-export function drawPassBoard(ctx, kitchen, d) {
+export function drawPassBoard(ctx, kitchen, d, alpha = 1) {
   const behind = kitchen.orders.length + kitchen.hobs.length;
   const up = kitchen.shelf.length;
   const cap = d && d.outputCap ? d.outputCap : up;
   const full = up >= cap;
   const H = BOARD.h * 2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
   // Propped on the counter just past the end of the sill. It has been over the
   // hatch, where it blacked out a painted dish name, and level with it, where
   // in a thirty pyeong room the plates stood in front of it. Down here it is
@@ -284,6 +286,7 @@ export function drawPassBoard(ctx, kitchen, d) {
     ctx.fillStyle = COAST_LIT;
     ctx.fillRect(x + 2, top + H - COAST_BAR - 2, (BOARD.w - 4) * left, COAST_BAR);
   }
+  ctx.restore();
 }
 
 // The head cook, leaning into the hatch from behind his own counter. He is

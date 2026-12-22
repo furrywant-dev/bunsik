@@ -1300,6 +1300,16 @@ function drawPips(ctx, x, y, t) {
   }
 }
 
+// Is the owner's head inside the readout's rectangle? His feet are his
+// position; he stands about a hundred tall and is forty across.
+function headBehind(rect) {
+  const p = game.player;
+  const x = p.x - 20;
+  const y = p.y - 104;
+  return x < rect.x + rect.w && x + 40 > rect.x
+    && y < rect.y + rect.h && y + 104 > rect.y;
+}
+
 function drawRush(barX) {
   const d = game.day;
   if (d.phase !== 'service') return;
@@ -1621,13 +1631,16 @@ function render() {
   }
 
   drawFloor(ctx, currentRoom(), game.derived);
+  // Where the lesson is pointing, if a lesson is running at all. Worked out
+  // once, because the mark for the way into the kitchen needs to know it too.
+  let lesson = null;
   if (coaching(game) && input.anyInputSeen) {
     const step = nextStep(game);
-    if (step.x !== undefined) coachRing(ctx, step.x, step.y, game.elapsed);
+    if (step && step.x !== undefined) lesson = step;
   } else if (soothingLesson(game)) {
-    const step = soothingStep(game);
-    if (step) coachRing(ctx, step.x, step.y, game.elapsed);
+    lesson = soothingStep(game);
   }
+  if (lesson) coachRing(ctx, lesson.x, lesson.y, game.elapsed);
   const focus = shopFocus();
   drawPass(ctx, game.kitchen, game.derived);
   drawSelfBar(ctx, game.derived, game.selfbar);
@@ -1635,7 +1648,16 @@ function render() {
   // The floor mark for the way into the kitchen, under everybody's feet. Never
   // while either lesson is up: the first puts its own ring on the same spot,
   // and the second is pointing at a table. One thing at a time.
-  if (game.day.phase === 'service' && !coaching(game) && !soothingLesson(game)
+  // It used to be hidden for the whole of a first day, because the lesson was
+  // said to put its own ring on the same spot. The lesson rings the hatch at
+  // one step out of five, and that step has a plate on the sill, which hides
+  // the mark anyway. So for most of the first day the one thing that says
+  // there is a kitchen at all was being held back from the one person who
+  // does not know there is a kitchen. Now only the ring itself hides it.
+  const ringOnPass = !!lesson
+    && Math.abs(lesson.x - PASS.stand.x) < PASS.w / 2 + 40
+    && Math.abs(lesson.y - PASS.stand.y) < 48;
+  if (game.day.phase === 'service' && !ringOnPass
       && !game.player.carry && !game.kitchen.shelf.length) {
     drawWayMark(ctx, PASS.stand.x, PASS.stand.y, PASS.w, game.elapsed);
     // And what the mark is for, in words, until this save has been through it
@@ -1763,7 +1785,11 @@ function render() {
   // empty shop and not at all in a busy one: a customer at the end table puts
   // a speech bubble straight through them, and a readout you cannot read when
   // the shop is full is a readout for the wrong half of the game.
-  drawPassBoard(ctx, game.kitchen, game.derived);
+  // Over everybody, except the one person it would be standing on. The board
+  // sits on the counter at head height, so whoever is at that end of it loses
+  // their head behind it - and the owner idles there. It fades instead. From
+  // that close the plates on the sill say what the board says.
+  drawPassBoard(ctx, game.kitchen, game.derived, headBehind(boardRect) ? 0.2 : 1);
 
   // The gauge lives on the floor and only on the floor: there is nothing to
   // spend it on behind the hatch, and the settlement has its own screen.
