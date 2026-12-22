@@ -2050,6 +2050,8 @@ function sceneWords() {
     return say('a11y.kitchen', {
       who: game.pushing ? say(`crew.${game.pushing}`) : say('a11y.nobody'),
       waiting: game.hallState.waiting,
+      ready: game.hallState.ready || 0,
+      hands: (game.hallState.complaints || 0) + (game.hallState.loose || 0),
     });
   }
   return say('a11y.shop', {

@@ -381,15 +381,23 @@ function drawSizes(ctx, size) {
     text(ctx, pyeong, r.x + col, r.y + 31, {
       size: 16, color: ACCENT, align: 'right', weight: 800,
     });
-    // How many days the shop could stand still and still pay its rent. On the
-    // thirty pyeong card that number is one, and a player who finds that out
-    // on the evening of day one has already spent their only day on it, so
-    // the card says it instead of the blurb.
+    // How many days the shop could stand still and still pay its rent.
+    //
+    // This line used to be given over to a warning whenever that number was
+    // one or less, on the reasoning that a player who learns it on the
+    // evening of day one has already spent their only day. The rents have
+    // moved since: every shop on the screen is now one day or nought, so the
+    // warning was on all three cards at once, saying the same sentence three
+    // times and distinguishing nothing — and it was sitting on the three
+    // blurbs, which are the only words on this screen that tell the shops
+    // apart. The warning is not lost: the runway row below is drawn in the
+    // accent colour whenever it applies, which is where somebody comparing
+    // three cards is already looking.
     const runway = Math.floor(s.startingMoney / s.dailyRent);
     const tight = runway <= 1;
-    const note = tight ? say('start.tight') : blurbOf(s);
+    const note = blurbOf(s);
     text(ctx, note, r.x + 18, r.y + 54, {
-      size: fit(ctx, note, 13, col - 18, 400), color: tight ? ACCENT : MUTED,
+      size: fit(ctx, note, 13, col - 18, 400), color: MUTED,
     });
 
     const stats = [
