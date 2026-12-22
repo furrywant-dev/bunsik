@@ -633,14 +633,27 @@ function fit(ctx, str, size, max, weight) {
 // reading.
 function clipTo(ctx, str, size, max, weight) {
   if (textWidth(ctx, str, size, weight) <= max) return str;
+  // A word at a time, not a letter at a time. Cutting wherever the width ran
+  // out left half a word standing — '쌓인 숙련도 같…' out of '같이' — and half
+  // a word reads as the shop failing to draw rather than as a sentence that
+  // was too long for its row. Stopping on a space reads as the second.
   let cut = str;
+  while (cut.includes(' ')) {
+    const shorter = cut.slice(0, cut.lastIndexOf(' ')).trimEnd();
+    if (!shorter) break;
+    cut = shorter;
+    if (textWidth(ctx, `${cut}…`, size, weight) <= max) return `${cut}…`;
+  }
+  // One word on its own, wider than the row it has to sit in. There is no
+  // boundary to stop at, so this one is cut where the width runs out.
+  cut = str;
   while (cut.length > 1 && textWidth(ctx, `${cut}…`, size, weight) > max) {
     cut = cut.slice(0, -1);
   }
   return `${cut.trimEnd()}…`;
 }
 
-function wrapTo(ctx, str, size, max, weight, lines = 2) {
+export function wrapTo(ctx, str, size, max, weight, lines = 2) {
   const words = str.split(' ');
   const out = [];
   let line = '';
