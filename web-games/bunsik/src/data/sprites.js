@@ -56,6 +56,13 @@ export const PASS_HAND_SHEET = 'passHand';
 export const CHEF_FACE_SHEET = 'chefFace';
 // The five people a kitchen can hold. A small shop has only the first.
 export const KITCHEN_CREW_SHEET = 'kitchenCrew';
+// The same five again, with the owner stood over them. A second drawing
+// rather than a tint or a shake, because what each of them does about being
+// leaned on is different and the difference is the whole decision: the prep
+// hand enjoys it, the head cook resents it and the food suffers, the kitchen
+// hand drops a bowl, the second cook does not react at all, and the fry hand
+// seizes up and slows down.
+export const KITCHEN_CREW_PUSHED_SHEET = 'kitchenCrewPushed';
 export const SEATED_SHEET = 'peopleSeated';
 
 // The same cast drawn again with a different face.
@@ -189,6 +196,7 @@ export const SHEET_FILES = {
   [PASS_HAND_SHEET]: 'sheet-pass-hand.webp',
   [CHEF_FACE_SHEET]: 'sheet-chef-face.webp',
   [KITCHEN_CREW_SHEET]: 'sheet-kitchen-crew.webp',
+  [KITCHEN_CREW_PUSHED_SHEET]: 'sheet-kitchen-crew-pushed.webp',
   [MOOD_SHEETS.happy]: 'sheet-characters-happy.webp',
   [MOOD_SHEETS.meh]: 'sheet-characters-meh.webp',
   [MOOD_SHEETS.cross]: 'sheet-characters-cross.webp',
@@ -232,6 +240,7 @@ export const SHEET_SRC_W = {
   'sheet-pass-hand.webp': 2000,
   'sheet-chef-face.webp': 2000,
   'sheet-kitchen-crew.webp': 2000,
+  'sheet-kitchen-crew-pushed.webp': 2000,
   'sheet-fridge.webp': 280,
   'logo-en.webp': 1175,
   'logo-ko.webp': 863,
@@ -622,6 +631,26 @@ export const KITCHEN_CREW = {
   dish: { sheet: KITCHEN_CREW_SHEET, frame: [877, 53, 245, 523], scale: CREW_SCALE },
   cook: { sheet: KITCHEN_CREW_SHEET, frame: [1273, 75, 254, 500], scale: CREW_SCALE },
   fry: { sheet: KITCHEN_CREW_SHEET, frame: [1701, 63, 200, 512], scale: CREW_SCALE },
+};
+
+// Measured off the second drawing rather than copied from the first.
+//
+// Both were asked for on the same canvas, and both came back a little off it:
+// the whole row sits 34 units lower, and the prep hand moved sideways. So
+// each of these boxes was placed by lining up the FEET with the feet of the
+// same person on the other sheet — a bounding box cannot do it, because an
+// arm thrown out to the side moves the box while the person stays where they
+// were standing. The prep hand's box is wider than her drawing for exactly
+// that reason: the padding is what carries her back onto her own spot.
+//
+// Heights come out within three units of the originals, so the same scale
+// serves and nobody changes size at the moment the drawing swaps.
+export const KITCHEN_CREW_PUSHED = {
+  chef: { sheet: KITCHEN_CREW_PUSHED_SHEET, frame: [51, 59, 298, 551], scale: CREW_SCALE },
+  prep: { sheet: KITCHEN_CREW_PUSHED_SHEET, frame: [421, 129, 410, 480], scale: CREW_SCALE },
+  dish: { sheet: KITCHEN_CREW_PUSHED_SHEET, frame: [827, 88, 345, 521], scale: CREW_SCALE },
+  cook: { sheet: KITCHEN_CREW_PUSHED_SHEET, frame: [1269, 107, 262, 503], scale: CREW_SCALE },
+  fry: { sheet: KITCHEN_CREW_PUSHED_SHEET, frame: [1689, 95, 223, 515], scale: CREW_SCALE },
 };
 
 // What is behind the hatch. A bigger shop has a bigger kitchen, and the three

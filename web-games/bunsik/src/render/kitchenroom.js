@@ -12,7 +12,7 @@ import { WORLD_W, WORLD_H } from '../sim/layout.js';
 import {
   crewSpot, LINE_Y, pictureTo, DOOR_Y, BAND_H, PUSH_REACH, WAY_IN, ART_H,
 } from '../sim/kitchenroom.js';
-import { KITCHEN_CREW } from '../data/sprites.js';
+import { KITCHEN_CREW, KITCHEN_CREW_PUSHED } from '../data/sprites.js';
 import { warmth, temperOf, BREAKAGE } from '../data/kitchen-crew.js';
 import { ready, drawSprite, drawThroughPass, drawKitchenFloor } from './atlas.js';
 import { drawCharacter } from './character.js';
@@ -43,11 +43,19 @@ function floor(ctx, sizeId, from) {
   ctx.fillRect(0, from - 2, WORLD_W, WORLD_H - from + 2);
 }
 
-function crewMember(ctx, id, at, pushed, t) {
-  const art = KITCHEN_CREW[id];
+function crewMember(ctx, id, at, pushed, t, warm = 1) {
+  // Which of the two drawings of this person to use. Being leaned on used to
+  // be said by a shorter, quicker bob and nothing else, which is the same
+  // signal whoever is being leaned on — and they do not all take it the same
+  // way. Now the push is worth something, who you stand next to is the
+  // decision of the screen, and a bob cannot carry that.
+  //
+  // The prep hand waits until she has warmed to it. Nine seconds to come
+  // round is her whole character, and a face that lights up the instant
+  // somebody walks over would be the one thing on the screen saying it does
+  // not matter how long you stay.
+  const art = (pushed && warm >= 0.5 && KITCHEN_CREW_PUSHED[id]) || KITCHEN_CREW[id];
   groundShadow(ctx, at.x, at.y + 3, 22, 7, 0.22);
-  // Somebody being leaned on works faster, and the one thing a drawing can do
-  // to say so is get on with it: a shorter, quicker bob.
   const beat = pushed ? Math.sin(t * 9) * 3.2 : Math.sin(t * 3.4) * 1.6;
   if (!art || !ready(art.sheet)
     || !drawSprite(ctx, art.sheet, art.frame, at.x, at.y + beat, art.scale, { anchor: 'feet' })) {
@@ -113,7 +121,8 @@ export function drawKitchenRoom(ctx, game) {
 
   const pushing = game.pushing;
   crew.forEach((id, i) => {
-    crewMember(ctx, id, crewSpot(i, crew.length), id === pushing, game.elapsed);
+    crewMember(ctx, id, crewSpot(i, crew.length), id === pushing, game.elapsed,
+      warmth(id, game.pushHeat));
   });
 
   drawCharacter(ctx, {
