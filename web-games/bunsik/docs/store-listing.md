@@ -42,12 +42,14 @@ whole reason it is this long. Not to be shortened in one place only.
     things come off the board. A part-timer does not turn up, and you pay the
     wage anyway. What you buy tonight should depend on which it is.
 
-    The rent goes up every week. End two days in a row owing money and the
-    lease is gone.
+    The rent goes up every four days. End three days in a row owing money and
+    the lease is gone.
 
     - Ten, twenty or thirty pyeong: pick the room you think you can fill
     - Hire part-timers, a fry cook, a prep hand, a serving robot
     - Fourteen dishes to put on the board, from tteokbokki to army stew
+    - Carry the plates yourself to fill the gauge, then spend it on ten
+      seconds of double tips
     - Ten kinds of day, told to you the night before
     - Korean and English
 
@@ -86,7 +88,7 @@ than anything clever.
 | Square cover | `store/cover-square-en.png` | 800x800, 1:1 |
 | Video, landscape | `store/preview-landscape.mp4` | 18.9s, 1920x1080, no audio, 5.9MB |
 | Video, portrait | `store/preview-portrait.mp4` | 18.9s, 720x1080, no audio, 2.8MB |
-| Game | zip of `index.html`, `src/`, `assets/` | 89 files, 6.0MB — limits are 1500 files and 250MB |
+| Game | zip of `index.html`, `src/`, `assets/` | 103 files, 6.2MB — limits are 1500 files and 250MB |
 
 The zip holds the game and nothing else: no tests, no tools, no store art, no
 notes. Build it from a clean checkout so nothing untracked rides along, and
