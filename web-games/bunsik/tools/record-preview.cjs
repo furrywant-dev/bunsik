@@ -207,7 +207,31 @@ const PLAN = `(PASS, mayGoIn) => {
       await page.mouse.up();
       // The pointer stays up while he walks over and stands there: taking
       // hold again would steer him into the counter instead.
-      await sleep(travel + step.hold);
+      await sleep(travel + 300);
+      // And then ask from the keyboard, which is the other way in the game
+      // gives and the only one that survives the walk. Tapping the hole arms
+      // a latch that comes off again the moment anything else is asked for,
+      // and on the way across a filling room something always is - two whole
+      // days were recorded without the kitchen opening once. Standing in the
+      // gap and pressing for it cannot be undone that way.
+      // And then wait it out at the gap. The way in closes while a plate is
+      // on the sill, and the sill in a shop with two hobs is clear only in
+      // snatches: the driver chose the kitchen three times in a day, walked
+      // over each time, and each time found a plate up by the time it got
+      // there. Standing in the gap and asking again whenever the sill clears
+      // catches one of those snatches. Twelve seconds of waiting, which is a
+      // cost a real player pays for the same trip.
+      for (let n = 0; n < 60; n += 1) {
+        const st = await page.evaluate(() => {
+          const g = window.bunsikDev && window.bunsikDev();
+          if (!g) return null;
+          return { in: !!g.kitchenView, clear: !g.player.carry && !g.kitchen.shelf.length };
+        });
+        if (!st || st.in) break;
+        if (st.clear) await page.keyboard.press('Space');
+        await sleep(200);
+      }
+      await sleep(step.hold);
       // Spent only once he is actually through. The flag used to go up on
       // deciding to go, so one attempt that did not open the kitchen spent
       // the single trip and the driver never tried again - and the hatch is

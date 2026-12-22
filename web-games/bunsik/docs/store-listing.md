@@ -86,8 +86,8 @@ than anything clever.
 | Landscape cover | `store/cover-landscape-en.png` | 1920x1080, 16:9 |
 | Portrait cover | `store/cover-portrait-en.png` | 800x1200, 2:3 |
 | Square cover | `store/cover-square-en.png` | 800x800, 1:1 |
-| Video, landscape | `store/preview-landscape.mp4` | 18.9s, 1920x1080, no audio, 5.9MB |
-| Video, portrait | `store/preview-portrait.mp4` | 18.9s, 720x1080, no audio, 2.8MB |
+| Video, landscape | `store/preview-landscape.mp4` | 19.0s, 1920x1080, no audio, 5.3MB |
+| Video, portrait | `store/preview-portrait.mp4` | 19.0s, 720x1080, no audio, 2.4MB |
 | Game | zip of `index.html`, `src/`, `assets/` | 103 files, 6.2MB — limits are 1500 files and 250MB |
 
 The zip holds the game and nothing else: no tests, no tools, no store art, no
@@ -104,25 +104,39 @@ driver was steering a kitchen the game no longer has. In order, from
 1. `node tools/record-preview.cjs <dir> 250` — opens a twenty pyeong shop with
    one part-timer and plays it through a real pointer for a whole day, writing
    one webm. It stops and says so if the shop did not open, which is what
-   happens when the opening screen has changed under it. It takes one trip
-   round the back early on, while the room is still quiet: in a full shop
-   there is always something better to do than leave the floor, so a driver
-   playing well never goes, and the kitchen is half the game.
-2. `python3 -I tools/pick-window.py <webm> floor 13.4` and the same with
-   `kitchen 5.5`. It sorts every frame into which screen it is — the floor,
+   happens when the opening screen has changed under it. It tries for one
+   trip round the back early on, while the room is still quiet, and in
+   practice it does not get one: see below. The floor cut is what it is for.
+2. `node tools/record-kitchen.cjs <dir>` - the kitchen clip, on its own, for
+   the reason given below. It says whether it got through; if it did not,
+   run it again rather than cutting from a day recording.
+3. `python3 -I tools/pick-window.py <webm> floor 13.4` on the day, and
+   `kitchen 5.5` on the kitchen clip. It sorts every frame into which screen it is — the floor,
    the kitchen, the books, the last half minute with the CLOSING banner up —
    and picks the busiest run of the one asked for. It prints where to start
    and where to crop the portrait cut. Both were got wrong by eye before it
    existed: a window chosen for sheer white pixels landed on the settlement
    screen, and a crop centred on the frame sat on the empty half of the floor.
-3. Build each video as: the cover held for one frame, then the floor cut, then
+4. Build each video as: the cover held for one frame, then the floor cut, then
    the kitchen cut. 30fps, `-an`, h264, yuv420p. Landscape is scaled to
    1920x1080; portrait is scaled to 1920x1080 and then cropped 720 wide at the
    x the picker gave for that cut.
 
-The two cuts may come from different recordings. A day busy enough to be worth
-showing is a day with no reason to leave the floor, so the kitchen usually has
-to be lifted from another run. Both are real play either way.
+The two cuts come from different recordings, and not only usually: the day
+driver cannot be made to go round the back at all. The way in closes while a
+plate is on the sill, and in a two-hob shop the sill is clear only in
+snatches, so the driver chose the kitchen, walked over, and found a plate
+waiting every time. Four days were recorded without the kitchen once on
+screen. The kitchen cut is shot on its own, by a script that serves the room
+for a minute and a half - enough to move the counters the kitchen screen shows
+along its bottom - and then stands in the gap pressing for it until a snatch
+comes. Both are real play either way, and the floor cut is the one the whole
+day driver exists for.
+
+Lean on the prep hand for twelve seconds at least. She warms to being leaned
+on over about nine, and only then does she straighten up and work like it; cut
+away before that and the clip shows the pose the shop has always had and none
+of what the leaning is for.
 
 Both come out at 18.93s against the 20s limit. Re-record after any change to
 either room, the wall or the HUD: the first set outlived the kitchen it was
