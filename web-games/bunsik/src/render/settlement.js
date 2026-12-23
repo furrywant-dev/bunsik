@@ -1,7 +1,9 @@
 // End of day. What came in, what went out, who came through the door, and
 // what the takings could be spent on.
 
-import { fillRound, text, circle, textWidth } from './draw.js';
+import {
+  fillRound, text, circle, textWidth, pushDrawZoom, popDrawZoom,
+} from './draw.js';
 import { drawCharacter, makeLook, drawDish } from './character.js';
 import { ready, drawSprite } from './atlas.js';
 import { PROPS, UPGRADE_ART, SHOES_ART } from '../data/sprites.js';
@@ -99,8 +101,47 @@ export function upgradeRowRect(i) {
   return { x: COL_R, y: ROW_TOP + i * (ROW_H + ROW_GAP), w: ROW_W, h: ROW_H };
 }
 
+// The books are blown up to fill the frame. Nothing else is on screen while
+// they are up, so the border the panel keeps at full size is only a border,
+// and in the smallest frame the portal serves - 800 by 450 - that border is
+// the difference between writing that can be read and writing that cannot:
+// no text may come out under 11 real pixels there, and the panel is where the
+// smallest writing in the game lives. Blowing the panel up buys the room back
+// at the size it is needed, instead of setting the whole screen in a larger
+// type that would be coarse in every frame but the smallest.
+//
+// It grows about the middle of the world, which is also the middle of the
+// panel, so nothing inside has to know this is happening.
+const PANEL_PAD = 14;
+const ZOOM = Math.min(
+  (WORLD_W - PANEL_PAD * 2) / PANEL.w,
+  (WORLD_H - PANEL_PAD * 2) / PANEL.h,
+);
+
+// Where a box written in panel coordinates actually lands on screen. Only a
+// test needs this - the game asks the other way round - but a test that
+// presses the middle of a button by its own numbers would pass while the
+// button sat somewhere else entirely, which is the one thing it is there to
+// catch.
+export function onScreen(x, y) {
+  return {
+    x: (x - WORLD_W / 2) * ZOOM + WORLD_W / 2,
+    y: (y - WORLD_H / 2) * ZOOM + WORLD_H / 2,
+  };
+}
+
+function fromScreen(x, y) {
+  return {
+    x: (x - WORLD_W / 2) / ZOOM + WORLD_W / 2,
+    y: (y - WORLD_H / 2) / ZOOM + WORLD_H / 2,
+  };
+}
+
+// Every press on this screen is measured here, so the blow-up is undone once
+// and the boxes stay written in the coordinates they are drawn in.
 function inside(r, x, y) {
-  return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  const p = fromScreen(x, y);
+  return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
 
 export function hitNextButton(x, y) { return inside(NEXT_BUTTON, x, y); }
@@ -138,6 +179,11 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
   ctx.save();
   ctx.fillStyle = 'rgba(14,11,10,.72)';
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+  ctx.translate(WORLD_W / 2, WORLD_H / 2);
+  ctx.scale(ZOOM, ZOOM);
+  ctx.translate(-WORLD_W / 2, -WORLD_H / 2);
+  pushDrawZoom(ZOOM);
 
   fillRound(ctx, PX, PY, PANEL.w, PANEL.h, 20, '#fdf6ea');
   fillRound(ctx, PX, PY, PANEL.w, 60, 20, '#c0442f');
@@ -187,6 +233,7 @@ export function drawSettlement(ctx, record, offers, wallet, t, crew,
         align: 'center', weight: 700,
       });
   }
+  popDrawZoom();
   ctx.restore();
 }
 
@@ -456,11 +503,44 @@ function drawCounts(ctx, record) {
   // are. Written as a share rather than a number so that adding one is a
   // one-line change and not a round of measuring: the row has grown from four
   // to seven and each time the figure inside had to be shrunk by hand.
-  const gap = 2.8;
-  const TILE = { w: (422 - gap * (stats.length - 1)) / stats.length, gap };
-  const size = TILE.w >= 66 ? 22 : TILE.w >= 56 ? 19 : 17;
+  // The boxes used to share the row equally and each name was then squeezed
+  // down until it fitted its box. That worked while a name could be set in
+  // whatever size it liked; it cannot now that no writing may come out under
+  // eleven real pixels in the smallest frame the portal serves, because a
+  // name squeezed below the floor is simply drawn at the floor and runs into
+  // the box beside it - 'word of mouth' over 'regulars' over 'best run'.
+  //
+  // So the row is divided by what the names actually measure instead. They
+  // are not the same length in one language and nowhere near it between two:
+  // 'word of mouth' is four times 'left', and the Korean for it is shorter
+  // than either. Each box gets what its own name needs, every box keeps
+  // enough for the figure inside it, and anything still over is taken back
+  // from the widest.
+  //
+  // The row alone reaches past the column it sits in, into the gutter before
+  // the offers on the right: the seven names come to three hundred and eighty
+  // pixels between them in English and the column is four hundred and
+  // twenty-two, which leaves six pixels a box for the box itself. The gutter
+  // is empty at this height and the row stops twelve pixels short of the
+  // offers, which start lower down the screen than it does anyway.
+  const gap = 2;
+  const PAD = 3;
+  const size = 22;
+  const ROW_SPAN = COL_R - 12 - (PX + 40);
+  const rowRoom = ROW_SPAN - gap * (stats.length - 1);
+  const want = stats.map((s) => Math.max(
+    textWidth(ctx, s.label, 11, 600) + PAD * 2,
+    textWidth(ctx, s.value, size, 800) + 10,
+  ));
+  const total = want.reduce((a, b) => a + b, 0);
+  // Over the row, every box gives back the same share of itself, so the
+  // longest name loses the most and the figures keep their boxes.
+  const widths = total <= rowRoom ? want : want.map((w) => w * (rowRoom / total));
+  let runX = PX + 40 + Math.max(0, (rowRoom - widths.reduce((a, b) => a + b, 0)) / 2);
   stats.forEach((s, i) => {
-    const sx = PX + 40 + i * (TILE.w + TILE.gap);
+    const TILE = { w: widths[i] };
+    const sx = runX;
+    runX += TILE.w + gap;
     const mid = sx + TILE.w / 2;
     fillRound(ctx, sx, PY + 214, TILE.w, 62, 10, '#f1e8d8');
     text(ctx, s.value, mid, PY + 249, {
@@ -474,10 +554,12 @@ function drawCounts(ctx, record) {
     // The label is shrunk to fit its own box rather than being allowed to run
     // into the next one: 'regulars' and '최고 연속' are not the same width and
     // neither is any pair of them in the other language.
-    const lw = textWidth(ctx, s.label, 11, 600);
-    text(ctx, s.label, mid, PY + 268, {
-      size: 11 * Math.min(1, (TILE.w - 6) / Math.max(1, lw)),
-      color: '#8a8070', align: 'center', weight: 600,
+    // Clipped rather than shrunk, for the reason above: below the floor a
+    // smaller number buys no smaller text. Nothing reaches this in either
+    // language - the widths were measured from these very names - and it is
+    // here for the language that has not been written yet.
+    text(ctx, clipTo(ctx, s.label, 11, TILE.w - PAD * 2, 600), mid, PY + 268, {
+      size: 11, color: '#8a8070', align: 'center', weight: 600,
     });
   });
 
@@ -497,7 +579,13 @@ function drawCounts(ctx, record) {
   const dish = topDishOf(record);
   const dishLine = dish && MENU[dish] ? say('settle.topDish', { dish: nameOf(MENU[dish]) }) : '';
   const crowdW = textWidth(ctx, crowdLine(record), 13, 700);
-  const room = 422 - crowdW - 20;
+  // What is left of the line once the reputation sentence on the right has
+  // taken its half. The queue below is cut to this, the first item included:
+  // it used to be waved through on the assumption that one item always fits,
+  // which held while this line could be set small and stopped holding when a
+  // floor went under the type - 'complaints 0 of 1 heard out' came out over
+  // the top of 'Held steady: much the same tomorrow'.
+  const room = Math.max(60, ROW_SPAN - crowdW - 20);
   if (n > 0) {
     const fixed = record.complaintsFixed || 0;
     const said = [say('settle.heard', { n, fixed })];
@@ -505,7 +593,7 @@ function drawCounts(ctx, record) {
     if (dishLine && textWidth(ctx, `${said.join(' · ')} · ${dishLine}`, 13, 700) <= room) {
       said.push(dishLine);
     }
-    text(ctx, said.join(' · '), PX + 40, PY + 290, {
+    text(ctx, clipTo(ctx, said.join(' · '), 13, room, 700), PX + 40, PY + 290, {
       size: 13, color: fixed >= n ? '#1f6f52' : fixed ? '#8a8070' : '#c22a3f', weight: 700,
     });
   } else {
@@ -515,7 +603,7 @@ function drawCounts(ctx, record) {
       said.push(dishLine);
     }
     if (said.length) {
-      text(ctx, said.join(' · '), PX + 40, PY + 290, {
+      text(ctx, clipTo(ctx, said.join(' · '), 13, room, 600), PX + 40, PY + 290, {
         size: 13, color: '#8a8070', weight: 600,
       });
     }
@@ -528,7 +616,7 @@ function drawCounts(ctx, record) {
   if (rep !== null) {
     const up = step > 0.004;
     const down = step < -0.004;
-    text(ctx, crowdLine(record), PX + 462, PY + 290, {
+    text(ctx, crowdLine(record), PX + 40 + ROW_SPAN, PY + 290, {
       size: 13, align: 'right', weight: 700,
       color: up ? '#1f6f52' : down ? '#c22a3f' : '#8a8070',
     });
@@ -802,8 +890,14 @@ function drawUpgrades(ctx, offers, wallet, fixed = 0) {
         : textWidth(ctx, `→ ${(wallet.money - o.price).toLocaleString()}`, 12, 700),
       tomorrow ? textWidth(ctx, tomorrow, 12, 700) : 0,
     );
-    const hintMax = Math.max(60, r.w - 66 - rightW - 24);
+    // Twelve between the hint and the figures, not twenty-four. The hint is
+    // set at a floor now and cannot be squeezed any further - a smaller
+    // number buys no smaller text below it - so the only give left on this
+    // row is the space around it, and half of it was doing nothing.
+    const hintMax = Math.max(60, r.w - 66 - rightW - 12);
     const hint = hintOf(o);
+    // Kept for the frames where the floor is not reached and a size still
+    // means something: at full screen the longer hints do fit a notch down.
     const hintSize = textWidth(ctx, hint, 13, 600) <= hintMax ? 13 : 12;
     const hintLines = wrapTo(ctx, hint, hintSize, hintMax, 600);
     hintLines.forEach((line, n) => {

@@ -48,8 +48,8 @@ export const PAY_MODES = {
     id: 'kiosk',
     label: 'Install A Payment Kiosk',
     labelKo: '결제 키오스크 놓기',
-    hint: 'They pay and go. Almost nobody tips a machine.',
-    hintKo: '내고 바로 나간다. 기계에 팁 주는 사람은 거의 없다.',
+    hint: 'They pay and go. Few tip a machine.',
+    hintKo: '내고 바로 나간다. 기계에 팁은 거의 없다.',
     cost: 5000,
     dailyUpkeep: 3000,
     needsVisit: false,
@@ -162,7 +162,7 @@ export const STAFF = {
   id: 'staff',
   label: 'Hire A Part-Timer',
   labelKo: '알바 쓰기',
-  hint: 'Takes orders and serves. Quicker every day.',
+  hint: 'Takes orders and serves. Speeds up.',
   hintKo: '주문과 서빙 담당. 일할수록 빨라진다.',
   // A day's wage used to be 11,000 against the 6,000 a part-timer actually
   // brought in, measured over two days in a mid-size shop. Nobody should ever

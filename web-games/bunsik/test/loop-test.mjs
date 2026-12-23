@@ -40,7 +40,7 @@ import {
 } from '../src/sim/day.js';
 import {
   hitNextButton, NEXT_BUTTON, REWARD_BUTTON, hitRewardButton, rewardOffered,
-  hitUpgrade, upgradeRowRect,
+  hitUpgrade, upgradeRowRect, onScreen,
 } from '../src/render/settlement.js';
 import {
   createProgress, derive, offers, buy, priceOf, canHireKitchen, recordDay,
@@ -315,11 +315,15 @@ function fullService(w, p) {
 // --- 11. settlement hit tests ----------------------------------------------
 {
   const list = offers(createProgress());
-  check('next-day button accepts its own centre',
-    hitNextButton(NEXT_BUTTON.x + NEXT_BUTTON.w / 2, NEXT_BUTTON.y + NEXT_BUTTON.h / 2));
+  // Pressed where the button appears, not where its numbers say it is: the
+  // books are blown up to fill the frame, so the two are no longer the same
+  // place and only the first of them is a press anybody can make.
+  const mid = onScreen(NEXT_BUTTON.x + NEXT_BUTTON.w / 2, NEXT_BUTTON.y + NEXT_BUTTON.h / 2);
+  check('next-day button accepts its own centre', hitNextButton(mid.x, mid.y));
   check('next-day button rejects the shop floor', !hitNextButton(40, 40));
   const r = upgradeRowRect(1);
-  check('clicking a row picks that upgrade', hitUpgrade(r.x + 10, r.y + 10, list) === list[1].id);
+  const row = onScreen(r.x + 10, r.y + 10);
+  check('clicking a row picks that upgrade', hitUpgrade(row.x, row.y, list) === list[1].id);
   check('clicking away from the rows picks nothing', hitUpgrade(20, 20, list) === null);
 }
 
@@ -1595,9 +1599,10 @@ function fullService(w, p) {
     REWARD_BUTTON.w === NEXT_BUTTON.w && REWARD_BUTTON.h === NEXT_BUTTON.h);
   check('and they do not overlap',
     REWARD_BUTTON.x + REWARD_BUTTON.w < NEXT_BUTTON.x);
+  const off = onScreen(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4);
   check('the offer is only pressable when it is on',
-    hitRewardButton(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4, { net: 4000 }, fresh, room)
-    && !hitRewardButton(REWARD_BUTTON.x + 4, REWARD_BUTTON.y + 4, { net: 4000 }, used, room));
+    hitRewardButton(off.x, off.y, { net: 4000 }, fresh, room)
+    && !hitRewardButton(off.x, off.y, { net: 4000 }, used, room));
   check('pressing where the offer is never starts tomorrow',
     !hitNextButton(REWARD_BUTTON.x + REWARD_BUTTON.w / 2, REWARD_BUTTON.y + 4));
 

@@ -35,7 +35,9 @@ import {
   drawTableTop, drawKiosk, drawSelfBar,
 } from './render/shop.js';
 import { drawMember, drawPartyOverlay, drawPatronLink } from './render/party.js';
-import { text, textWidth, circle, clamp, meter, fillRound } from './render/draw.js';
+import {
+  text, textWidth, circle, clamp, meter, fillRound, setDrawScale,
+} from './render/draw.js';
 import { initInput, readMove, input, consumePress, consumeTap, dropTap, pressAt } from './input.js';
 import { syncA11y } from './a11y.js';
 import {
@@ -146,6 +148,9 @@ function resize() {
   const aw = Math.max(1, vw - safe.left - safe.right);
   const ah = Math.max(1, vh - safe.top - safe.bottom);
   view.scale = Math.min(aw / WORLD_W, ah / WORLD_H);
+  // Writing has a smallest real size it may be drawn at, and only this knows
+  // how much of a real pixel a world one is worth right now.
+  setDrawScale(view.scale);
   view.ox = safe.left + (aw - WORLD_W * view.scale) / 2;
   view.oy = safe.top + (ah - WORLD_H * view.scale) / 2;
   canvas.width = Math.round(vw * view.dpr);

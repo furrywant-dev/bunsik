@@ -246,7 +246,13 @@ function drawNoren(ctx, o) {
 // That is the number the two decisions turn on. A board at nothing means the
 // kitchen is idle and the floor is what is slow. A board that climbs means
 // going back there and leaning on somebody, or hiring whoever is missing.
-const BOARD = { w: 86, h: 19, gap: 7 };
+// Wide enough for the longest word on it at the smallest size the portal
+// allows. It used to be eighty-six, which fitted COOKING at the size the
+// board was drawn in and no longer does: no writing may come out under eleven
+// real pixels in the smallest frame served, and at that floor the word is
+// eighty-four on its own. The board gives it the room rather than the word
+// being cut to COOKI, which is what the board was doing.
+const BOARD = { w: 122, h: 19, gap: 7 };
 const BOARD_LIT = ['#4a1f16', '#ff8a4c', '#ff4d3d'];   // nothing, a few, buried
 const BOARD_BUSY = 3;
 const READY_LIT = ['#1d3326', '#6fe09a', '#ffd166'];   // none, some, no room left

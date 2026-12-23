@@ -62,8 +62,8 @@ export const KITCHEN_ROLES = {
     id: 'dish',
     label: 'Kitchen Hand',
     labelKo: '주방 알바',
-    hint: 'Washing up and kitchen help. Cheap to keep.',
-    hintKo: '설거지와 주방 보조 담당. 인건비가 저렴하다.',
+    hint: 'Washing up and kitchen help. Cheap.',
+    hintKo: '설거지와 주방 보조 담당. 인건비가 싸다.',
     pace: 0.26,
     // Young, quick, and all over the place when somebody is watching. Things
     // get dropped.

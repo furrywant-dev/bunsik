@@ -12,6 +12,7 @@
 // visible before anything is committed.
 
 import { fillRound, text, textWidth } from './draw.js';
+import { wrapTo } from './settlement.js';
 import { drawCharacter, makeLook } from './character.js';
 import { drawBackground, ready, drawSprite } from './atlas.js';
 import { OWNER_CHOICES, LOGO_ART, ROOM_ART } from '../data/sprites.js';
@@ -31,15 +32,21 @@ const LANG = { w: 104, h: 34, y: 24, gap: 8, right: 26 };
 // painted behind this screen, so the choice shows itself as you make it.
 const LOOK = { w: 104, h: 34, y: 24, gap: 8, left: 26 };
 const OWNER = { w: 96, h: 104, gap: 12, y: 142 };
-const SIZE = { w: 380, h: 180, gap: 22, y: 268 };
+// Twenty-six pixels taller than it was, and the room inside it sits lower to
+// match. The blurb under each name used to be squeezed to a size that fitted
+// the column, and no writing may now come out under eleven real pixels in the
+// smallest frame the portal serves, so it runs onto a second line instead and
+// the card has to find the line somewhere. There is room below: the operating
+// choices have moved down to make the room.
+const SIZE = { w: 380, h: 198, gap: 22, y: 268 };
 // The name of the game, as lettering. It sits between the two rows of pills
 // at the top, which are far enough out to either side to leave it the middle.
 const LOGO = { y: 18, h: 100 };
 // The room drawn inside each shop card. One scale for all three, so the thirty
 // pyeong room is visibly a bigger room than the ten, which is the whole reason
 // the pictures are there.
-const ROOM = { w: 124, cx: 300, cy: 92 };
-const OPS = { w: 300, h: 92, gap: 24, y: 480 };
+const ROOM = { w: 124, cx: 300, cy: 108 };
+const OPS = { w: 300, h: 92, gap: 24, y: 500 };
 const PILL = { h: 30, gap: 6 };
 export const OPEN_BUTTON = { x: WORLD_W / 2 - 170, y: 644, w: 340, h: 58 };
 
@@ -328,7 +335,7 @@ export function drawStart(ctx, choice, time) {
   drawOwners(ctx, choice.owner, time);
   heading(ctx, say('start.size'), 254);
   drawSizes(ctx, choice.size);
-  heading(ctx, say('start.ops'), 464);
+  heading(ctx, say('start.ops'), 486);
   drawOps(ctx, choice);
   drawPurse(ctx, choice);
   drawOpen(ctx, time);
@@ -397,13 +404,17 @@ function drawSizes(ctx, size) {
 
     const pyeong = say('start.pyeong', { n: s.pyeong });
     const wPyeong = textWidth(ctx, pyeong, 16, 800);
-    // The name shrinks to leave the floor area room rather than running under
-    // it: shop names are translated, and one of them will always be the long
-    // one in some language.
+    // The floor area goes to the far edge of the card, not to the edge of the
+    // left column: the room behind it begins lower down now, so the top of
+    // the card is clear all the way across, and the name needs it. Shrinking
+    // the name to make way stopped working when a floor went under the type -
+    // 'Mid-Size Shop' came out over '20 pyeong' - and all three English names
+    // were wider than the column allowed, the shortest of them by a pixel.
+    const nameRoom = r.w - 36 - wPyeong - 12;
     text(ctx, nameOf(s), r.x + 18, r.y + 32, {
-      size: fit(ctx, nameOf(s), 20, col - 18 - wPyeong - 12, 800), color: INK, weight: 800,
+      size: fit(ctx, nameOf(s), 20, nameRoom, 800), color: INK, weight: 800,
     });
-    text(ctx, pyeong, r.x + col, r.y + 31, {
+    text(ctx, pyeong, r.x + r.w - 18, r.y + 31, {
       size: 16, color: ACCENT, align: 'right', weight: 800,
     });
     // How many days the shop could stand still and still pay its rent.
@@ -421,8 +432,12 @@ function drawSizes(ctx, size) {
     const runway = Math.floor(s.startingMoney / s.dailyRent);
     const tight = runway <= 1;
     const note = blurbOf(s);
-    text(ctx, note, r.x + 18, r.y + 54, {
-      size: fit(ctx, note, 13, col - 18, 400), color: MUTED,
+    // Two lines, wrapped, rather than one line set small enough to fit: these
+    // sentences are the only words on the screen that tell the three shops
+    // apart, and the size that fitted them on one line is under the floor in
+    // the smallest frame, where they simply ran out under the room.
+    wrapTo(ctx, note, 13, col - 18, 400, 3).forEach((line, n) => {
+      text(ctx, line, r.x + 18, r.y + 54 + n * 16, { size: 13, color: MUTED });
     });
 
     const stats = [
@@ -435,7 +450,7 @@ function drawSizes(ctx, size) {
       [say('start.staff'), String(s.staffMax)],
     ];
     stats.forEach(([label, value, warn], n) => {
-      const y = r.y + 80 + n * 22;
+      const y = r.y + 96 + n * 22;
       text(ctx, label, r.x + 18, y, { size: 13, color: warn ? ACCENT : MUTED });
       text(ctx, value, r.x + col, y, {
         size: 14, color: warn ? ACCENT : INK, align: 'right', weight: 700,
