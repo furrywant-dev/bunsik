@@ -88,7 +88,7 @@ than anything clever.
 | Square cover | `store/cover-square-en.png` | 800x800, 1:1 |
 | Video, landscape | `store/preview-landscape.mp4` | 19.0s, 1920x1080, no audio, 5.3MB |
 | Video, portrait | `store/preview-portrait.mp4` | 19.0s, 720x1080, no audio, 2.4MB |
-| Game | zip of `index.html`, `src/`, `assets/` | 103 files, 6.2MB — limits are 1500 files and 250MB |
+| Game | zip of `index.html`, `src/`, `assets/` | 98 files, 6.2MB — limits are 1500 files and 250MB |
 
 The zip holds the game and nothing else: no tests, no tools, no store art, no
 notes. Build it from a clean checkout so nothing untracked rides along, and
