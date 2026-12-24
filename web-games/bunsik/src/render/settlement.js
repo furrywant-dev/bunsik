@@ -21,7 +21,13 @@ const PX = WORLD_W / 2 - PANEL.w / 2;
 const PY = WORLD_H / 2 - PANEL.h / 2;
 
 const COL_R = PX + 520;
-const ROW_W = 384;
+// Three hundred and ninety-six, not three hundred and eighty-four. The rows
+// sat twelve short of the panel's own right margin for no reason, and the
+// twelve are worth having: with the writing set at a floor, the sentence that
+// says firing a part-timer takes their practice with them came two pixels
+// short of its second line on the dearest day the shop can have, and was cut
+// to half of what it said. The money above the rows moves out with them.
+const ROW_W = 396;
 const ROW_H = 62;
 const ROW_TOP = PY + 112;
 const ROW_GAP = 8;
