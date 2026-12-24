@@ -11,7 +11,7 @@
 //
 // Drawn in screen pixels, not world ones: there is no world on this screen.
 
-import { text, textWidth } from './draw.js';
+import { text, textWidth, pushDrawScale, popDrawZoom } from './draw.js';
 import { say } from '../i18n.js';
 
 // Written out rather than ctx.roundRect, which older phone browsers — the ones
@@ -67,6 +67,12 @@ function fit(ctx, str, size, weight, room) {
 }
 
 export function drawRotate(ctx, vw, vh, t) {
+  // A unit on this screen is already a real pixel, so the smallest size the
+  // writing may be drawn at is the number itself. Without this it is measured
+  // against the world scale, which on an upright phone is about a third, and
+  // the two lines below come out three times the size they were laid out at -
+  // on top of each other and over the heading.
+  pushDrawScale(1);
   ctx.fillStyle = '#17120f';
   ctx.fillRect(0, 0, vw, vh);
 
@@ -104,4 +110,5 @@ export function drawRotate(ctx, vw, vh, t) {
     text(ctx, line, cx, y, { size: small, color: '#9c8b7a', align: 'center' });
     y += small * 1.35;
   }
+  popDrawZoom();
 }

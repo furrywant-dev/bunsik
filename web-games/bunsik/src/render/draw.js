@@ -74,6 +74,18 @@ export function pushDrawZoom(z) {
   if (Number.isFinite(z) && z > 0) worldScale *= z;
 }
 
+// And one screen is not in world pixels at all. The turn-your-device screen is
+// drawn straight onto the canvas at whatever size the phone is, because there
+// is no shop on it to scale - so a unit there is already a real pixel, and the
+// floor must be told so. Held upright, a phone makes the world scale about a
+// third, which had the floor lifting that screen's two lines to three times
+// the size they were measured at: they came out on top of each other and over
+// the heading. Paired with popDrawZoom, like the above.
+export function pushDrawScale(scale) {
+  zoomStack.push(worldScale);
+  worldScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
 export function popDrawZoom() {
   if (zoomStack.length) worldScale = zoomStack.pop();
 }
